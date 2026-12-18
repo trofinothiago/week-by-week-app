@@ -322,7 +322,7 @@ with sync_playwright() as p:
         load(NOW)
         for k in range(0, 21):
             d = NOW + datetime.timedelta(days=k); at(d.replace(hour=12, minute=0))
-            it = ev("() => { const x = payToDo().find(y => y.kind === 'bill' && y.b && y.key); return x ? {key: x.key, id: x.b.id, name: x.b.name} : null; }")
+            it = ev("() => { const x = payToDo().find(y => y.kind === 'bill' && y.b && y.key && !y.b.variable); return x ? {key: x.key, id: x.b.id, name: x.b.name} : null; }")
             if it: break
         if not it: notes['pay'] = 'no bill due in the next 3 weeks'; return
         h0 = ev(f"() => (S.bills.find(b => b.id === '{it['id']}').history || []).length")
@@ -387,11 +387,41 @@ with sync_playwright() as p:
         check(f"Sunday money check: €{off:.2f} missing from the Joint account doesn't add up", r and not r['ok'] and abs(r['diff'] + off) < .02, r)
         act('gapLog', id=ev("() => latestRec().c1.id"))
         check('a money check with money missing: "It was a purchase" opens Log a purchase, filled in with the amount', ev(f"() => S.tab === 'today' && S.todayOpen === 'log' && !!document.querySelector('.ios-sheet [data-act=spendSave]') && Math.abs(num(S.f.spend.amount) - {off}) < .02"))
+        ev("() => { Object.assign(S.f.spend, {what: 'Kit: found by the check', who: 'both', cat: 'Other'}); }")
+        j0 = ev("() => { const c = sortedChecks().pop(); return c.joint; }"); act('spendSave'); w(400)
+        r2 = ev("() => ({joint: jointStart().v, ok: latestRec().ok, gap: Math.round(latestRec().gap * 100) / 100})")
+        check('money a check found missing, logged as a purchase: the gap closes and the Joint keeps the balance of the check (it had already left)', r2['ok'] and abs(r2['gap']) < .02 and abs(r2['joint'] - j0) < .01, [r2, j0])
+        ev("async () => { const x = S.spending.find(y => y.what === 'Kit: found by the check'); if (x) await S.db.doc('spending/' + x.id).delete(); }"); w(200)
+        act('gapUnk', id=ev("() => latestRec().c1.id")); w(400)
+        r3 = ev("() => ({joint: jointStart().v, ok: latestRec().ok})")
+        check('money a check found missing, logged as unexplained: the gap closes and the Joint keeps the balance of the check', r3['ok'] and abs(r3['joint'] - j0) < .01, [r3, j0])
+        ev("async () => { const c = sortedChecks().pop(), x = S.spending.filter(y => y.cat === 'Unexplained' && y.date === c.date).sort((p, q) => p.at.localeCompare(q.at)).pop(); if (x) await S.db.doc('spending/' + x.id).delete(); }"); w(200)
         ev("() => { S.todayOpen = ''; S.f.spend = {}; }")
         del_check()
         ev("() => { S.tab = 'week'; render(); }")
         check("the week's report draws after the whole week", not any(s in view() for s in BAD))
     step('week', f_week)
+
+    # ---- 4b. a transfer to Brazil sent weeks before it's due, logged in Money -> Transfers, pays its bill once; the Vault never gives a bill more than it costs ----
+    def f_wise_early():
+        load(NOW)
+        r = ev("""async () => { const w = ms => new Promise(r => setTimeout(r, ms)), t = today(), due = addDays(t, 24);
+          await S.db.doc('bills/kitbr').set({name: 'Kitbrazil', amount: 100, freq: 'bimonthly', anchor: iso(due), account: 'nubank', vault: true, saved: 40, savedOn: iso(addDays(t, -3)), active: true, kind: 'debit', history: [], createdAt: iso(addDays(t, -90)) + 'T09:00:00.000Z'}); await w(80);
+          const B = () => S.bills.find(b => b.id === 'kitbr'), n0 = S.wise.length;
+          S.f.wise = {date: iso(addDays(t, -1)), eur: '98.50', fee: '2', brl: '600', purpose: 'Kitbrazil'}; await wiseSave(); await w(120);
+          const out = {hist: (B().history || []).map(h => [h.due === iso(due), h.amount, !!h.wiseId]), n: S.wise.length - n0, next: iso(vaultStatus(B()).next) === iso(addMonthsClamp(due, 2)), asked: payItems(addDays(t, 10), addDays(t, 30)).filter(x => x.b.id === 'kitbr' && !x.logged).length};
+          const wd = S.wise.find(x => x.purpose === 'Kitbrazil'), h = B().history[0]; await ppUndo('kitbr', h.at); await w(120); out.undone = (B().history || []).length === 0 && !S.wise.some(x => x.id === wd.id);
+          await S.db.doc('bills/kitbr').delete(); await w(80); return out; }""")
+        check('a transfer to Brazil sent early and logged in Transfers goes into its bill once; the Vault starts on the next one, Pay doesn’t ask again, and Undo takes both back', r['hist'] == [[True, 98.5, True]] and r['n'] == 1 and r['next'] and r['asked'] == 0 and r['undone'], r)
+        r = ev("""async () => { const w = ms => new Promise(r => setTimeout(r, ms)), vb = vaultBills(); if (vb.length < 2) return {skip: true};
+          const tot = vb.reduce((a, b) => a + occAmount(b, vaultStatus(b).next), 0), give = Math.round(tot * .6 * 100) / 100;
+          S.f.chk = {date: iso(today()), vaults: String(give), joint: '', bills: '', ef: '', aib: '', card: '', kwh: '', note: ''}; await chkSave(); await w(200);
+          const b2 = vaultBills(), c = sortedChecks().pop(), out = {over: b2.filter(b => num(b.saved) > occAmount(b, vaultStatus(b).next) + .005).map(b => b.name), sum: Math.round(b2.reduce((a, b) => a + num(b.saved), 0) * 100) / 100, give};
+          out.id = c.id; return out; }""")
+        if not r.get('skip'):
+            check('the Vault’s balance in a money check is shared out whole, and no bill gets more than it costs', not r['over'] and abs(r['sum'] - r['give']) < .02, r)
+            act('chkDel', id=r['id']); act('chkDel', id=r['id'])
+    step('wise early', f_wise_early)
 
     # ---- 5a. free money: all the shop, cigarettes and drinks still need this week is kept back until the last day (the kit states the rule itself) ----
     def f_free():
@@ -822,7 +852,7 @@ with sync_playwright() as p:
         # sources: only official ones can raise a warning; news from outside the list is hidden; a warning goes at its end time; old dates show the year
         if ev("() => typeof prepOfficial === 'function'"):
             past = (NOW - datetime.timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
-            ev(f"""async () => {{ const a = (S.prepCfg.alerts || []).concat([{{id: 'kitmedia', date: iso(today()), level: 'act', t: 'Kit test media act', url: 'https://www.gbnews.com/news/test'}}, {{id: 'kitmediainfo', date: iso(today()), level: 'info', t: 'Kit test media background', url: 'https://www.gbnews.com/news/test2'}}, {{id: 'kitleft', date: iso(today()), level: 'info', t: 'Kit test off-list outlet', url: 'https://www.irishtimes.com/x'}}, {{id: 'kitover', date: iso(today()), level: 'watch', t: 'Kit test warning already over', url: 'https://www.met.ie/warnings', until: '{past}'}}]); const w = (S.prepCfg.why || []).concat([{{date: '2025-03-26', t: 'Kit test old reason', url: 'https://ec.europa.eu/x'}}]); await S.db.doc('config/prep').update({{alerts: a, why: w}}); }}"""); w()
+            ev(f"""async () => {{ const a = (S.prepCfg.alerts || []).concat([{{id: 'kitmedia', date: iso(today()), level: 'act', t: 'Kit test media act', url: 'https://www.gbnews.com/news/test'}}, {{id: 'kitmediainfo', date: iso(today()), level: 'info', t: 'Kit test media background', url: 'https://www.gbnews.com/news/test2'}}, {{id: 'kitleft', date: iso(today()), level: 'info', t: 'Kit test off-list outlet', url: 'https://www.irishtimes.com/x'}}, {{id: 'kitover', date: iso(today()), level: 'watch', t: 'Kit test warning already over', url: 'https://www.met.ie/warnings', until: '{past}'}}]); const w = (S.prepCfg.why || []).slice(0, 3).concat([{{date: '2025-03-26', t: 'Kit test old reason', url: 'https://ec.europa.eu/x'}}]); await S.db.doc('config/prep').update({{alerts: a, why: w}}); }}"""); w()
             ev("() => { S.tab = 'plan'; S.sub.plan = 'ready'; render(); }"); v = view(); T0 = ev("() => todoList().map(x => x.txt)")
             sc = ev("() => selfCheck().items.filter(x => x.area === 'Ready').map(x => x.st + ' ' + x.t)")
             check('Ready: only an official source can raise a warning (a news “act” is hidden and flagged); news shows only as background, with the outlet named', 'Kit test media act' not in v and not any('Kit test media act' in t for t in T0) and any(t.startswith('warn') and 'GB News' in t for t in sc) and 'Kit test media background' in v and 'GB News' in v, sc[:4])

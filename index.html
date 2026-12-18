@@ -1406,13 +1406,14 @@ function vaultIn(b, afterStamp, beforeDay){   // confirmed money into this bill'
   return Math.round(t * 100) / 100;
 }
 function vaultStatus(b){
-  const t = today(), ws = weekStartOf(t), steady = weeklyEq(b), next = nextDue(b), amt = occAmount(b, next);
+  const t = today(), ws = weekStartOf(t), steady = weeklyEq(b), nx = nextDue(b), early = nx ? billHist(b).find(h => h.due === iso(nx) && pd(h.date)) : null;   // early: the next payment, already made
+  const next = early ? occurrences(b, addDays(nx, 1), addDays(nx, 400))[0] || null : nx, amt = occAmount(b, next);
   const created = b.createdAt ? pd(String(b.createdAt).slice(0, 10)) : null, s0 = pd(st().startedOn);
-  const prev = occurrences(b, addDays(t, -400), addDays(t, -1)).pop() || null;
+  const prev = early ? nx : occurrences(b, addDays(t, -400), addDays(t, -1)).pop() || null, prevOn = early ? pd(early.date) : prev;   // the last payment, and the day its money left
   const start = [s0, created].filter(Boolean).sort((x, y) => y - x)[0] || null;
   let base = 0, baseDay = start, stamp = start ? `${iso(addDays(start, -1))}T23:59:59` : null;
   if (has(b.saved) && pd(b.savedOn)){ base = num(b.saved); baseDay = pd(b.savedOn); stamp = b.savedAt || `${b.savedOn}T00:00:00`; }
-  if (prev && (!created || prev >= created) && (!baseDay || prev > baseDay)){ const hh = histAt(b, prev); base = hh && hh.held != null ? Math.max(0, num(hh.held) - num(hh.amount)) : 0; baseDay = prev; stamp = `${iso(prev)}T00:00:00`; }
+  if (prev && (!created || prevOn >= created) && (!baseDay || prevOn > baseDay)){ const hh = histAt(b, prev); base = hh && hh.held != null ? Math.max(0, num(hh.held) - num(hh.amount)) : 0; baseDay = prevOn; stamp = `${iso(prevOn)}T00:00:00`; }
   const cap = v => Math.max(0, Math.min(amt, v));
   const est = cap(base + vaultIn(b, stamp));
   const estStart = baseDay && baseDay >= ws ? cap(base) : cap(base + vaultIn(b, stamp, iso(ws)));   // what it held when this week began
@@ -1656,8 +1657,12 @@ async function chkSave(){
   const vb = vaultBills(), split = {};
   if (has(f.vaults) && vb.length){
     const est = vb.map(b => ({b, e: Math.max(0, vaultStatus(b).est)})), tot = est.reduce((t, x) => t + x.e, 0), shareTot = vb.reduce((t, b) => t + vaultShare(b), 0);
-    let left = doc.vaults;
-    est.forEach((x, i) => { const v = i === est.length - 1 ? left : Math.round(doc.vaults * (tot > 0 ? x.e / tot : shareTot > 0 ? vaultShare(x.b) / shareTot : 1 / vb.length) * 100) / 100; split[x.b.id] = Math.max(0, Math.round(v * 100) / 100); left = Math.round((left - v) * 100) / 100; });
+    const rows = est.map(x => ({id: x.b.id, w: tot > 0 ? x.e : shareTot > 0 ? vaultShare(x.b) : 1, cap: occAmount(x.b, vaultStatus(x.b).next), v: 0}));
+    for (let left = doc.vaults, g = 0; left > .004 && g < 9; g++){   // by what each bill had; what doesn't fit in a full bill goes to the others
+      const open = rows.filter(r => r.cap - r.v > .004), use = open.some(r => r.w > 0) ? open.filter(r => r.w > 0) : open, W = use.reduce((a, r) => a + (r.w || 1), 0); if (!use.length){ rows[rows.length - 1].v += left; break; }
+      const part = left; use.forEach((r, i) => { const a = Math.min(r.cap - r.v, i === use.length - 1 ? left : Math.round(part * (r.w || 1) / W * 100) / 100, left); r.v = Math.round((r.v + a) * 100) / 100; left = Math.round((left - a) * 100) / 100; });
+    }
+    for (const r of rows) split[r.id] = Math.round(r.v * 100) / 100;
     doc.vaultPrev = Object.fromEntries(vb.map(b => [b.id, {saved: has(b.saved) ? num(b.saved) : null, savedOn: b.savedOn || null, savedAt: b.savedAt || null}]));
   }
   try {
@@ -1832,6 +1837,7 @@ function potOwed(acc, t = today()){   // money taken from the Bills Pocket (rule
 }
 const pocketBuys = () => S.spending.filter(x => x.paidFrom === 'bills' && pd(x.date));   // purchases paid with the Bills Pocket card: rule 1, logged as they happened
 const chkAt = c => c.at || `${c.date}T23:59:59`;
+const chkBefore = c => new Date(Date.parse(chkAt(c)) - 1000).toISOString();   // just before a check: money it found missing had already left
 const chkEarly = c => { const x = new Date(c.at || ''); return !isNaN(x) && iso(localDay(c.at)) === c.date && x.getHours() < 12; };   // a check done before noon comes before that day's bills
 function sinceCheck(acc, transfersIn){   // an account today (bills or joint): its last money check, plus what came in and went out since
   const t = today(), c = sortedChecks().filter(x => has(x[acc])).pop();
@@ -2068,9 +2074,13 @@ function entryWeeks(list, rows){   // a list that only grows (purchases, the car
 function foldQuiet(busy, open, line, html){   // a card with nothing running or due folds to one line; tapping it opens the same card in place
   return busy ? html : `<section class="panel"><details${open ? ' open' : ''}><summary>${line}</summary><div class="nest">${html}</div></details></section>`;
 }
-const moveDone = m => !!(((S.weeks[m.w] || {}).transfers || {})[m.id]) || (m.abroad && !!(histAt(m.b, m.due) || S.wise.some(w => pd(w.date) && pd(w.date) >= addDays(m.sendBy, -10) && pd(w.date) <= m.due && String(w.purpose || '').toLowerCase().includes(String(m.b.name || '').toLowerCase()))));
+function wiseFor(b, d){   // the Wise transfer that paid the bill due on d: sent any day since the due date before it, and not already paying another one
+  const prev = occurrences(b, addDays(d, -75), addDays(d, -1)).pop() || addDays(d, -31), used = new Set(S.bills.flatMap(x => x.history || []).map(h => h.wiseId).filter(Boolean));
+  return S.wise.find(w => !used.has(w.id) && pd(w.date) > prev && pd(w.date) <= d && wiseKey(w.purpose) && wiseKey(w.purpose) === wiseKey(b.name)) || null;
+}
+const moveDone = m => !!(((S.weeks[m.w] || {}).transfers || {})[m.id]) || (m.abroad && !!(histAt(m.b, m.due) || wiseFor(m.b, m.due)));
 const wiseKey = x => String(x || '').toLowerCase().split(/\s+/)[0];
-function wiseBill(w){ const k = wiseKey(w.purpose); return k ? S.bills.find(b => b.account === 'nubank' && b.active !== false && (wiseKey(b.name) === k || (b.history || []).some(h => h.wiseId === w.id))) || null : null; }
+function wiseBill(w){ const k = wiseKey(w.purpose); return k ? S.bills.find(b => b.account === 'nubank' && b.active !== false && (wiseKey(b.name) === k || (w.id && (b.history || []).some(h => h.wiseId === w.id)))) || null : null; }
 function wiseUnlinked(){   // transfers to Brazil in the last 75 days with no bill behind them: nothing is being saved for the next one
   const from = iso(addDays(today(), -75)), seen = new Set();
   return S.wise.filter(w => (w.date || '') >= from && !wiseBill(w)).sort((a, b) => (b.date || '').localeCompare(a.date || '')).filter(w => { const k = wiseKey(w.purpose); if (seen.has(k)) return false; seen.add(k); return true; });
@@ -2259,9 +2269,11 @@ async function wiseSave(){
   if (!needDb()) return;
   S.err = '';
   const doc = {date: f.date, eur: r2(f.eur), fee: r2(f.fee), brl: r2(f.brl), purpose: String(f.purpose || '').trim(), at: new Date().toISOString()};
+  const b = wiseBill(doc), due = b ? occurrences(b, pd(doc.date), addDays(pd(doc.date), 75)).find(d => !histAt(b, d)) : null;   // the payment this transfer is for
   try {
-    await S.db.collection('wise').add(doc);
-    await logChange('transfer', `Sent ${money(doc.eur)} to Nubank via Wise${doc.brl ? `, ${reais(doc.brl)} received` : ''}${doc.fee ? `, fee ${money(doc.fee)}` : ''}${doc.purpose ? ` (${doc.purpose})` : ''}`);
+    const {id} = await S.db.collection('wise').add(doc);
+    if (due) await S.db.doc('bills/' + b.id).update({history: billHist(b).concat([{date: doc.date, amount: doc.eur, due: iso(due), planned: num(b.amount), wiseId: id, at: doc.at}]).sort((x, y) => x.date.localeCompare(y.date)), updatedAt: doc.at});
+    await logChange('transfer', `Sent ${money(doc.eur)} to Nubank via Wise${doc.brl ? `, ${reais(doc.brl)} received` : ''}${doc.fee ? `, fee ${money(doc.fee)}` : ''}${due ? ` for ${b.name}, due ${dshort(due)}` : doc.purpose ? ` (${doc.purpose})` : ''}`);
     S.f.wise = {date: iso(today()), eur: '', fee: '', brl: '', purpose: doc.purpose}; toast('Transfer logged'); render();
   } catch (e) { writeErr(e); }
 }
@@ -2924,7 +2936,9 @@ function headsUp(ws, D, all){
   if (!D.slipsW.length) out.push({st: 'ok', i: '✓', t: 'No slips this week'});
   if (e != null && e >= 0) out.push({st: 'ok', i: '✓', t: `Month heading for +${m0(e)}`});
   const rank = {bad: 0, warn: 1, ok: 2};
-  out.sort((a, b) => rank[a.st] - rank[b.st]); return all ? out : out.slice(0, 3);
+  out.sort((a, b) => rank[a.st] - rank[b.st]); if (all) return out;
+  const owed = x => /still to put back/.test(x.t), top = out.slice(0, 3);   // at most 3; money owed back to the Bills Pocket is always one of them
+  return out.some(owed) && !top.some(owed) ? [...top.slice(0, 2), out.find(owed)] : top;
 }
 function boardVerdict(items){
   const st = items.some(x => x.st === 'bad') ? 'bad' : items.some(x => x.st === 'warn') ? 'warn' : 'ok';
@@ -3184,9 +3198,9 @@ function vRecon(){
 }
 async function gapAction(a, b){
   const r = recPairs().find(x => x.c1.id === b.dataset.id); if (!r) return;
-  if (a === 'gapUnk'){ await unkSave({amount: -r.gap, date: r.c1.date, paidFrom: 'joint', note: `Found by the money check of ${dshort(r.z)}`}); return; }
+  if (a === 'gapUnk'){ await unkSave({amount: -r.gap, date: r.c1.date, paidFrom: 'joint', at: chkBefore(r.c1), note: `Found by the money check of ${dshort(r.z)}`}); return; }
   if (a === 'gapLog'){
-    S.f.spend = {date: r.c1.date, what: '', amount: (Math.round(-r.gap * 100) / 100).toFixed(2), cat: '', paidFrom: 'joint', who: '', kind: 'planned', told: 'after', note: `Found by the money check of ${dshort(r.z)}`};
+    S.f.spend = {date: r.c1.date, what: '', amount: (Math.round(-r.gap * 100) / 100).toFixed(2), cat: '', paidFrom: 'joint', who: '', kind: 'planned', told: 'after', at: chkBefore(r.c1), note: `Found by the money check of ${dshort(r.z)}`};
     S.tab = 'today'; S.todayOpen = 'log'; S.err = ''; render(); toast('Fill in what it was and who bought it, then save.'); return;
   }
   if (a === 'gapNote'){
@@ -3665,7 +3679,7 @@ async function unkSave(prefill){
   const amount = Math.round(num(f.amount) * 100) / 100, date = pd(f.date) ? f.date : iso(today());
   if (!(amount > 0)) return (S.err = 'Enter the amount that is missing.', render());
   if (!needDb()) return; S.err = '';
-  const doc = {date, what: 'Unexplained difference', amount, cat: 'Unexplained', paidFrom: f.paidFrom || 'joint', who: 'both', kind: 'unknown', told: 'before', note: String(f.note || '').trim(), at: new Date().toISOString()};
+  const doc = {date, what: 'Unexplained difference', amount, cat: 'Unexplained', paidFrom: f.paidFrom || 'joint', who: 'both', kind: 'unknown', told: 'before', note: String(f.note || '').trim(), at: f.at || new Date().toISOString()};
   try { await S.db.collection('spending').add(doc); await logChange('check', `Logged ${money(amount)} missing from the ${doc.paidFrom === 'card' ? 'AIB card' : 'Joint account'} that we couldn’t explain${doc.note ? ` (${doc.note})` : ''}`, {tell: 'buys'}); S.f.unk = {date: iso(today()), paidFrom: 'joint'}; toast('Logged as unexplained'); render(); } catch (e) { writeErr(e); }
 }
 
@@ -3785,14 +3799,14 @@ function payItems(from, to){   // bill payments whose pay day falls between from
     const lead = payLead(b);
     for (const d of occurrences(b, addDays(from, lead - 5), addDays(to, lead))){
       const on = payOn(b, d); if (on < from || on > to) continue;
-      const wiseDone = lead ? S.wise.find(w => pd(w.date) && pd(w.date) >= addDays(on, -10) && pd(w.date) <= d && String(w.purpose || '').toLowerCase().includes(b.name.toLowerCase())) : null;   // already sent from Money → Transfers
+      const wiseDone = lead ? wiseFor(b, d) : null;   // already sent from Money → Transfers
       out.push({key: `b:${b.id}:${iso(d)}`, kind: 'bill', b, d, on, name: occName(b, d), amount: occAmount(b, d), logged: histAt(b, d) || wiseDone || null, late: on < t});
     }
   }
   return out;
 }
 function payNow(){   // every payment whose day has come (from the system start, up to 14 days back), paid or not
-  const t = today(), from = payFrom(), out = payItems(from, t).filter(x => x.logged || !autoBill(x.b) || dayDiff(x.on, t) <= 2);   // a direct debit takes itself: it stays 3 days for a check, then drops off
+  const t = today(), from = payFrom(), out = payItems(from, t).filter(x => x.logged || !autoBill(x.b) || x.b.variable || dayDiff(x.on, t) <= 2);   // a direct debit takes itself: it stays 3 days for a check, then drops off; one whose amount changes stays until its real amount is logged
   const ws = weekStartOf(t), cp = cardPayday(ws), cs = cardState(), s0 = st(), wkT = (S.weeks[iso(ws)] || {}).transfers || {};
   if (flow().configured) for (const wsX of [ws, addDays(ws, 7)]){   // this week's transfers from their payday, and next week's if a bank holiday brings the money into this week
     if (addDays(wsX, 6) < from) continue;
@@ -6787,7 +6801,7 @@ async function spendSave(prefill){
   if (f.sched && !TOLD[f.told]) return (S.err = 'Say whether Rory knew before.', render());
   if (!needDb()) return;
   S.err = '';
-  const doc = {date: f.date, what: String(f.what).trim(), amount, who: f.who, cat: f.cat || 'Other', paidFrom: f.paidFrom || 'joint', kind: f.kind || 'need', told: f.told || 'before', note: String(f.note || '').trim(), at: new Date().toISOString()};
+  const doc = {date: f.date, what: String(f.what).trim(), amount, who: f.who, cat: f.cat || 'Other', paidFrom: f.paidFrom || 'joint', kind: f.kind || 'need', told: f.told || 'before', note: String(f.note || '').trim(), at: f.at || new Date().toISOString()};
   if (doc.cat === 'Unexplained' || doc.kind === 'unknown'){ doc.cat = 'Unexplained'; doc.kind = 'unknown'; doc.told = 'before'; }   // money nobody can explain is never a need or a want
   const ch = f.sched ? S.cardlog.find(e => e.id === f.sched && e.type === 'scheduled') : null;
   if (ch){ doc.sched = ch.id; doc.chargeOn = ch.date; doc.paidFrom = 'card'; }   // a pre-order: the card charge is already counted on its date
