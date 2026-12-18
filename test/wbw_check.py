@@ -981,8 +981,8 @@ with sync_playwright() as p:
         if not it: notes['early'] = 'no Bills Pocket bill due in the next 31 days'; return
         p0 = num("pocketStart().v")
         ev("() => { S.tab = 'pay'; S.payOpen = 'early'; render(); }"); v = view(); pf = ev(PROBE)
-        check('Paid early: Pay has “A bill, paid early” with the bills due in the next 31 days, and the form fits the phone', 'A bill, paid early' in v and 'Which bill' in v and not pf, pf[:4])
-        ev(f"() => {{ S.f.pe = {{key: '{it['key']}', date: iso(today()), amount: ''}}; }}"); act('payEarly'); w(600)
+        check('Paid early: Pay has “A bill, paid early” with every bill still to pay, and the form fits the phone', 'A bill, paid early' in v and 'Which bill' in v and not pf, pf[:4])
+        ev(f"() => {{ S.f.pe = {{key: '{it['key']}', date: iso(today()), amount: '', out: 'no'}}; }}"); act('payEarly'); w(600)
         p1 = num("pocketStart().v")
         outs = ev(f"() => accOut('bills', today(), addDays(pd('{it['due']}'), 2)).filter(o => o.id === '{it['id']}').map(o => iso(o.d))")
         gone = ev(f"() => !payEarlyList().some(x => x.key === '{it['key']}')")
@@ -991,6 +991,63 @@ with sync_playwright() as p:
         if hat: act('ppUndo', id=it['id'], at=hat)
         check('Paid early: Undo takes it back (the Bills Pocket and the due day as before)', abs(num("pocketStart().v") - p0) < .01 and ev(f"() => payEarlyList().some(x => x.key === '{it['key']}')"))
     step('paid early', f_early)
+
+    # ---- 9e. any bill can be paid ahead (18 Dec 2026, asked by Thiago): the kit pays each one, tonight, after the day's money check, and compares the household with and without it ----
+    def f_ahead_pay():
+        load(NOW)
+        ev("""() => { const c = sortedChecks().pop(); S.checks = S.checks.filter(x => x.date !== iso(today())).concat([{...c, id: 'kitchk', date: iso(today()), at: new Date(Date.now() - 60000).toISOString()}]); render(); }""")
+        L = ev("() => payEarlyList().map(x => ({key: x.key, id: x.b.id, name: x.name, due: iso(x.d), amt: Math.round(x.amount * 100) / 100, pot: x.b.account === 'bills' && !x.b.vault}))")
+        every = ev("() => activeBills().filter(b => !billOff(b) && nextDue(b) && payOn(b, nextDue(b)) > today()).map(b => b.id)")
+        check('Paid ahead: every active bill can be paid ahead (Brazil, electricity and the yearly ones too)', set(every) <= {x['id'] for x in L}, [len(L), [i for i in every if i not in {x['id'] for x in L}]])
+        SNAP = """(id, due) => { const r2 = v => Math.round(v * 100) / 100, m0 = monthStart(today()), d = pd(due), rows = billsInRange(addDays(monthStart(today()), -31), addDays(d, 25)).filter(x => x.b && x.b.id === id), mon = [];
+            for (let m = m0; m <= d; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) mon.push(r2(S.bills.filter(b => b.id === id).flatMap(billViews).flatMap(b => billDues(b, m, monthEnd(m))).reduce((v, o) => v + o.amt, 0)));
+            const R = monthResult(today()); return {pot: pocketStart().v, end: r2(pocketSim({days: 60 + dayDiff(today(), d)}).end), n: rows.length, sum: r2(rows.reduce((v, x) => v + itemAmt(x), 0)), mon, month: r2(monthEnding(R)), next: nextDue(S.bills.find(b => b.id === id)) ? iso(nextDue(S.bills.find(b => b.id === id))) : null}; }"""
+        snap = lambda x: ev(f"() => ({SNAP})({json.dumps(x['id'])}, '{x['due']}')"); bad = []
+        e0 = ev("""async () => { const x = payEarlyList()[0]; S.f.pe = {key: x.key, date: iso(today()), amount: ''}; await payEarly(); const r = {err: S.err, asks: payEarlyForm().includes('Was this already paid by then?')}; S.err = ''; return r; }""")
+        check('Paid ahead on the day of a money check: it asks if the money had already gone, and waits for the answer', 'money check' in e0['err'] and e0['asks'], e0)
+        for x in L:
+            a = snap(x); ev(f"async () => {{ S.f.pe = {{key: {json.dumps(x['key'])}, date: iso(today()), amount: '{x['amt']}', out: 'no'}}; await payEarly(); }}"); w(60); b = snap(x)
+            if S_err := ev("() => S.err"): bad.append([x['name'], S_err]); ev("() => { S.err = ''; }"); continue
+            if abs(a['pot'] - b['pot'] - (x['amt'] if x['pot'] else 0)) > .01: bad.append([x['name'], 'the Bills Pocket today', a['pot'], b['pot']])
+            if abs(a['end'] - b['end']) > .01 and x['id'] != 'electricity': bad.append([x['name'], 'the Bills Pocket after its due day', a['end'], b['end']])
+            if a['n'] != b['n'] and x['id'] != 'electricity': bad.append([x['name'], 'counted', a['n'], b['n']])
+            if a['mon'] != b['mon'] and x['id'] != 'electricity': bad.append([x['name'], 'its month', a['mon'], b['mon']])
+            if abs(a['month'] - b['month']) > .01: bad.append([x['name'], 'this month’s result', a['month'], b['month']])
+            if not b['next'] or b['next'] <= x['due']: bad.append([x['name'], 'still says it’s next', b['next']])
+            at0 = ev(f"() => S.bills.find(b => b.id === {json.dumps(x['id'])}).history.find(h => h.due === '{x['due']}').at"); ev(f"async () => {{ await ppUndo({json.dumps(x['id'])}, '{at0}'); }}"); w(60); c = snap(x)
+            if abs(c['pot'] - a['pot']) > .01 or c['n'] != a['n']: bad.append([x['name'], 'Undo', a, c])
+        check(f'Paid ahead: {len(L)} bills, each paid tonight: the Bills Pocket goes down now and only once, its month and this month’s result don’t change, the next one is the one after, and Undo takes it back', not bad, bad[:5])
+        x = next((x for x in L if x['pot'] and x['id'] != 'electricity'), None)
+        if x:
+            a = snap(x); ev(f"async () => {{ S.f.pe = {{key: {json.dumps(x['key'])}, date: iso(today()), amount: '', out: 'yes'}}; await payEarly(); }}"); w(60); b = snap(x)
+            check('Paid ahead: a payment the money check already saw isn’t taken off again', abs(a['pot'] - b['pot']) < .01, [a['pot'], b['pot']])
+        p = ev("""() => { const b = S.bills.find(b => b.active !== false && b.account === 'bills' && !b.vault && billHist(b).some(h => pd(h.date) >= addDays(monthStart(today()), -31))), m = new Date(today().getFullYear(), today().getMonth() - 1, 1), keep = S.bills;
+            const n0 = [monthResult(m), monthResult(today())].map(r => r && Math.round(r.net * 100)); S.bills = S.bills.map(x => x === b ? {...b, active: false} : x); const n1 = [monthResult(m), monthResult(today())].map(r => r && Math.round(r.net * 100)), soon = accOut('bills', addDays(today(), 1), addDays(today(), 60)).some(o => o.id === b.id); S.bills = keep; return {n0, n1, soon}; }""")
+        check('A paused bill: what it already paid stays in its months, and nothing more is expected', p['n0'] == p['n1'] and not p['soon'], p)
+    step('paid ahead', f_ahead_pay)
+
+    # ---- 9f. the Bills Pocket rule (18 Dec 2026): the average is the weekly amount; a dip is filled once; only bills that cost more raise it ----
+    def f_pocket_rule():
+        load(NOW)
+        r = ev("""() => { const keepS = S.settings, keepB = S.bills, keepC = S.checks, keepM = S.moves, r2 = v => Math.round(v * 100) / 100, up5 = v => Math.ceil((v - .001) / 5) * 5, out = {};
+            S.moves = S.moves.filter(m => m.from !== 'bills'); S.spending = S.spending.filter(x => x.paidFrom !== 'bills');
+            const need = flow().needBills; S.settings = {...S.settings, transferBills: up5(need), holdBills: false}; const c = sortedChecks().pop();
+            const bal = v => { S.checks = keepC.filter(x => x.date !== iso(today())).concat([{...c, id: 'kitchk', date: iso(today()), at: new Date().toISOString(), bills: v}]); };
+            bal(3000); out.rich = {top: pocketTop(), raise: pocketReview().raise, offerUp: pocketReview().safe <= up5(need)};
+            const low = dueAdvice().base.min.v; bal(3000 - low - 120); const T = pocketTop(), R = pocketReview(); out.dip = {amt: T && T.amt, raise: R.raise, safe: R.safe, tB: R.tB, days: T && T.days.length, each: T && T.each, by: T && T.by < T.first.d, todo: todoList().filter(x => /^Put .* in the Bills Pocket/.test(x.txt)).length, raiseTodo: todoList().some(x => /Raise the Bills Pocket/.test(x.txt))};
+            S.moves = S.moves.concat([{id: 'kittop', date: iso(today()), at: new Date(Date.now() + 1000).toISOString(), from: 'joint', to: 'bills', amount: T ? T.amt : 0}]); out.filled = pocketTop(); S.moves = S.moves.filter(m => m.id !== 'kittop');
+            const b = S.bills.filter(x => x.active !== false && x.account === 'bills' && !x.vault && x.freq === 'monthly').sort((p, q) => num(q.amount) - num(p.amount))[0]; S.settings = {...S.settings, pocketReview: {on: iso(today())}}; S.bills = S.bills.map(x => x.id === b.id ? {...x, amount: num(x.amount) + 100} : x);
+            const R2 = pocketReview(); out.dearer = {raise: R2.raise, want: up5(need + 100 * 12 / 52) - up5(need), names: pocketUp().map(x => x.b.name), b: b.name, panel: reviewPanel().includes('The bills cost more now')};
+            S.settings = keepS; S.bills = keepB; S.checks = keepC; S.moves = keepM; return out; }""")
+        check('Bills Pocket rule: with money in it, no top-up and no raise', r['rich']['top'] is None and r['rich']['raise'] == 0 and r['rich']['offerUp'], r['rich'])
+        check('Bills Pocket rule: a dip ahead asks for one top-up, by the day before it (and in equal parts over the paydays), and never raises the weekly amount', r['dip']['amt'] and 118 <= r['dip']['amt'] <= 123 and r['dip']['raise'] == 0 and r['dip']['safe'] == r['dip']['tB'] and r['dip']['by'] and r['dip']['each'] * r['dip']['days'] >= (r['dip']['amt'] if r['dip']['days'] > 1 else 0) and r['dip']['todo'] <= 1 and not r['dip']['raiseTodo'], r['dip'])
+        check('Bills Pocket rule: once the top-up is in, every bill finds its money', r['filled'] is None, r['filled'])
+        check('Bills Pocket rule: a bill that costs more raises the average, says which one it was, and waits for both of us', r['dearer']['raise'] == r['dearer']['want'] and r['dearer']['b'] in r['dearer']['names'] and r['dearer']['panel'], r['dearer'])
+        load(NOW)
+        if ev("() => !!pocketTop()"):
+            act('prTop'); m = ev("() => ({tab: S.sub.money, amt: num(S.f.mv.amount), T: pocketTop().amt, to: S.f.mv.to})"); p0 = num("pocketStart().v"); fitT = ev(PROBE); ev("async () => { await moveSave(); }"); w(500)
+            check('Bills Pocket rule: “Log the move” opens Transfers filled in, and saving it fills the dip', m['tab'] == 'transfers' and m['amt'] == m['T'] and m['to'] == 'bills' and abs(num("pocketStart().v") - p0 - m['amt']) < .01 and ev("() => !pocketTop()") and not fitT, [m, fitT[:3], ev("() => S.err")])
+    step('pocket rule', f_pocket_rule)
 
     # ---- 9e. when a bill is charged (14 Nov 2026, asked by Thiago): App Store and card charges go on their day, direct debits only on working days, some by hand; the app learns it from Pay ----
     def f_charge():

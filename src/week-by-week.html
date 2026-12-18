@@ -994,7 +994,7 @@ function occurrences(b, a, z){
   }
   return out;
 }
-function nextDue(b){ const t = today(); const o = occurrences(b, t, addDays(t, 400)); return o[0] || null; }
+function nextDue(b){ const t = today(); return occurrences(b, t, addDays(t, 800)).find(d => !histAt(b, d)) || null; }   // the next payment still to make: one already paid early is behind us
 /* bills paid in instalments: an amount for a period (a year's management fee, a one-off) split into 1 to 12 monthly payments; every period keeps its own amount */
 const instCycles = b => (b.cycles || []).filter(c => pd(c.first) && num(c.total) > 0 && num(c.n) >= 1).slice().sort((x, y) => x.first.localeCompare(y.first));
 function instList(b){   // every payment of every period: {d, amount, k, n, c}
@@ -1152,7 +1152,7 @@ function billViews(b){   // a bill whose payment method or day changed keeps its
   return out;
 }
 const activeBills = () => S.bills.filter(b => b.active !== false).map(b => billViews(b).pop());   // each bill as it is now
-const billsTimeline = () => once('billsTimeline', () => S.bills.filter(b => b.active !== false).flatMap(billViews));   // each bill as it was on every date: for payments in the past
+const billsTimeline = () => once('billsTimeline', () => S.bills.flatMap(billViews));   // each bill as it was on every date: for payments in the past; a paused bill has nothing to come, but what it already paid stays paid
 const billOff = b => b.active === false || (pd(b.endsOn) && b.endsOn <= iso(today()));   // paused, or ended from a date
 function spanText(b){ const t = iso(today()), a = pd(b.startsOn) && b.startsOn > t ? `Starts ${dshort(pd(b.startsOn))}` : '', z = pd(b.endsOn) ? `${b.endsOn <= t ? 'Ended' : 'Ends'} ${dshort(pd(b.endsOn))}` : ''; return [a, z].filter(Boolean).join(' · '); }
 function wasText(b){ const W = (b.was || []).filter(w => pd(w.until) && w.old).sort((x, y) => x.until.localeCompare(y.until)); if (!W.length) return spanText(b); const w = W[W.length - 1], o = {...b, ...w.old};
@@ -1258,7 +1258,7 @@ function vCycle(){
   const onStmt = [].concat(
     klarnaCardCharges().filter(e => pd(e.date) > (prev ? prev.S : addDays(cur.S, -31)) && pd(e.date) <= cur.S).map(e => ({d: pd(e.date), n: e.note, a: num(e.amount)})),
     S.cardlog.filter(e => e.type === 'scheduled' && pd(e.date) && pd(e.date) > (prev ? prev.S : addDays(cur.S, -31)) && pd(e.date) <= cur.S).map(e => ({d: pd(e.date), n: e.note || 'Upcoming charge', a: num(e.amount)})),
-    billsTimeline().filter(b => b.account === 'card').flatMap(b => occurrences(b, addDays(prev ? prev.S : addDays(cur.S, -31), 1), cur.S).map(d => ({d, n: occName(b, d), a: occAmount(b, d)}))),
+    billsTimeline().filter(b => b.account === 'card').flatMap(b => billDays(b, addDays(prev ? prev.S : addDays(cur.S, -31), 1), cur.S).map(o => ({d: o.d, n: occName(b, o.due), a: o.amt}))),
     S.spending.filter(x => x.paidFrom === 'card' && !x.sched && pd(x.date) && pd(x.date) > (prev ? prev.S : addDays(cur.S, -31)) && pd(x.date) <= cur.S).map(x => ({d: pd(x.date), n: x.what, a: num(x.amount)}))
   ).sort((a, b) => a.d - b.d);
   const cs = cardState();
@@ -1310,7 +1310,7 @@ function project(extra, payOverride){ return once(`project|${extra || 0}|${payOv
   let bal = cs.bal, d = today(), peak = bal, interest = 0;
   const pts = [{d, bal: Math.max(bal, 0)}];
   const fut = cs.future.map(e => ({d: pd(e.date), a: num(e.amount)})).filter(f => f.d);
-  for (const b of billsTimeline().filter(x => x.account === 'card' && !x.vault)) for (const dd of occurrences(b, addDays(d, 1), addDays(d, 730))) fut.push({d: dd, a: num(b.amount), rec: true});   // a monthly bill on the card is paid by the weekly payment; it doesn't stop the card reaching €0
+  for (const b of billsTimeline().filter(x => x.account === 'card' && !x.vault)) for (const o of billDays(b, addDays(d, 1), addDays(d, 730))) fut.push({d: o.d, a: num(b.amount), rec: true});   // a monthly bill on the card is paid by the weekly payment; it doesn't stop the card reaching €0
   let wk = addDays(weekStartOf(d), 7);
   for (let i = 0; i < 260; i++){
     for (const f of fut) if (f.d > d && f.d <= wk) bal += f.a;
@@ -1378,7 +1378,7 @@ function streak(){
 const keptByNo = () => S.wishlist.filter(w => w.status === 'dropped').reduce((a, w) => a + num(w.price), 0);
 function billsInRange(a, z){
   const out = [];
-  for (const b of billsTimeline()) for (const o of billDays(b, a, z)) out.push({d: o.d, b, bd: o.due});   // the day its money leaves; bd: its due day
+  for (const b of billsTimeline()) for (const o of billDays(b, a, z)) out.push({d: o.d, b, bd: o.due, amt: o.amt});   // the day its money leaves; bd: its due day
   for (const e of S.cardlog) if (e.type === 'scheduled'){ const d = pd(e.date); if (d && d >= a && d <= z) out.push({d, card: e}); }
   for (const k of S.klarna.flatMap(klarnaInst)) if (k.d >= a && k.d <= z) out.push({d: k.d, kl: k});
   for (const k of S.loans.flatMap(loanInst)) if (k.d >= a && k.d <= z) out.push({d: k.d, ln: k});
@@ -1386,7 +1386,7 @@ function billsInRange(a, z){
   return out.sort((x, y) => x.d - y.d);
 }
 function vaultBills(){ return activeBills().filter(b => b.vault); }
-const itemAmt = it => it.due ? 0 : it.kl ? it.kl.amount : it.ln ? it.ln.amount : it.card ? num(it.card.amount) : occAmount(it.b, it.bd);
+const itemAmt = it => it.due ? 0 : it.kl ? it.kl.amount : it.ln ? it.ln.amount : it.card ? num(it.card.amount) : it.amt;
 const itemPaid = it => !!(it && it.b && it.bd && histAt(it.b, it.bd));   // a bill already confirmed in Pay for that date
 const itemName = it => it.due ? 'AIB card payment due' : it.kl ? klarnaLabel(it.kl) : it.ln ? loanLabel(it.ln) : it.card ? (it.card.note || 'card charge') : occName(it.b, it.bd);
 function periodWeeks(b){ const m = FREQ[b.freq]?.m; if (m) return m * 52 / 12; if (b.freq === 'weekly') return 1; if (b.freq === 'ndays') return Math.max(1, num(b.everyDays)) / 7; return 52 / 12; }
@@ -1419,14 +1419,13 @@ function vaultIn(b, afterStamp, beforeDay){   // confirmed money into this bill'
   return Math.round(t * 100) / 100;
 }
 function vaultStatus(b){
-  const t = today(), ws = weekStartOf(t), steady = weeklyEq(b), nx = nextDue(b), early = nx ? billHist(b).find(h => h.due === iso(nx) && pd(h.date)) : null;   // early: the next payment, already made
-  const next = early ? occurrences(b, addDays(nx, 1), addDays(nx, 400))[0] || null : nx, amt = occAmount(b, next);
+  const t = today(), ws = weekStartOf(t), steady = weeklyEq(b), next = nextDue(b), amt = occAmount(b, next);   // next: the one still to pay (one paid early is behind us)
   const created = b.createdAt ? pd(String(b.createdAt).slice(0, 10)) : null, s0 = pd(st().startedOn);
-  const prev = early ? nx : occurrences(b, addDays(t, -400), addDays(t, -1)).pop() || null, prevOn = early ? pd(early.date) : prev;   // the last payment, and the day its money left
+  const prev = occurrences(b, addDays(t, -400), next ? addDays(next, -1) : addDays(t, -1)).pop() || null, paid = prev && histAt(b, prev), prevOn = paid ? pd(paid.date) : prev;   // the last payment, and the day its money left
   const start = [s0, created].filter(Boolean).sort((x, y) => y - x)[0] || null;
   let base = 0, baseDay = start, stamp = start ? `${iso(addDays(start, -1))}T23:59:59` : null;
   if (has(b.saved) && pd(b.savedOn)){ base = num(b.saved); baseDay = pd(b.savedOn); stamp = b.savedAt || `${b.savedOn}T00:00:00`; }
-  if (prev && (!created || prevOn >= created) && (!baseDay || prevOn > baseDay)){ const hh = histAt(b, prev); base = hh && hh.held != null ? Math.max(0, num(hh.held) - num(hh.amount)) : 0; baseDay = prevOn; stamp = `${iso(prevOn)}T00:00:00`; }
+  if (prev && (!created || prevOn >= created) && (!baseDay || prevOn > baseDay || (paid && paid.out && paid.out > stamp))){ base = paid && paid.held != null ? Math.max(0, num(paid.held) - num(paid.amount)) : 0; baseDay = prevOn; stamp = (paid && paid.out) || `${iso(prevOn)}T00:00:00`; }
   const cap = v => Math.max(0, Math.min(amt, v));
   const est = cap(base + vaultIn(b, stamp));
   const estStart = baseDay && baseDay >= ws ? cap(base) : cap(base + vaultIn(b, stamp, iso(ws)));   // what it held when this week began
@@ -1721,7 +1720,7 @@ function commitReal(m0){   // what really happened in a month so far, in commitA
   const pays = paydayRows(addDays(a, -1), z), ins = flowRows(addDays(a, -1), z, 0).filter(r => r.kind === 'in');
   let got = ins.reduce((x, r) => x + r.amt, 0) - pays.reduce((x, r) => x + r.amt, 0);   // money added, refunds and savings interest
   for (const r of pays.filter(r => r.done)){ got += r.amt + keepPay(r.who); g.personal += keepPay(r.who); }   // each pay that really came (ticked in Week): what reached the Joint, and what its owner kept
-  for (const b of billsTimeline()){ if (b.vault || ['rory', 'thiago', 'nubank'].includes(b.account)) continue; for (const o of billDays(b, a, z)) g.bills += occAmount(b, o.due); }   // Vault bills (and Brazil's) are paid by the Vault: counted below as what went into it
+  for (const b of billsTimeline()){ if (b.vault || ['rory', 'thiago', 'nubank'].includes(b.account)) continue; for (const o of billDues(b, a, monthEnd(m0))) if (o.d <= z) g.bills += o.amt; }   // Vault bills (and Brazil's) are paid by the Vault: counted below as what went into it
   for (const k of S.loans.flatMap(loanInst)) if (!['rory', 'thiago'].includes(k.l.paidFrom || 'bills') && inM(k.d)) g.debts += k.amount;
   for (const k of S.klarna.flatMap(klarnaInst)) if (k.p.paidFrom === 'joint' && inM(k.d)) g.debts += k.amount;
   for (const e of S.cardlog) if (e.type === 'payment' && inM(pd(e.date))) g.card += num(e.amount);
@@ -1832,8 +1831,8 @@ function newBillDates(x, a, z){ const out = []; if (!x || !x.start) return out; 
 function accOut(acc, a, z, opt = {}){   // every payment out of the Bills Pocket ('bills') or the Joint account ('joint') from a to z, both included: its bills, loans and Klarna; opt (Compare): drop, extra
   const out = [], dr = opt.drop, gone = (b0, d) => dr && dr.ids.includes(b0.id) && dr.from && d >= dr.from;   // drop: bills that would end from a date (Compare)
   for (const b0 of accBills(acc)){
-    if (dr && dr.ids.includes(b0.id)){ for (const d of occurrences(b0, a, z)) if (!gone(b0, d)) out.push({d, amt: occAmount(b0, d), name: occName(b0, d), id: b0.id}); continue; }
-    for (const o of billDays(b0, a, z)) out.push({d: o.d, amt: occAmount(b0, o.due), name: occName(b0, o.due), id: b0.id});
+    if (dr && dr.ids.includes(b0.id)){ for (const o of billDays(b0, a, z)) if (!gone(b0, o.due)) out.push({d: o.d, amt: o.amt, name: occName(b0, o.due), id: b0.id}); continue; }
+    for (const o of billDays(b0, a, z)) out.push({d: o.d, amt: o.amt, name: occName(b0, o.due), id: b0.id, out: o.out});
   }
   for (const k of S.loans.flatMap(loanInst)) if ((k.l.paidFrom || 'bills') === acc && k.d >= a && k.d <= z) out.push({d: k.d, amt: k.amount, name: loanLabel(k), id: 'loan'});
   for (const k of S.klarna.flatMap(klarnaInst)) if (k.p.paidFrom === acc && k.d >= a && k.d <= z) out.push({d: k.d, amt: k.amount, name: klarnaLabel(k), id: 'klarna'});
@@ -1858,7 +1857,7 @@ function sinceCheck(acc, transfersIn){   // an account today (bills or joint): i
   let [ins, outs] = transfersIn(after);   // the weekly transfers ticked since the check
   for (const m of S.moves) if (after(mvStamp(m))){ if (m.to === acc) ins += num(m.amount); if (m.from === acc) outs += num(m.amount); }
   for (const x of S.spending) if (x.paidFrom === acc && after(spendStamp(x))) outs += num(x.amount);   // from the Bills Pocket only when its card had to pay (rule 1)
-  for (const x of accOut(acc, chkEarly(c) ? pd(c.date) : addDays(pd(c.date), 1), t)) outs += x.amt;
+  for (const x of accOut(acc, pd(c.date), t)) if (x.out ? x.out > cAt : x.d > pd(c.date) || chkEarly(c)) outs += x.amt;   // a check before noon comes before that day's bills; a payment made by hand knows its moment
   return {v: Math.round((num(c[acc]) + ins - outs) * 100) / 100, known: true, c, ins, outs};
 }
 const stepStamp = (wk, wsI, id) => (wk.transfersAt || {})[id] || `${iso(cardPayday(pd(wsI)))}T12:00:00`;
@@ -1937,7 +1936,7 @@ function dueAdvice(){ return once('dueAdvice', () => {   // will every bill find
   if (!flow().configured) return null;
   const s0 = pocketStart(), base = pocketSim({days: 91, s0}), list = [];
   if (base.first){
-    for (const b of accBills('bills').filter(x => !x._seg && x.freq === 'monthly' && num(x.amount) >= 25)){
+    for (const b of accBills('bills').filter(x => x.active !== false && !x._seg && x.freq === 'monthly' && num(x.amount) >= 25)){
       const bd = bestDay({id: b.id, s0}); if (!bd || bd.day === num(b.dueDay)) continue;
       if (bd.min > base.min.v + 20) list.push({b, day: bd.day, min: bd.min, fixes: bd.min >= -.005, gain: bd.min - base.min.v});
     }
@@ -3144,20 +3143,24 @@ function paydayRows(a, z){   // what each payday really brought into the Joint a
   return out;
 }
 const sharedBuy = x => ['joint', 'card', 'bills'].includes(x.paidFrom) && !x.sched;   // a purchase from our shared money (pre-orders are counted by their card charge); the month result and the year use this one rule
-function flowRows(a, z, card0, opt = {}){ // money in and out of our shared accounts between a (exclusive) and z (inclusive)
+const wiseDue = w => { const h = S.bills.flatMap(b => b.history || []).find(x => x.wiseId === w.id); return pd(h && h.due) || pd(w.date); };   // the due day a transfer to Brazil paid
+function flowRows(a, z, card0, opt = {}){ // money in and out of our shared accounts between a (exclusive) and z (inclusive); opt.own {a, z, done}: the bills are the ones due from a to z, whenever they were paid (done: only the ones already out, or only the ones still to leave)
   const s = st(), fl = flow();
   const inR = d => d && d > a && d <= z, rows = [], sIn = (x, stamp) => opt.sA ? stamp > opt.sA && stamp <= opt.sZ && !!pd(x.date) : inR(pd(x.date));   // between two money checks: by the time it was logged
+  const own = opt.own, inOwn = d => own.done == null || (own.done ? d <= today() : d > today());
   const add = (kind, name, amt, d) => { if (Math.abs(amt) >= 0.005) rows.push({kind, name, amt, d: d || null}); };
   for (const r of opt.sA ? paydayRows(addDays(a, -1), z).filter(r => r.at > opt.sA && r.at <= opt.sZ) : paydayRows(a, z)) add(r.kind, r.name, r.amt, r.d);   // between two money checks: by when the pay landed
   for (const e of S.cardlog) if (e.type === 'refund' && inR(pd(e.date))) add('in', `Refund to the card${e.note ? ` (${e.note})` : ''}`, num(e.amount), pd(e.date));
   for (const b of billsTimeline()){
-    if (['rory', 'thiago', 'nubank'].includes(b.account)) continue;   // Brazil bills are counted by the Wise transfer
-    for (const o of billDays(b, addDays(opt.billA || a, 1), opt.billZ || z)) add('bill', occName(b, o.due), -occAmount(b, o.due), o.d);
+    if (['rory', 'thiago', 'nubank'].includes(b.account)){   // Brazil bills are counted by the Wise transfer; one not sent yet is still to leave this month
+      if (b.account === 'nubank' && own && own.done === false) for (const o of billOpen(b, own.a, own.z)) if (o.due > today()) add('bill', occName(b, o.due), -o.amt, o.d);
+      continue; }
+    for (const o of own ? billDues(b, own.a, own.z) : billDays(b, a, z)) if (own ? inOwn(o.d) : opt.sA && o.out ? o.out > opt.sA && o.out <= opt.sZ : o.d > (opt.billA || a) && o.d <= (opt.billZ || z)) add('bill', occName(b, o.due), -o.amt, o.d);
   }
   for (const k of S.loans.flatMap(loanInst)) if (!['rory', 'thiago'].includes(k.l.paidFrom || 'bills') && inR(k.d)) add('bill', loanLabel(k), -k.amount, k.d);
   for (const k of S.klarna.flatMap(klarnaInst)) if (!['rory', 'thiago'].includes(k.p.paidFrom || 'card') && inR(k.d)) add('bill', klarnaLabel(k), -k.amount, k.d);
   for (const e of S.cardlog) if (e.type === 'scheduled' && inR(pd(e.date))) add('bill', e.note || 'Card charge', -num(e.amount), pd(e.date));
-  for (const w of S.wise) if (inR(pd(w.date))) add('bill', `Wise → Nubank${w.purpose ? ` (${w.purpose})` : ''}`, -num(w.eur), pd(w.date));
+  for (const w of S.wise) if (own ? wiseDue(w) >= own.a && wiseDue(w) <= own.z && inOwn(pd(w.date)) : sIn(w, w.out || mvStamp(w))) add('bill', `Wise → Nubank${w.purpose ? ` (${w.purpose})` : ''}`, -num(w.eur), pd(w.date));
   { const apr = cardRateY(), cc = cardCycles(), real = cardIntLog();   // AIB adds interest once a month, on the statement date: the real amount once it's typed from the statement, an estimate until then
     for (const e of real){ const on = pd(e.date); if (inR(on)) add('bill', `Card interest on the ${dshort(pd(e.stmt))} statement`, -num(e.amount), on); }
     if (apr > 0 && num(card0) > 0){
@@ -3379,14 +3382,14 @@ function ladderHTML(P){
 function suggestEf(fl){ const f = Math.max(0, fl.free); if (f < 10) return f >= 5 ? 5 : 0; return Math.max(5, Math.min(25, Math.floor(f / 2 / 5) * 5)); }
 function planMoves(P){
   const out = [], fl = P.fl, p = PL(), sim = P.sim, efW = sim.efW, T = P.T, cw = sim.cw, cs = cardState();
-  { const R = pocketReview(); if (R && R.safe && R.raise > 0 && !(fl.bufBills < 0)) out.push({st:'bad', t:`Raise the Bills Pocket transfer to <b class="amt">${money(R.safe)}</b> a week: tested day by day, ${money(R.tB)} leaves a bill short.`}); else if (R && R.safe && R.offer) out.push({st:'warn', t:`Bills Pocket review: ${money(R.safe)} a week pays every bill on time, freeing <b class="amt">${money(R.freed)}</b> a week${R.known && R.gap > 0 ? ` (${money(R.toGap)} for the shop gap first)` : ''}${R.rest > 0 ? `; ${money(R.rest)} would go to ${PR_GOAL[R.goal]}` : ''}. Decide together in Plan → Budget.`}); }
+  { const R = pocketReview(), T = pocketTop(); if (T) out.push({st:'bad', t: esc(pocketTopLine(T))}); if (R && R.raise > 0 && !(fl.bufBills < 0)) out.push({st:'bad', t:`The bills cost <b class="amt">${money(R.need)}</b> a week on average now, more than the ${money(R.tB)} sent: decide together, drop a bill or send ${money(R.safe)}.`}); else if (R && R.safe && R.offer) out.push({st:'warn', t:`Bills Pocket review: ${money(R.safe)} a week pays every bill on time, freeing <b class="amt">${money(R.freed)}</b> a week${R.known && R.gap > 0 ? ` (${money(R.toGap)} for the shop gap first)` : ''}${R.rest > 0 ? `; ${money(R.rest)} would go to ${PR_GOAL[R.goal]}` : ''}. Decide together in Plan → Budget.`}); }
   if (fl.configured && fl.needBills > 0 && fl.bufBills < 0) out.push({st:'bad', t:`Raise the Bills Pocket transfer by <b class="amt">${money(Math.ceil(-fl.bufBills))}</b> a week in Settings. Direct debits come before everything else.`});
   if (fl.configured && fl.free < 0){
     const spare = fl.bufBills - Math.max(5, fl.needBills * .05);
     out.push({st:'bad', t: st().holdBills && fl.bufBills > 0
       ? `The weekly plan uses <b class="amt">${money(-fl.free)}</b> a week more than stays in the Joint account. The Bills Pocket gets <b class="amt">${money(fl.bufBills)}</b> a week more than the bills in the system need, kept as a reserve for the bills not added yet, so it stays as it is until the list is complete. Until then the shop, cigarettes and drinks have to fit in what’s left, and when the free money is gone, we wait (rule 6).`
       : spare >= -fl.free
-      ? `The weekly plan uses <b class="amt">${money(-fl.free)}</b> a week more than stays in the Joint account, but the Bills Pocket gets <b class="amt">${money(fl.bufBills)}</b> a week more than its bills need. Plan → Budget → Bills Pocket review shows the safe weekly amount (tested day by day) and where the money it frees goes; decide it together.`
+      ? `The weekly plan uses <b class="amt">${money(-fl.free)}</b> a week more than stays in the Joint account, but the Bills Pocket gets <b class="amt">${money(fl.bufBills)}</b> a week more than its bills need. Plan → Budget → Bills Pocket review shows if less is enough (tested day by day) and where the money it frees goes; decide it together.`
       : `The weekly plan uses <b class="amt">${money(-fl.free)}</b> a week more than comes in. Spend less on the shop, cigarettes and drinks, or drop a bill first. Plan → Budget “What if?” shows the effect.`});
   }
   { const r = latestRec(); if (r && !r.ok && !r.note) out.push({st:'bad', t:`${esc(recHeadline(r))} Log it or explain it in Week before the report goes to Rory.`}); }
@@ -3667,7 +3670,7 @@ ${['thiago', 'rory'].map(w => { const W = WHO_INC[w], f = FREQ_PAY[v[W.freq]] ? 
         if (fP && fP !== 'weekly' && num(v[k]) > 0){ const wv = fP === 'fortnightly' ? num(v[k]) / 2 : num(v[k]) * 12 / 52; h = `${h ? h + ' · ' : ''}about ${money(wv)} a week, ${money(wv * 52 / 12)} a month`; } return `<div class="fld"><label for="f_set_${k}">${l}${h ? ` <small>${h}</small>` : ''}</label><input id="f_set_${k}" data-f="set.${k}" inputmode="decimal" value="${esc(v[k] ?? '')}"${ro ? ' disabled' : ''}></div>`; }).join('')}
       <div class="fld"><label for="f_set_weekStart">Week starts on</label><select id="f_set_weekStart" data-f="set.weekStart"${ro ? ' disabled' : ''}>${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map((d, i) => `<option value="${i}"${String(v.weekStart ?? 1) === String(i) ? ' selected' : ''}>${d}</option>`).join('')}</select></div>
       <div class="fld"><label for="f_set_vaultMode">Vaults for bills that don’t come monthly</label><select id="f_set_vaultMode" data-f="set.vaultMode"${ro ? ' disabled' : ''}><option value="one"${(v.vaultMode || 'one') === 'one' ? ' selected' : ''}>One Vault for all of them (recommended)</option><option value="each"${v.vaultMode === 'each' ? ' selected' : ''}>One Vault per bill</option></select></div>
-      <div class="fld wide"><label class="chk"><input type="checkbox" id="f_set_holdBills" data-f="set.holdBills"${v.holdBills ? ' checked' : ''}${ro ? ' disabled' : ''}> Some bills aren’t in the system yet: keep the extra in the Bills Pocket as a reserve</label><small class="mut">Untick once every bill is added. Plan → Budget → Bills Pocket review then shows the safe weekly amount and where the rest goes.</small></div>
+      <div class="fld wide"><label class="chk"><input type="checkbox" id="f_set_holdBills" data-f="set.holdBills"${v.holdBills ? ' checked' : ''}${ro ? ' disabled' : ''}> Some bills aren’t in the system yet: keep the extra in the Bills Pocket as a reserve</label><small class="mut">Untick once every bill is added. Plan → Budget → Bills Pocket review then shows if less is enough and where the rest goes.</small></div>
       <div class="fld"><label for="f_set_startedOn">System start date <small>The streak counts from here</small></label><input id="f_set_startedOn" type="date" data-f="set.startedOn" value="${esc(v.startedOn ?? '')}"${ro ? ' disabled' : ''}></div>
       <div class="fld wide"><label for="f_set_reasons">Why we’re doing this <small>One reason per line. They appear in the daily shield.</small></label><textarea id="f_set_reasons" data-f="set.reasons" placeholder="So Rory can trust the numbers again.&#10;So the card reaches €0 and stays there."${ro ? ' disabled' : ''}>${esc(v.reasons ?? '')}</textarea></div>
     </div>
@@ -3901,6 +3904,7 @@ function payForm(it){
   const b = it.b, k = ppK(b.id, iso(it.d)), v = S.f.pp || {}, abroad = b.account === 'nubank';
   return `<div class="stack g10">
     <div class="form">${field('pp', `${k}_amount`, abroad ? 'Euros sent (€)' : b.variable ? 'Amount on the bill (€)' : 'Amount really paid (€)', {money: true, ph: it.amount.toFixed(2), hint: abroad ? 'Wise fee included' : ''})}${field('pp', `${k}_date`, 'Date it was paid', {type: 'date', dflt: iso(abroad ? today() : it.on)})}${abroad ? `${field('pp', `${k}_fee`, 'Wise fee (€)', {money: true, ph: '1.20'})}${field('pp', `${k}_brl`, 'Reais received (R$)', {money: true, ph: String(b.brlAmount || '')})}` : ''}</div>
+    ${(d => byHand(b, it.d, d) ? outAsk('pp', `${k}_out`, d) : '')(v[`${k}_date`] || iso(abroad ? today() : it.on))}
     ${b.freq === 'instal' ? `<p class="mut fs88">Payment ${(instAt(b, it.d) || {}).k || '?'} of ${(instAt(b, it.d) || {}).n || '?'}. To change the total or the number of payments, edit the bill in Money → Bills.</p>` : !b.variable ? `<label class="chk"><input type="checkbox" data-f="pp.${k}_upd"${v[`${k}_upd`] ? ' checked' : ''}> From now on, this bill is this amount</label>` : '<p class="mut fs88">The estimate for the next one updates itself from the real bills.</p>'}
     ${formEnd(S.errAt === 'pp' + k, 'ppSave', abroad ? 'Log the transfer' : 'Save this amount', ` data-k="${esc(it.key)}"`)}</div>`;
 }
@@ -3912,10 +3916,11 @@ async function ppSave(key, quick, left){   // left: the day it left, from Pay's 
   S.errAt = 'pp' + k;
   if (!(amt > 0)) return (S.err = 'Enter the amount.', render());
   if (b.variable && quick) return (S.err = 'Enter the amount on the bill.', render());
+  if (byHand(b, d, date) && dayCheck(date) && !v[`${k}_out`]){ S.payOpen = key; return (S.err = 'Say if it was already paid when that day’s money check was done.', render()); }
   if (!needDb()) return; S.err = '';
   try {
-    const extra = {due}, lw = chargeLeft(b, d, date); if (lw) extra.left = lw;
-    if (b.account === 'nubank'){ const wid = 'pp' + Date.now().toString(36); await S.db.doc('wise/' + wid).set({date, eur: amt, fee: r2(v[`${k}_fee`]), brl: r2(v[`${k}_brl`]), purpose: b.name, at: new Date().toISOString()}); extra.wiseId = wid; }
+    const extra = {due}, lw = chargeLeft(b, d, date), out = outAt(b, d, date, v[`${k}_out`]); if (lw) extra.left = lw; if (out) extra.out = out;
+    if (b.account === 'nubank'){ const wid = 'pp' + Date.now().toString(36); await S.db.doc('wise/' + wid).set({...(out ? {out} : {}), date, eur: amt, fee: r2(v[`${k}_fee`]), brl: r2(v[`${k}_brl`]), purpose: b.name, at: new Date().toISOString()}); extra.wiseId = wid; }
     if (b.variable){ S.f.vbf = {...(S.f.vbf || {}), [`${id}_amount`]: String(amt), [`${id}_date`]: date}; await varLog(id, extra); }
     else {
       const old = histAt(b, d), ix = b.freq === 'instal' ? instAt(b, d) : null, plan = ix ? ix.amount : num(b.amount);   // a payment of a plan is planned at its own instalment
@@ -4117,10 +4122,10 @@ async function varLog(id, extra = {}){
   const recent = pd(date) >= addDays(today(), -20);
   const entry = {date, amount: amt, ...extra, at: new Date().toISOString()};
   if (recent && b.vault) entry.held = num(b.amount);          // what the Vault was saving towards for this bill
-  const hist = billHist(b).filter(x => Math.abs(dayDiff(pd(x.date), pd(date))) > 10).concat([entry]).sort((x, y) => x.date.localeCompare(y.date));
+  const hist = billHist(b).filter(x => extra.due && x.due ? x.due !== extra.due : Math.abs(dayDiff(pd(x.date), pd(date))) > 10).concat([entry]).sort((x, y) => x.date.localeCompare(y.date));
   const isLatest = hist[hist.length - 1] === entry;
   const patch = {history: hist, updatedAt: new Date().toISOString()}, learn = chargeLearned(b, hist); if (learn) patch.charge = learn;
-  if (isLatest && pd(date) >= addDays(today(), -60) && b.freq !== 'monthly' && !occurrences(b, addDays(pd(date), -3), addDays(pd(date), 3)).length) patch.anchor = date;   // the cycle follows the real dates
+  if (isLatest && pd(date) >= addDays(today(), -60) && b.freq !== 'monthly' && !(extra.due && date < extra.due) && !occurrences(b, addDays(pd(date), -3), addDays(pd(date), 3)).length) patch.anchor = date;   // the cycle follows the real dates (one paid ahead doesn't move it)
   const after = {...b, ...patch};
   const nextAfter = occurrences(after, addDays(pd(date), 11), addDays(pd(date), 400))[0] || null;
   const est = varEstimate(after, nextAfter).est;
@@ -4455,32 +4460,39 @@ async function enBillDel(d){
 }
 
 /* ---------- Bills Pocket review: once every bill is in, the lowest weekly transfer that still pays every bill on its day, and where the money it frees goes ---------- */
-const POCKET_FLOOR = 50;   // the Bills Pocket never planned to go below this
-function safeTransfer(opt = {}){   // the lowest weekly amount (in €5 steps, never below the weekly average of the bills) that passes the day-by-day test for 26 weeks; opt: a plan in or bills out (Compare)
+/* the rule (18 Dec 2026): what goes in each week is what the bills cost on average. A dip ahead is a one-off: it's filled once, never with a higher transfer for good. Only bills that cost more raise the weekly amount */
+const POCKET_FLOOR = 50;   // the cushion: the weekly amount is only ever lowered when the Bills Pocket still keeps this
+const pocketBase = need => Math.max(0, Math.ceil((need - .001) / 5) * 5);   // the bills' weekly average, rounded up to €5
+function safeTransfer(opt = {}){   // the weekly amount the bills need: the average when it's above what we send; below it, the lowest that still passes the day-by-day test for 26 weeks, else what we send now; opt: a plan in or bills out (Compare)
   const fl = flow(); if (!fl.configured || !(fl.needBills > 0)) return null;
-  const tB = num(st().transferBills), lo = Math.max(0, Math.ceil((fl.needBills + num(opt.needDelta) - .001) / 5) * 5);
-  const owed = potOwed('bills').owe;   // money owed back to the Bills Pocket (rule 1) is put back, not paid for by a higher transfer
-  const run = {days: 182, out: accOut('bills', addDays(today(), 1), addDays(today(), 182), opt)};   // the same bills whatever the transfer: only the amount changes from one try to the next
-  const cut = addDays(today(), 7);   // a shortfall in the next 7 days can't be fixed by the weekly amount: it needs a one-off top-up (To do), and the weekly amount is judged after it
-  for (let v = lo; v <= Math.max(lo, tB) + 300; v += 5){
-    const s0 = pocketSim({...run, tB: v, topUp: owed}); if (!s0) return null;
-    const early = Math.min(s0.s0.v + owed, ...s0.rows.filter(r => r.d <= cut).map(r => r.after)), top = early < 0 ? Math.ceil(-early) : 0;
-    const sm = top ? pocketSim({...run, tB: v, topUp: owed + top}) : s0;
-    if (!sm.first && sm.min.v >= POCKET_FLOOR) return {v, min: sm.min, top};
-  }
-  return null;
+  const tB = num(st().transferBills), lo = pocketBase(fl.needBills + num(opt.needDelta));
+  const owed = potOwed('bills').owe;   // money owed back to the Bills Pocket (rule 1) is put back, not paid for by the weekly amount
+  const run = {days: 182, out: accOut('bills', addDays(today(), 1), addDays(today(), 182), opt), topUp: owed};   // the same bills whatever the transfer: only the amount changes from one try to the next
+  for (let v = lo; v < tB; v += 5){ const sm = pocketSim({...run, tB: v}); if (sm && !sm.first && sm.min.v >= POCKET_FLOOR) return {v, min: sm.min}; }
+  const v = Math.max(lo, tB), sm = pocketSim({...run, tB: v}); return sm ? {v, min: sm.min} : null;
+}
+function pocketTop(){   // a dip ahead: how much to put in once, by when, and the same in equal parts over the paydays before it
+  const A = dueAdvice(); if (!A || !A.base.first) return null;
+  const t = today(), by = addDays(A.base.first.d, -1), days = [], owed = Math.min(potOwed('bills').owe, A.topUp);
+  for (let ws = weekStartOf(t); ws <= by; ws = addDays(ws, 7)){ const d = cardPayday(ws); if (d > t && d <= by) days.push(d); }
+  return {amt: A.topUp, by, first: A.base.first, owed, days, each: days.length > 1 ? Math.ceil(A.topUp / days.length) : 0};
+}
+const pocketTopLine = T => `Put ${money(T.amt)} in the Bills Pocket once, by ${fWD.format(T.by)} ${dshort(T.by)}${T.each ? `, or ${money(T.each)} on each payday before then (${T.days.map(dshort).join(', ')})` : ''}${T.owed > .5 ? `. ${money(T.owed)} of it is money taken from it that’s still to go back (rule 1)` : ''}.`;
+function pocketUp(){   // the bills that made the average go up since the weekly amount was last agreed: new ones, and the ones that cost more
+  const a = st().pocketReview || {}, since = a.raisedOn || a.on || ''; if (!since) return [];
+  return activeBills().filter(b => b.account === 'bills' && !b.vault && !billOff(b)).map(b => ({b, was: String(b.createdAt || '').slice(0, 10) > since ? 0 : (billHist(b).filter(h => h.date <= since).pop() || {}).amount ?? num(b.amount)})).filter(x => num(x.b.amount) > num(x.was) + .5);
 }
 const PR_GOAL = {ef: 'the emergency fund', card: 'the AIB card'};
 function pocketReview(){ return once('pocketReview', () => {
   const fl = flow(); if (!fl.configured || !(fl.needBills > 0)) return null;
   const s = st(), tB = num(s.transferBills), sf = safeTransfer(), complete = !s.holdBills, applied = s.pocketReview || null;
-  if (!sf) return {tB, need: fl.needBills, safe: null, complete, applied};
+  if (!sf) return null;
   const freed = Math.max(0, tB - sf.v), raise = Math.max(0, sf.v - tB);
   const known = essentialsKnown(), gap = known ? Math.max(0, Math.ceil(-fl.free * 100) / 100) : null;
   const toGap = known ? Math.min(freed, gap) : freed, rest = known ? Math.floor((freed - toGap) / 5) * 5 : 0, stays = Math.round((freed - rest) * 100) / 100;
   const P = planState(), cs = cardState(), goal = !P.done.starter ? 'ef' : cs && cs.bal > .005 ? 'card' : 'ef';
   const minFree = applied && pd(applied.on) && dayDiff(pd(applied.on), today()) < 56 ? 20 : 5;   // just changed: only offer again for a real difference
-  return {offer: complete && freed >= minFree, minFree, tB, need: fl.needBills, safe: sf.v, min: sf.min, top: sf.top, freed, raise, complete, known, gap, toGap, stays, rest, goal, applied, P, cs};
+  return {offer: complete && freed >= minFree, minFree, tB, need: fl.needBills, safe: sf.v, min: sf.min, freed, raise, complete, known, gap, toGap, stays, rest, goal, applied, P, cs};
 }); }
 function prGoalMove(){   // the money the review sent to a goal moves on when that goal is done
   const a = st().pocketReview; if (!a || !(num(a.rest) > 0)) return null;
@@ -4511,12 +4523,19 @@ async function prApply(){
     toast('Applied'); render();
   } catch (e) { writeErr(e); }
 }
+function prTop(){   // the one-off top-up, ready to log once the money has moved in Revolut
+  const T = pocketTop(); if (!T) return;
+  S.f.mv = {date: iso(today()), from: 'joint', to: 'bills', amount: T.amt.toFixed(2), note: `One-off top-up for ${T.first.name} on ${dshort(T.first.d)}`, kind: 'extra', bill: ''};
+  S.tab = 'money'; S.sub.money = 'transfers'; S.todayOpen = ''; S.err = ''; (S.eOpen ||= {})[`fold:money/transfers:${'Move money between accounts'}`] = true; render(); document.getElementById('movesPanel')?.scrollIntoView({block: 'start'}); toast('Move it in Revolut first, then save it here.');
+}
 async function prRaise(){
   const R = pocketReview(); if (!R || !(R.raise > 0) || !needDb()) return;
+  if (!S.confirmPr){ S.confirmPr = true; toast('Click again to confirm: you both agree.'); render(); return; } S.confirmPr = false;
   try {
     await freezeTicked(['bills']);
-    await S.db.doc('config/settings').update({transferBills: R.safe, updatedAt: new Date().toISOString()});
-    await logChange('settings', `Bills Pocket raised from ${money(R.tB)} to ${money(R.safe)} a week: with ${money(R.tB)} the day-by-day test finds it short${dueAdvice() && dueAdvice().base.first ? ` on ${dshort(dueAdvice().base.first.d)} (${dueAdvice().base.first.name})` : ''}. Bills come first.`);
+    const up = pocketUp(), at = new Date().toISOString();
+    await S.db.doc('config/settings').update({transferBills: R.safe, pocketReview: {...(st().pocketReview || {}), raisedOn: iso(today())}, updatedAt: at});
+    await logChange('decision', `Agreed by Thiago and Rory: the Bills Pocket goes from ${money(R.tB)} to ${money(R.safe)} a week, because its bills cost ${money(R.need)} a week on average now${up.length ? ` (${up.slice(0, 4).map(x => `${x.b.name} ${x.was ? `${money(x.was)} → ` : 'new, '}${money(x.b.amount)}`).join('; ')})` : ''}.`);
     toast('Raised'); render();
   } catch (e) { writeErr(e); }
 }
@@ -4534,23 +4553,24 @@ async function prMove(){
 function reviewPanel(){
   const R = pocketReview(); if (!R) return '';
   const head = `<section class="panel" id="reviewPanel"><header><h2>Bills Pocket review</h2><span class="mut fs85">What it really needs each week, and where the rest goes</span></header>`;
-  if (!R.safe) return `${head}<p class="mut">No weekly amount up to ${money(R.tB + 300)} keeps the Bills Pocket above ${money(POCKET_FLOOR)} for the next 26 weeks. Check the bills and the due dates in “Will the money be there?”.</p></section>`;
-  const kv = `<div class="kv"><span>The bills, on average</span><span>${money(R.need)} a week</span><span>Safe weekly amount</span><span><b>${money(R.safe)}</b></span><span>Sent now</span><span>${money(R.tB)}</span><span>Lowest point at ${money(R.safe)}</span><span>${money(R.min.v)} on ${dshort(R.min.d)}</span></div>${R.top > 0 ? `<p class="banner mt8">First, the Bills Pocket needs a one-off ${money(R.top)} (or this week’s transfers ticked): see “Will the money be there?”. The safe weekly amount is worked out after that.</p>` : ''}
-    <p class="mut fs85">The average isn’t enough: the mortgage leaves on the 1st, and some months have 4 paydays and others 5. The safe amount is the lowest one, in €5 steps, that pays every bill on its day for the next 26 weeks without the Bills Pocket going below ${money(POCKET_FLOOR)}. It’s worked out again every week.</p>`;
-  if (R.raise > 0) return `${head}<div class="verdict bad"><h3>✕ Raise the Bills Pocket to ${money(R.safe)} a week</h3><p>${money(R.tB)} isn’t enough for the bills on their dates. Bills come first: ${money(R.raise)} more a week.</p>${S.canWrite ? '<div class="actions"><button class="btn strong" data-act="prRaise">Raise it to ' + money(R.safe) + '</button></div>' : ''}</div>${kv}</section>`;
+  const T = pocketTop(), up = pocketUp();
+  const kv = `<div class="kv"><span>The bills, on average</span><span>${money(R.need)} a week</span><span>Sent now</span><span><b>${money(R.tB)}</b> a week</span>${R.safe !== R.tB ? `<span>Enough</span><span><b>${money(R.safe)}</b> a week</span>` : ''}${T ? `<span>To put in once</span><span><b>${money(T.amt)}</b> by ${dshort(T.by)}</span>` : `<span>Lowest point in 26 weeks</span><span>${money(R.min.v)} on ${dshort(R.min.d)}</span>`}</div>
+    ${T ? `<p class="banner mt8">${esc(pocketTopLine(T))}</p>${S.canWrite ? '<div class="actions"><button class="btn strong" data-act="prTop">Log the move</button></div>' : ''}` : ''}
+    <p class="mut fs85">The weekly amount is what the bills cost on average, rounded up to €5. Some weeks more goes out (the mortgage, electricity): a dip is filled once, and never raises the weekly amount. Only bills that cost more do.</p>`;
+  if (R.raise > 0) return `${head}<div class="verdict bad"><h3>✕ The bills cost more now: ${money(R.safe)} a week</h3><p>${money(R.tB)} is less than they cost on average (${money(R.need)} a week)${up.length ? `. What went up: ${up.slice(0, 4).map(x => `${esc(x.b.name)} ${x.was ? `${money(x.was)} → ` : 'is new, '}${money(x.b.amount)}`).join('; ')}` : ''}. Either a bill goes, or the transfer goes up by ${money(R.raise)} a week: decide it together.</p>${S.canWrite ? `<div class="actions"><button class="btn strong" data-act="prRaise">${S.confirmPr ? 'Click again: we both agree' : `We both agree: raise it to ${money(R.safe)}`}</button></div>` : ''}</div>${kv}</section>`;
   const split = R.freed >= 5 ? `<ol class="moves">
       ${R.known ? (R.gap > 0 ? `<li><b>${money(R.toGap)}</b> stays in the Joint account and closes the gap for the shop, cigarettes and drinks (they need ${money(R.gap)} a week more than stays there now${R.toGap < R.gap ? `; ${money(R.gap - R.toGap)} still missing` : ': the gap closes'}). This stops the shop going on the card: no new debt comes first.</li>` : '<li>The shop, cigarettes and drinks already fit: nothing is needed for them.</li>') : `<li>The shop, cigarettes and drinks aren’t learned yet, so all of it stays in the Joint account for now; the split follows once the system knows what they cost.</li>`}
       ${R.rest > 0 ? `<li><b>${money(R.rest)} more a week to ${PR_GOAL[R.goal]}</b> (${R.goal === 'ef' ? `${money(PL().efWeekly)} → ${money(num(PL().efWeekly) + R.rest)}: the starter fund (${money(R.P.T.starter)}) comes before the card, so an emergency doesn’t go back on it` : `${money(st().cardWeekly)} → ${money(num(st().cardWeekly) + R.rest)}: 13.8% a year, the most expensive money we have`}).</li>` : ''}
       ${R.stays - R.toGap >= .5 ? `<li>${money(R.stays - R.toGap)} stays in the Joint account (less than €5; it reaches the plan through the Sunday rule).</li>` : ''}</ol>` : '';
-  if (!R.complete) return `${head}<div class="verdict idle"><h3>Waiting: some bills aren’t in the system yet</h3><p>The Bills Pocket stays at ${money(R.tB)} until every bill is in (Settings → Setup: untick “Some bills aren’t in the system yet”). Only then is the safe amount real.${R.freed >= 5 ? ` With the bills in today, it would be ${money(R.safe)}, freeing about ${money(R.freed)} a week.` : ''}</p></div>${kv}</section>`;
-  if (!R.offer) return `${head}<div class="verdict ok"><h3>✓ ${money(R.tB)} is about right</h3><p>The safe amount is ${money(R.safe)}: nothing worth moving${R.freed >= 5 ? ` yet (it was changed on ${dshort(pd(R.applied.on))}; it’s offered again for ${money(R.minFree)} or more)` : ''}.</p></div>${kv}${R.applied ? `<p class="mut fs85">Agreed on ${dlong(pd(R.applied.on))}: ${money(R.applied.from)} → ${money(R.applied.to)}${num(R.applied.rest) > 0 ? `, ${money(R.applied.rest)} a week to ${PR_GOAL[R.applied.goal]}` : ''}.</p>` : ''}</section>`;
+  if (!R.complete) return `${head}<div class="verdict idle"><h3>Waiting: some bills aren’t in the system yet</h3><p>The Bills Pocket stays at ${money(R.tB)} until every bill is in (Settings → Setup: untick “Some bills aren’t in the system yet”). Only then is the average real.${R.freed >= 5 ? ` With the bills in today, ${money(R.safe)} would be enough, freeing about ${money(R.freed)} a week.` : ''}</p></div>${kv}</section>`;
+  if (!R.offer) return `${head}<div class="verdict ok"><h3>✓ ${money(R.tB)} a week covers the bills</h3><p>They cost ${money(R.need)} a week on average${T ? ', so the weekly amount stays. What’s missing is one dip ahead' : R.freed >= 5 ? `; ${money(R.safe)} would be enough` : ''}${R.freed >= 5 ? ` yet (it was changed on ${dshort(pd(R.applied.on))}; it’s offered again for ${money(R.minFree)} or more)` : ''}.</p></div>${kv}${R.applied && num(R.applied.to) === R.tB ? `<p class="mut fs85">Agreed on ${dlong(pd(R.applied.on))}: ${money(R.applied.from)} → ${money(R.applied.to)}${num(R.applied.rest) > 0 ? `, ${money(R.applied.rest)} a week to ${PR_GOAL[R.applied.goal]}` : ''}.</p>` : ''}</section>`;
   return `${head}<div class="verdict warn"><h3>The Bills Pocket can go down to ${money(R.safe)} a week, freeing ${money(R.freed)}</h3><p>Every bill is in, and the day-by-day test still pays all of them on time. The money already in the Bills Pocket stays there (rule 1): it just needs less each week from now on.</p></div>
     ${kv}<h3>Where the ${money(R.freed)} goes, in the order of our plan</h3>${split}
     ${S.canWrite ? `<div class="actions"><button class="btn strong" data-act="prApply">${S.confirmPr ? 'Click again: we both agree' : 'We both agree: apply it'}</button></div><p class="mut fs85">It changes the Bills Pocket transfer${R.rest > 0 ? ` and the ${R.goal === 'ef' ? 'emergency fund' : 'card'} payment` : ''} in Setup, keeps the weeks already sent as they were, and records the decision in History. Talk to Rory first.</p>` : ''}</section>`;
 }
 function reviewTodos(){
-  const R = pocketReview(), out = []; if (!R || !R.safe) return out;
-  if (R.raise > 0) out.push({st: 'bad', txt: `Raise the Bills Pocket transfer to ${money(R.safe)} a week: ${money(R.tB)} isn’t enough for the bills on their dates.`, act: 'prRaise', btn: 'Raise it'});
+  const R = pocketReview(), out = []; if (!R) return out;
+  if (R.raise > 0) out.push({st: 'bad', txt: `The Bills Pocket’s bills cost ${money(R.need)} a week on average now, more than the ${money(R.tB)} we send. Decide together: drop a bill, or send ${money(R.safe)}.`, to: 'budget', btn: 'See why'});
   else if (R.offer) out.push({st: 'warn', txt: `Bills Pocket review: every bill is in, and ${money(R.safe)} a week pays them all on time. ${money(R.tB)} → ${money(R.safe)} frees ${money(R.freed)} a week${R.known && R.gap > 0 ? `: ${money(R.toGap)} closes the shop gap` : ''}${R.rest > 0 ? `${R.known && R.gap > 0 ? ',' : ':'} ${money(R.rest)} to ${PR_GOAL[R.goal]}` : ''}. Decide together.`, to: 'budget', btn: 'See it'});
   const M = prGoalMove(); if (M) out.push({st: 'warn', txt: `${M.why}: the ${money(M.amt)} a week freed from the Bills Pocket can now go to ${PR_GOAL[M.to]}.`, act: 'prMove', btn: 'Move it'});
   return out;
@@ -4561,14 +4581,14 @@ function reviewHeads(ws, cur){
   if (a && a.on >= iso(ws) && a.on <= we) out.push({st: 'ok', i: '✓', t: `Bills Pocket ${m0(a.from)} → ${m0(a.to)} a week: ${num(a.rest) > 0 ? `${m0(a.rest)} more to ${a.goal === 'ef' ? 'the emergency fund' : 'the card'}` : `${m0(a.from - a.to)} stays for the shop`}`});
   if (a && a.movedOn && a.movedOn >= iso(ws) && a.movedOn <= we) out.push({st: 'ok', i: '→', t: `The ${m0(a.rest)} a week now goes to ${a.goal === 'ef' ? 'the emergency fund' : 'the card'}`});
   if (!cur) return out;
-  if (R.raise > 0) out.push({st: 'bad', i: '✕', t: `Bills Pocket needs ${m0(R.safe)} a week, not ${m0(R.tB)}`});
+  if (R.raise > 0) out.push({st: 'bad', i: '✕', t: `The bills cost ${m0(R.need)} a week now; we send ${m0(R.tB)}: to decide together`});
   else if (R.offer) out.push({st: 'warn', i: '!', t: `Bills Pocket could go to ${m0(R.safe)}: ${m0(R.freed)} a week to decide on`});
   return out;
 }
 function reviewLine(icon){
-  const R = pocketReview(); if (!R || !R.safe) return '';
-  const t = R.raise > 0 ? `Bills Pocket needs ${m0(R.safe)} a week to pay every bill on time; we send ${m0(R.tB)}` : !R.complete ? `Bills Pocket stays at ${m0(R.tB)} until every bill is in` : R.offer ? `Bills Pocket: ${m0(R.safe)} a week is enough; ${m0(R.freed)} a week to decide on together` : `Bills Pocket: ${m0(R.tB)} a week is about right (safe amount ${m0(R.safe)})`;
-  return `<p class="bsmall">${icon(R.raise > 0 ? 'bad' : R.offer ? 'warn' : 'ok')}<span class="grow">${esc(t)}</span></p>`;
+  const R = pocketReview(); if (!R) return '';
+  const T = pocketTop(), t = R.raise > 0 ? `The bills cost ${m0(R.need)} a week on average; we send ${m0(R.tB)}` : T ? `Bills Pocket: ${m0(R.tB)} a week covers the bills; ${m0(T.amt)} to put in once by ${dshort(T.by)}` : !R.complete ? `Bills Pocket stays at ${m0(R.tB)} until every bill is in` : R.offer ? `Bills Pocket: ${m0(R.safe)} a week is enough; ${m0(R.freed)} a week to decide on together` : `Bills Pocket: ${m0(R.tB)} a week covers the bills (${m0(R.need)} on average)`;
+  return `<p class="bsmall">${icon(R.raise > 0 ? 'bad' : T || R.offer ? 'warn' : 'ok')}<span class="grow">${esc(t)}</span></p>`;
 }
 
 
@@ -4890,7 +4910,7 @@ function cmpCard(c, E, r){   // one plan: its answer, its numbers, and why
     ${E.svc.length ? `<span>What we’d use</span><span>${esc(r.used.length ? cmpNames(r.used) : 'nothing rated yet')}</span>${r.unused.length ? `<span>Never used</span><span>${esc(cmpNames(r.unused))}</span>` : ''}${r.used.length ? `<span>For each service we use</span><span>${money(k.monthly / r.used.length)} a month</span>` : ''}` : ''}
     <span>Income promised</span><span>${pctTxt(E.before.pct)} → ${pctTxt(r.cAfter.pct)}</span>
     ${r.pocket ? `<span>Bills Pocket, lowest in 13 weeks</span><span>${money(r.pocket.min.v)} on ${dshort(r.pocket.min.d)}</span>` : ''}
-    ${r.safeNew != null && Math.abs(r.safeNew - E.tB) >= 5 ? `<span>Bills Pocket transfer<small>safe amount, tested day by day</small></span><span>${money(E.tB)} → ${money(r.safeNew)} a week</span>` : ''}
+    ${r.safeNew != null && Math.abs(r.safeNew - E.tB) >= 5 ? `<span>Bills Pocket transfer<small>what its bills would need</small></span><span>${money(E.tB)} → ${money(r.safeNew)} a week</span>` : ''}
     ${E.known ? `<span>Shop gap</span><span>${money(E.gap0)} → ${money(r.gap1)} a week</span>` : ''}
     ${r.cardDays != null && isFinite(r.cardDays) ? `<span>AIB card at €0</span><span>${r.cardDays > 0 ? `${r.cardDays} days later` : r.cardDays < 0 ? `${-r.cardDays} days sooner` : 'same day'}</span>` : ''}
     ${r.vaultW ? `<span>Vault, a week</span><span>${money(r.vaultW)} until ${dshort(r.first)}</span>` : ''}
@@ -5461,22 +5481,34 @@ async function prepAction(a, b){
 }
 
 /* ---------- a bill paid early (or late) by hand: its money leaves on the day it was really paid ---------- */
-function billDays(b, a, z){   // the days a bill's money really leaves between a and z: the day it was paid when it's logged, else the day it's expected (its due day, or the next working day for a working-days bill)
-  const moved = billHist(b).filter(x => x.due && x.date && pd(x.due) && pd(x.date));
-  const ds = occurrences(b, addDays(a, -5), z).map(d => ({d: billLeaves(b, d), due: d})).filter(o => o.d >= a && o.d <= z);   // a working-days bill due on a weekend or bank holiday leaves the next working day
-  if (!moved.length) return ds;
-  const out = ds.filter(o => !moved.some(x => x.due === iso(o.due)));
-  for (const x of moved){ const p = pd(x.date), due = pd(x.due); if (p >= a && p <= z && occurrences(b, addDays(due, -1), due).some(o => iso(o) === x.due)) out.push({d: p, due}); }
-  return out.sort((p, q) => p.d - q.d);
+/* a payment logged is a fact: it counts once, for the due day it's for, on the day it was really paid, at its real amount; the schedule only speaks for the payments nobody logged yet.
+   out: the moment a payment made by hand left the account, so it counts after the money check done before it and not after the one that already saw it */
+function billPays(b){ return billHist(b).map(h => ({d: pd(h.date), due: pd(h.due) || pd(h.date), amt: num(h.amount), out: h.out || null})).filter(p => (!b._from || iso(p.due) >= b._from) && (!b._until || iso(p.due) < b._until)); }
+const billOpen = (b, a, z) => occurrences(b, a, z).filter(d => !histAt(b, d)).map(d => ({d: billLeaves(b, d), due: d, amt: occAmount(b, d), out: null}));   // not logged yet: expected on its due day, or the next working day for a working-days bill
+const billDays = (b, a, z) => billPays(b).concat(billOpen(b, addDays(a, -5), z)).filter(o => o.d >= a && o.d <= z).sort((p, q) => p.d - q.d);   // the days a bill's money leaves between a and z
+const billDues = (b, a, z) => billPays(b).filter(o => o.due >= a && o.due <= z).concat(billOpen(b, a, z)).sort((p, q) => p.due - q.due);   // the payments that belong to the days between a and z, whenever they're paid: a month closes with its own bills
+function payEarlyList(){   // every payment still to come that can be made ahead: the ones due in the next 31 days, and the next one of every other bill
+  const t = today(), L = payItems(addDays(t, 1), addDays(t, 31)).filter(x => !x.logged);
+  for (const b of activeBills()) if (!L.some(x => x.b.id === b.id)){ const d = nextDue(b); if (d && payOn(b, d) > t) L.push({key: `b:${b.id}:${iso(d)}`, kind: 'bill', b, d, on: payOn(b, d), name: occName(b, d), amount: occAmount(b, d), logged: null, late: false}); }
+  return L.sort((p, q) => p.d - q.d);
 }
-function payEarlyList(){ const t = today(); return payItems(addDays(t, 1), addDays(t, 31)).filter(x => !x.logged && x.b.account !== 'nubank').sort((p, q) => p.d - q.d); }
+/* a payment made by hand on the day of a money check: had the money already gone when the check was done? Asked only then; any other day says it by itself */
+const byHand = (b, due, date) => !!b.manual || b.account === 'nubank' || (date < iso(billLeaves(b, due)) && date !== iso(due));
+const dayCheck = date => sortedChecks().filter(c => c.date === date).pop() || null;
+const outAsk = (form, key, date) => { const c = dayCheck(date); return c ? `<div class="fld mt10"><span class="label">${date === iso(today()) ? 'Today’s' : `The ${dshort(pd(date))}`} money check${c.at && iso(localDay(c.at)) === date ? ` was at ${new Date(c.at).toTimeString().slice(0, 5)}` : ''}. Was this already paid by then?</span>${seg(form, key, [['no', 'No, I paid it after'], ['yes', 'Yes, before it']])}</div>` : ''; };
+function outAt(b, due, date, ans){   // the moment it left: null when the day is enough
+  if (!ans && !byHand(b, due, date)) return null;
+  const c = dayCheck(date); if (c) return ans === 'yes' ? chkBefore(c) : new Date(Date.parse(chkAt(c)) + 1000).toISOString();
+  return date === iso(today()) ? new Date().toISOString() : null;
+}
 function payEarlyForm(){
   const L = payEarlyList(), f = S.f.pe || (S.f.pe = {key: '', date: iso(today()), amount: ''});
-  if (!L.length) return '<p class="mut mt8">No bill is due in the next 31 days.</p>';
+  if (!L.length) return '<p class="mut mt8">There’s no bill still to pay.</p>';
   if (!L.some(x => x.key === f.key)){ f.key = L[0].key; f.amount = ''; }
   const it = L.find(x => x.key === f.key);
-  return `<div class="payform"><div class="form">${field('pe', 'key', 'Which bill', {select: L.map(x => [x.key, `${x.name} · ${money(x.amount)} · due ${dshort(x.d)}`])})}${field('pe', 'date', 'Paid on', {type: 'date'})}${field('pe', 'amount', 'Amount paid (€)', {money: true, ph: num(it.amount).toFixed(2)})}</div>
-    <p class="mvnote ok">It counts as paid from that day: Pay won’t ask for it on ${dshort(it.d)}, the Bills Pocket goes down on the day you paid, and the money check follows. If the direct debit is still on, it should take nothing (check the next bill).</p>
+  return `<div class="payform"><div class="form">${field('pe', 'key', 'Which bill', {select: L.map(x => [x.key, `${x.name} · ${money(x.amount)} · due ${dshort(x.d)}`])})}${field('pe', 'date', 'Paid on', {type: 'date'})}${field('pe', 'amount', 'Amount paid (€)', {money: true, ph: num(it.amount).toFixed(2)})}${it.b.account === 'nubank' ? field('pe', 'fee', 'Wise fee (€)', {money: true, ph: '1.20', hint: 'In the amount above'}) : ''}</div>
+    ${outAsk('pe', 'out', f.date)}
+    <p class="mvnote ok">Its money leaves on the day you paid, once, and Pay won’t ask for it on ${dshort(it.d)}. It still counts as ${esc(fMon.format(it.d))}’s bill, so no month closes wrong. If the direct debit is still on, it should take nothing (check the next bill).</p>
     ${formEnd(S.errAt === 'pe', 'payEarly', 'Log it as paid')}</div>`;
 }
 async function payEarly(){
@@ -5485,7 +5517,8 @@ async function payEarly(){
   if (!pd(f.date) || f.date > iso(today())) return (S.err = 'Pick the day you paid it (today or before).', render());
   const amt = String(f.amount ?? '').trim() !== '' ? Math.round(num(f.amount) * 100) / 100 : Math.round(num(it.amount) * 100) / 100;
   if (!(amt > 0)) return (S.err = 'Enter the amount paid.', render());
-  S.err = ''; const k = ppK(it.b.id, iso(it.d)); S.f.pp = {...(S.f.pp || {}), [`${k}_amount`]: String(amt), [`${k}_date`]: f.date};
+  if (dayCheck(f.date) && !f.out) return (S.err = 'Say if it was already paid when that day’s money check was done.', render());
+  S.err = ''; const k = ppK(it.b.id, iso(it.d)); S.f.pp = {...(S.f.pp || {}), [`${k}_amount`]: String(amt), [`${k}_date`]: f.date, [`${k}_fee`]: f.fee || '', [`${k}_out`]: f.out || ''};
   await ppSave(it.key); S.f.pe = null; S.payOpen = null; render();
 }
 
@@ -5560,7 +5593,7 @@ function cardPendItems(form){
   const f = S.f[form] || {}, d = pd(f.date) || today(), a = addDays(d, -7), inR = x => { const p = pd(x.date); return p && p > a && p <= d; };
   const buys = S.spending.filter(x => x.paidFrom === 'card' && !x.sched && inR(x)).map(x => ({id: x.id, d: pd(x.date), n: x.what || 'Purchase', a: num(x.amount)}))
     .concat(S.cardlog.filter(e => e.type === 'scheduled' && inR(e)).map(e => ({id: e.id, d: pd(e.date), n: e.note || 'Card charge', a: num(e.amount)})))
-    .concat(billsTimeline().filter(b => b.account === 'card').flatMap(b => occurrences(b, addDays(a, 1), d).map(x => ({id: `bill_${b.id}_${iso(x).replace(/-/g, "")}`, d: x, n: occName(b, x), a: occAmount(b, x)}))))   // bills charged to the card (Claude, Nintendo Online…) can be pending too
+    .concat(billsTimeline().filter(b => b.account === 'card').flatMap(b => billDays(b, addDays(a, 1), d).map(o => ({id: `bill_${b.id}_${iso(o.due).replace(/-/g, "")}`, d: o.d, n: occName(b, o.due), a: o.amt}))))   // bills charged to the card (Claude, Nintendo Online…) can be pending too
     .sort((p, q) => q.d - p.d);
   const pays = S.cardlog.filter(e => e.type === 'payment' && pd(e.date) && pd(e.date) > addDays(d, -6) && pd(e.date) <= d).map(e => ({id: e.id, d: pd(e.date), n: e.note || 'Card payment', a: num(e.amount)})).sort((p, q) => q.d - p.d);
   return {buys, pays};
@@ -5620,7 +5653,7 @@ function cardIntPanel(){
 }
 
 /* ---------- system health: the page checks itself every time it opens; Claude runs the full check every Monday ---------- */
-const APP_VERSION = '2026.12.18-3';
+const APP_VERSION = '2026.12.18-4';
 function selfCheck(){ return once('selfCheck', () => {   // cheap checks on the data, run on every open: things that don't fit, and the weekly tasks that should have run
   const items = [], t = today(), add = (st2, area, txt) => items.push({st: st2, area, t: txt});
   const okNum = v => typeof v === 'number' ? isFinite(v) : has(v) && isFinite(Number(v));
@@ -5938,11 +5971,12 @@ function monthResult(m0){ return once(`monthResult|${iso(monthStart(m0))}`, () =
   if (z0 < (start || a0) || a0 > t) return null;
   const a = start && start > a0 ? start : a0, isCur = t >= a0 && t <= z0, zA = isCur ? t : z0;
   const bal0 = balanceAt(iso(addDays(a, -1)));
-  const rows = flowRows(addDays(a, -1), zA, bal0 ? bal0.amount : (cardState() ? cardState().bal : 0));
+  const own = {a, z: z0, done: isCur ? true : null};   // a month closes with its own bills: one paid ahead counts in the month it's for (`ahead`: paid this month for a later one; `before`: this month's, paid earlier)
+  const rows = flowRows(addDays(a, -1), zA, bal0 ? bal0.amount : (cardState() ? cardState().bal : 0), {own});
   const sum = (l, k) => l.filter(r => !k || r.kind === k).reduce((x, r) => x + r.amt, 0);
   let proj = null, projRows = [];
   if (isCur && z0 > t){
-    const cs = cardState(); projRows = flowRows(t, z0, cs ? cs.bal : 0);
+    const cs = cardState(); projRows = flowRows(t, z0, cs ? cs.bal : 0, {own: {...own, done: false}});
     const days = dayDiff(t, z0);
     { const L = essentialsLearned(), keep = Math.max(0, num(flow().free));
       if (L.amount) projRows.push({kind: 'spend', name: `Shop, cigarettes and drinks (what they really cost, for the last ${days} days)`, amt: -L.amount * days / 7, d: null});
@@ -5950,7 +5984,8 @@ function monthResult(m0){ return once(`monthResult|${iso(monthStart(m0))}`, () =
     { const i = efInterestAhead(days); if (i >= .005) projRows.push({kind: 'in', name: 'Savings interest still to come (estimate)', amt: i, d: null}); }
     proj = sum(rows.filter(x => x.kind !== 'cash')) + sum(projRows);
   }
-  return {a0, a, z: zA, z0, isCur, partial: a > a0, rows, inSum: sum(rows, 'in'), billSum: sum(rows, 'bill'), spendSum: sum(rows, 'spend'), outSum: sum(rows, 'out'), net: sum(rows.filter(x => x.kind !== 'cash')), proj, projRows, projIn: sum(projRows, 'in'), projOut: sum(projRows) - sum(projRows, 'in')};
+  const early = billsTimeline().filter(b => !['rory', 'thiago'].includes(b.account)).flatMap(billPays), ahead = early.filter(o => o.d >= a0 && o.d <= zA && o.due > z0).reduce((v, o) => v + o.amt, 0), before = early.filter(o => o.d < a0 && o.due >= a && o.due <= z0).reduce((v, o) => v + o.amt, 0);
+  return {a0, a, z: zA, z0, isCur, partial: a > a0, ahead, before, rows, inSum: sum(rows, 'in'), billSum: sum(rows, 'bill'), spendSum: sum(rows, 'spend'), outSum: sum(rows, 'out'), net: sum(rows.filter(x => x.kind !== 'cash')), proj, projRows, projIn: sum(projRows, 'in'), projOut: sum(projRows) - sum(projRows, 'in')};
 }); }
 const monthEnding = r => !r ? null : r.isCur && r.proj != null ? r.proj : r.net;
 function sharedSeries(){ // past: money checks; future: the plan
@@ -6002,6 +6037,7 @@ function monthStatement(r){
       <span>Purchases logged</span><span>${sg(r.spendSum)}</span>
       ${r.outSum ? `<span>Moved to a personal account</span><span>${sg(r.outSum)}</span>` : ''}
       <span><b>Result so far</b></span><span><b>${sg(r.net)}</b></span>
+      ${r.before ? `<span>Paid before this month<small>counted above</small></span><span>${money(r.before)}</span>` : ''}${r.ahead ? `<span>Paid ahead<small>for the next months</small></span><span>${money(r.ahead)}</span>` : ''}
       ${r.isCur && r.proj != null ? `<span>Still to come in by ${dshort(r.z0)}</span><span>${sg(r.projIn)}</span><span>Still to go out (bills, debts, the shop and cigarettes)</span><span>${sg(r.projOut)}</span><span><b>Projected end of ${esc(new Intl.DateTimeFormat('en-IE', {month: 'long'}).format(r.a0))}</b></span><span><b>${sg(r.proj)}</b></span>` : ''}
     </div>
     <p class="mut fs85">Moves between our own accounts (Vaults, the emergency fund, AIB savings, paying the card) don’t count: the money is still ours. Money each of us keeps personally isn’t counted either. Money in includes the interest the savings account pays, after DIRT.</p>`;
@@ -6326,7 +6362,7 @@ function todoRecords({t}, out){   // the monthly backup, a transfer to Brazil wi
 }
 function todoBills({t}, add){   // will every bill find its money, is there room for new ones, and next year's instalments
   { const A = dueAdvice(), R = billRoom();   // will every bill find its money, and is there room for new ones
-    if (A && A.base.first && dayDiff(t, A.base.first.d) <= 45) add('bad', `Bills Pocket: ${money(A.base.first.short)} short on ${fWD.format(A.base.first.d)} ${dshort(A.base.first.d)}, when ${A.base.first.name} goes out. Move ${money(A.topUp)} from the Joint account to the Bills Pocket before then${A.list.length ? `, or move ${A.list[0].b.name} to the ${ordinal(A.list[0].day)} for good` : ''}.`, 'budget', 'See why');
+    const T = pocketTop(); if (T && dayDiff(t, T.first.d) <= 45) add('bad', `Put ${money(T.amt)} in the Bills Pocket by ${fWD.format(T.by)} ${dshort(T.by)}: only once, for ${T.first.name}. The weekly transfer stays at ${money(st().transferBills)}.`, 'budget', 'See why');
     else if (A) for (const x of A.list.slice(0, 1)) add('idle', `${x.b.name} would sit better on the ${ordinal(x.day)} of the month.`, 'budget', 'See why');
     if (A && A.joint && A.joint.first && dayDiff(t, A.joint.first.d) <= 45) add('bad', `Joint account: ${money(A.joint.first.short)} short on ${fWD.format(A.joint.first.d)} ${dshort(A.joint.first.d)}, before the next pay. Keep ${money(Math.ceil(-A.joint.min.v))} more aside after payday.`, 'budget', 'See why');
     if (R && R.st === 'bad') add('warn', `Don’t take on any new bill or payment plan right now: ${R.why.join('; ')}.`, 'budget', 'See why'); }
@@ -6341,8 +6377,8 @@ function todoPots({t}, add){   // money taken from the emergency fund, the Bills
   { const e = efSeries();   // the emergency fund: refill what was taken, and count its interest
     for (const o of e.outs) if (dayDiff(pd(o.day), t) <= 365 && e.amount < o.before - .5) add('warn', `Refill the emergency fund: ${money(-o.v)} was taken out on ${dshort(pd(o.day))}${o.m && o.m.note ? ` (${o.m.note})` : ''}. It’s ${money(o.before - e.amount)} short of where it was.`, 'transfers', 'Log a move');
     for (const [acc, rule, nm] of [['bills', 1, 'the Bills Pocket'], ['vaults', 2, 'the Vault']]){   // money taken from a pot by hand: put it back
-      const {took, from, owe} = potOwed(acc);
-      if (owe > 0.5) add('warn', `Put ${money(owe)} back in ${nm}: ${(() => { const g = [...new Map(took.map(x => [x.receipt || x.id, x])).values()], buys = g.filter(x => x.what), nm = x => String(x.what).split(' · ')[0];
+      const {took, from, owe} = potOwed(acc), T = acc === 'bills' && pocketTop();
+      if (owe > 0.5 && !(T && dayDiff(t, T.first.d) <= 45)) add('warn', `Put ${money(owe)} back in ${nm}: ${(() => { const g = [...new Map(took.map(x => [x.receipt || x.id, x])).values()], buys = g.filter(x => x.what), nm = x => String(x.what).split(' · ')[0];
         return g.length === 1 ? (buys.length ? `it paid for ${nm(g[0])} on ${dshort(pd(g[0].date))}` : `it was taken out by hand on ${dshort(pd(g[0].date))}`)
           : buys.length === g.length ? `it paid for ${g.length} purchases since ${dshort(pd(from))}: ${g.map(nm).join(' and ')}` : `it was used ${g.length} times since ${dshort(pd(from))}`; })()} (rule ${rule}). When it’s back, log the move to ${nm} (not as the planned transfer).`, 'transfers', 'Log a move');
     }
@@ -6366,7 +6402,7 @@ function todoWeek({t, ws, wsI, fl}, add, out){   // the week: card charges to lo
     if (AD && !AD.hasBudgets) add(AD.learned && AD.learned.none ? 'warn' : 'idle', AD.learned && AD.learned.none ? `No shop, cigarettes or drinks logged in ${AD.learned.weeks} weeks, so nothing in the Joint account counts as free and nothing goes to the plan on Sunday. Log them each time (Today → Log a purchase; “Split a receipt” for a mixed one), under Groceries, Cigarettes or Drinks.` : `Log the shop, cigarettes and drinks each time you buy them${AD.learned && AD.learned.from ? `: from ${dshort(addDays(AD.learned.from, 14))} the system knows what they really cost each week` : ''}.`, '', '');
     const okW = AD ? wishItems().filter(w => wishVerdict(w, AD).st === 'ok') : []; if (okW.length) add('idle', `Wishlist: ${okW.map(w => `${w.what} (${money(w.price)})`).join(', ')} ${okW.length > 1 ? 'are' : 'is'} OK to buy now, with Rory.`, 'advisor', 'See');
     const told = wishItems().filter(w => w.told !== 'yes'); if (told.length) add('idle', `Tell Rory about ${told.map(w => w.what).join(', ')} on the wishlist: until then the answer is wait.`, 'advisor', 'Open'); }
-  if (fl.configured){ const m = planMoves(planState()).find(x => (x.st === 'bad' || x.st === 'warn') && !/money check|left the accounts|isn’t logged|more than expected|Bills Pocket review|tested day by day/.test(x.t)); if (m) add(m.st, m.t.replace(/<[^>]+>/g, ''), 'plan', 'Open the plan'); }
+  if (fl.configured){ const m = planMoves(planState()).find(x => (x.st === 'bad' || x.st === 'warn') && !/money check|left the accounts|isn’t logged|more than expected|Bills Pocket review|in the Bills Pocket once|a week on average now/.test(x.t)); if (m) add(m.st, m.t.replace(/<[^>]+>/g, ''), 'plan', 'Open the plan'); }
   const wk = S.weeks[wsI] || {};
   if (fl.configured) add(wk.sent ? 'ok' : 'idle', wk.sent ? `This week’s report went to Rory on ${dshort(pd(wk.sent))}.` : 'Send this week’s report to Rory.', 'week', wk.sent ? '' : 'Report');
 }
@@ -6659,7 +6695,8 @@ function vRules(){
     <li>Wants only come out of what’s free after them: all of it in a grow week, half in a steady week, nothing in a tighten week.</li>
     <li>On Sunday, only what is really left in the Joint account goes to the next goal (the emergency fund or the card). If nothing is left, nothing goes.</li>
     <li>When the week’s plan doesn’t fit (the shop, cigarettes and drinks need more than stays in the Joint account), nothing goes anywhere on Sunday: what’s left stays for next week’s shop, and closing the gap comes first.</li>
-    <li>Once every bill is in, the Bills Pocket gets the safe weekly amount (tested day by day), not more. What that frees goes, in order: to close the shop gap, then to the starter emergency fund (€1,000), then to the AIB card, then to the full fund. Only both of us together change it (Plan → Budget → Bills Pocket review).</li>
+    <li>The Bills Pocket gets what its bills cost on average each week, rounded up to €5. A dip ahead is filled once, by its date; it never raises the weekly amount. Only bills that cost more do, and then we decide together: drop a bill, or send more.</li>
+    <li>When less would be enough (tested day by day, with a cushion of ${money(POCKET_FLOOR)}), what it frees goes, in order: to close the shop gap, then to the starter emergency fund (€1,000), then to the AIB card, then to the full fund. Only both of us together change it (Plan → Budget → Bills Pocket review).</li>
   </ol></section>
   ${factsPanel()}
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
@@ -7147,6 +7184,7 @@ document.addEventListener('click', async e => {
     case 'backup': await backupDownload(); break;
     case 'wiseToBill': wiseToBill(b.dataset.id); break;
     case 'prRaise': await prRaise(); break;
+    case 'prTop': prTop(); break;
     case 'prepBuy': case 'prepHave': case 'prepUndo': case 'prepBuySave': case 'prepWish': case 'prepDrop': case 'prepMedAdd': case 'prepMedDays': case 'prepMedDaysSave': case 'prepPlanSave': case 'prepAgree': case 'prepCash': case 'prepCompare': await prepAction(a, b); break;
     case 'cmpNew': cmpNewForm(); render(); document.getElementById('cmpPanel')?.scrollIntoView({block: 'start'}); break;
     case 'cmpFromCheck': { const c = S.f.check || {}; cmpNewForm({name: c.what, price: c.price}); S.todayOpen = ''; S.tab = 'plan'; S.sub.plan = 'compare'; render(); window.scrollTo({top: 0}); break; }
