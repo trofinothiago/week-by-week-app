@@ -575,7 +575,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] .ios-nav{display:flex;position:fixed;top:0;left:0;right:0;z-index:40;justify-content:center;align-items:center;padding:calc(8px + env(safe-area-inset-top,0px)) 16px 8px;background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--rule);font:600 1.05rem var(--f-display);opacity:0;pointer-events:none;transition:opacity .2s}
 [data-look="ios"] .ios-nav.on{opacity:1}
 /* tab bar */
-[data-look="ios"] .iostabs{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:45;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--sheet) 82%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--rule)}
+[data-look="ios"] .iostabs{display:flex;position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:12px;right:84px;z-index:45;padding:5px;border-radius:999px;background:color-mix(in srgb,var(--sheet) 90%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 6px 24px rgba(0,0,0,.13),0 0 0 .5px var(--rule)}
 [data-look="ios"] .toast{bottom:calc(75px + env(safe-area-inset-bottom,0px));z-index:61}   /* above the tab bar (63px) and over an open sheet, never under them */
 [data-look="ios"] body.rorymode .iostabs,[data-look="ios"] body.rorymode .ios-nav{display:none}
 
@@ -637,6 +637,40 @@ a.ios-row{text-decoration:none}
 .ios-pill.bad{background:var(--bad-t);color:var(--bad)} .ios-pill.warn{background:var(--warn-t);color:var(--warn)} .ios-pill.ok{background:var(--ok-t);color:var(--ok)}
 .ios-quote{color:var(--muted);font-size:.92rem;font-style:italic;padding:0 6px;text-align:center}
 .ios-more{border:0;background:none;color:var(--accent);font:500 .95rem var(--f-body);padding:4px;cursor:pointer;justify-self:start}
+/* the layout of 18 Dec 2026: one big number, one solid button, and lists whose rows open */
+.ios-back{display:inline-flex;align-items:center;gap:2px;border:0;background:none;color:var(--accent);font:500 1.05rem var(--f-body);padding:calc(10px + env(safe-area-inset-top,0px)) 12px 0 0;min-height:44px;cursor:pointer}
+.ios-back svg{width:20px;height:20px;transform:rotate(180deg);margin-left:-5px}
+.ios-title.sec{padding-top:2px}
+.ios-hero{background:var(--sheet);border-radius:20px;padding:18px;display:grid;gap:16px}
+.ios-hero button{border:0;background:none;padding:0;text-align:left;color:var(--ink);cursor:pointer;display:grid;gap:3px;min-width:0;font:inherit}
+.ios-hero small{color:var(--muted);font-size:.82rem;font-weight:500}
+.ios-hero .hn > small:first-child{font-size:.95rem;font-weight:600}
+.ios-hero .hn > b{font:700 2.75rem/1.05 var(--f-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ios-hero .hn > small:last-child{font-size:.92rem}
+.ios-hero .hs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-top:.5px solid var(--rule);padding-top:14px}
+.ios-hero .hs b{font:700 1.15rem var(--f-display);font-variant-numeric:tabular-nums}
+.ios-go{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:18px;background:var(--accent);color:#fff;padding:13px 14px;min-height:64px;text-align:left;font:inherit;cursor:pointer}
+.ios-go.ok{background:var(--ok-t);color:var(--ok);cursor:default}
+.ios-go .c{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,currentColor 18%,transparent)}
+.ios-go svg{width:22px;height:22px;flex:none}.ios-go > svg{width:16px;height:16px;opacity:.8}
+.ios-go .txt{flex:1;min-width:0;display:grid;gap:2px}.ios-go b{font-weight:600;font-size:1.02rem;line-height:1.25}.ios-go small{font-size:.86rem;line-height:1.3;opacity:.92}
+.gobtn{flex:none;border:0;border-radius:999px;background:#fff;color:var(--accent);font:600 .92rem var(--f-body);min-height:40px;padding:0 14px;cursor:pointer}
+.ios-chip{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--ct,var(--fill));color:var(--c,var(--muted))}
+.ios-chip svg{width:19px;height:19px}
+.ios-row .txt > b{font-weight:600;font-size:1rem}
+.ios-list.folds > details > summary.ios-row{min-height:62px}
+.foldbody{display:grid;gap:10px;padding:2px 14px 16px}.foldbody .ios-row{padding-left:0;padding-right:0}.foldbody .panel{padding:0}.foldbody .btn{justify-self:start}
+.ios-tile.hub{align-content:start;min-height:126px;gap:3px}
+.ios-tile.hub .t{color:var(--ink);font-size:.95rem;gap:8px;margin-bottom:8px}.ios-tile.hub .ios-chip{width:30px;height:30px;border-radius:9px}
+.ios-tile.hub.fullrow{min-height:0}
+.fold{background:var(--sheet);border-radius:16px;min-width:0}
+.fold > summary{display:flex;align-items:center;gap:10px;min-height:60px;padding:10px 14px 10px 16px;list-style:none}
+.fold > summary::-webkit-details-marker{display:none}
+.fold > summary .txt{flex:1;min-width:0}.fold > summary b{font-weight:600;font-size:1.02rem}.fold > summary small{display:block;color:var(--muted);font-weight:400}
+.fold > summary > svg{flex:none;width:14px;height:14px;color:var(--muted);opacity:.6}.fold[open] > summary > svg{transform:rotate(90deg)}
+.fold > .panel{padding-top:4px}
+.stack > .fold + .fold{margin-top:-19px;border-top-left-radius:0;border-top-right-radius:0}
+.stack > .fold:has(+ .fold){border-bottom-left-radius:0;border-bottom-right-radius:0}
 /* sheets */
 .ios-sheet{position:fixed;inset:0;z-index:60;display:grid;align-items:end;background:rgba(0,0,0,.32)}
 .ios-sheet .sh{background:var(--bg);border-radius:14px 14px 0 0;max-height:92vh;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px 16px calc(24px + env(safe-area-inset-bottom,0px));width:100%;max-width:720px;justify-self:center}
@@ -651,12 +685,13 @@ a.ios-row{text-decoration:none}
 body.sheet-open{overflow:hidden}
 /* the selected tab and choice stand out: a tinted capsule, the accent colour, and a slightly raised look */
 .iostabs button{flex:1;max-width:96px;border:0;background:none;display:grid;justify-items:center;gap:2px;color:#8E8E93;font:500 .66rem var(--f-body);cursor:pointer;position:relative;isolation:isolate;padding:5px 0 4px}
-.iostabs button::before{content:"";position:absolute;inset:0 4px;border-radius:16px;background:transparent;z-index:-1;transition:background .2s,box-shadow .2s}
+.iostabs button::before{content:"";position:absolute;inset:0;border-radius:999px;background:transparent;z-index:-1;transition:background .2s,box-shadow .2s}
 .iostabs button[aria-selected="true"]{color:var(--accent);font-weight:700}
 .iostabs button[aria-selected="true"]::before{background:var(--accent-t);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--accent) 30%,transparent)}
 .iostabs button[aria-selected="true"] svg{stroke-width:2.3}
 [data-look="ios"] .subnav button[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 14%,var(--sheet));color:var(--accent);font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.14),0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
 [data-look="ios"] .seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 14%,var(--sheet));color:var(--accent);font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.14),0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
+.iostabs .fab{position:absolute;right:-72px;top:50%;margin-top:-30px;width:60px;height:60px;max-width:none;border-radius:50%;background:var(--accent);color:#fff;place-items:center;padding:0;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 .ios-sheet .panel > header{display:none}
 /* sizes for the iPhone: one column, calmer text, tables as cards, compact weekly steps */
 [data-look="ios"] body{font:16px/1.35 var(--f-body);letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
@@ -1006,7 +1041,7 @@ const occName = (b, d) => { if (!b || b.freq !== 'instal') return b ? b.name : '
 
 /* ---------- state ---------- */
 const S = {
-  tab:'today', sub:{money:'balance', plan:'plan', settings:'setup'}, todayOpen:'', db:null, noDb:false, canWrite:true, canAnswer:false, ntf:null,
+  tab:'today', sub:{money:'', plan:'', settings:''}, todayOpen:'', db:null, noDb:false, canWrite:true, canAnswer:false, ntf:null,
   settings:{}, plan:{}, facts:{}, advice:{}, energy:{}, health:{}, assets:[], bills:[], cardlog:[], spending:[], wishlist:[], changelog:[], weeks:{}, wise:[], checks:[], klarna:[], loans:[], moves:[], compare:[], answers:[], prep:[], years:[], prepCfg:{},
   got:{}, reportWeek:null, billOpen:false, err:'', busy:false,
   f:{
@@ -5822,55 +5857,56 @@ const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const IOS_TITLES = {today: 'Today', week: 'This week', pay: 'Pay', money: 'Money', plan: 'Plan', settings: 'Settings'};
 function iosTitle(){
   const t = today(), sub = S.tab === 'week' ? weekLabel(S.reportWeek ? pd(S.reportWeek) : weekStartOf(t)) : new Intl.DateTimeFormat('en-IE', {weekday: 'long', day: 'numeric', month: 'long'}).format(t);
-  return `<div class="ios-title"><div><h1>${IOS_TITLES[S.tab] || ''}</h1><p>${esc(sub)}</p></div>${S.tab === 'settings' ? '' : `<button type="button" class="ios-iconbtn" data-act="tab" data-to="setup" aria-label="Settings">${ico('gear')}</button>`}</div>`;
+  const sec = (SUBS[S.tab] || []).find(x => x[0] === S.sub[S.tab]);
+  if (sec) return `<button type="button" class="ios-back" data-act="hub" data-to="${S.tab}">${ico('chev')}${IOS_TITLES[S.tab]}</button><div class="ios-title sec"><h1>${sec[1]}</h1></div>`;
+  return `<div class="ios-title"><div><h1>${IOS_TITLES[S.tab] || ''}</h1>${SUBS[S.tab] ? '' : `<p>${esc(sub)}</p>`}</div>${S.tab === 'settings' ? '' : `<button type="button" class="ios-iconbtn" data-act="hub" data-to="settings" aria-label="Settings">${ico('gear')}</button>`}</div>`;
 }
-function iosNext(todos){   // the one thing that matters most right now
-  const n = S.canWrite ? payToDo().length : 0, first = todos[0];
-  const btn = x => x.act && x.btn && S.canWrite ? `<button class="btn strong" data-act="${x.act}" data-id="${esc(x.id || '')}">${esc(x.btn)}</button>` : x.to ? `<button class="btn strong" data-act="tab" data-to="${x.to}">${esc(x.btn || 'Open')}</button>` : '';
+function iosNext(todos){   // the one thing that matters most right now, as the screen's one solid button
+  const n = S.canWrite ? payToDo().length : 0, first = todos[0], act = first && first.act && first.btn && S.canWrite;
+  const two = txt => { const m = /^(.{12,90}?[.:]) (.+)$/.exec(txt); return m ? [m[1].replace(/:$/, ''), m[2]] : [txt, '']; };
   let it;
-  if (first && first.st === 'bad') it = {st: 'bad', icon: 'alert', lab: 'Needs you now', txt: first.txt, b: btn(first)};
-  else if (n) it = {st: 'warn', icon: 'euro', lab: 'Today in Pay', txt: `${n} thing${n > 1 ? 's' : ''} to confirm: ${payToDo().slice(0, 3).map(x => x.name.replace(/ → .*$/, '').replace(/’s personal$/, '')).join(', ')}${n > 3 ? '…' : ''}`, b: `<button class="btn strong" data-act="tab" data-to="pay">Open Pay</button>`};
-  else if (first) it = {st: first.st === 'warn' ? 'warn' : '', icon: first.st === 'warn' ? 'alert' : 'bolt', lab: 'Next up', txt: first.txt, b: btn(first)};
-  else it = {st: 'ok', icon: 'check', lab: 'All done', txt: 'Nothing needs you today.', b: ''};
-  return {html: `<section class="ios-next"><span class="ico ${it.st}">${ico(it.icon)}</span><div><small>${it.lab}</small><b>${esc(it.txt)}</b></div>${it.b ? `<div class="actions">${it.b}</div>` : ''}</section>`, used: it.lab !== 'Today in Pay' && it.lab !== 'All done' ? 1 : 0};
+  if (first && first.st === 'bad') it = {icon: 'alert', t: two(first.txt), to: first.to, act};
+  else if (n) it = {icon: 'euro', t: [`${n} thing${n > 1 ? 's' : ''} to confirm in Pay`, payToDo().slice(0, 3).map(x => x.name.replace(/ → .*$/, '').replace(/’s personal$/, '')).join(', ') + (n > 3 ? '…' : '')], to: 'pay', pay: true};
+  else if (first) it = {icon: first.st === 'warn' ? 'alert' : 'bolt', t: two(first.txt), to: first.to, act};
+  else return {html: `<div class="ios-go ok"><span class="c">${ico('check')}</span><span class="txt"><b>All done</b><small>Nothing needs you today.</small></span></div>`, used: 0};
+  const body = `<span class="c">${ico(it.icon)}</span><span class="txt"><b>${esc(it.t[0])}</b>${it.t[1] ? `<small>${esc(it.t[1])}</small>` : ''}</span>`;
+  return {html: it.act ? `<div class="ios-go">${body}<button type="button" class="gobtn" data-act="${first.act}" data-id="${esc(first.id || '')}">${esc(first.btn)}</button></div>` : `<button type="button" class="ios-go" data-act="tab" data-to="${it.to || 'today'}">${body}${ico('chev')}</button>`, used: it.pay ? 0 : 1};
 }
-function vTodayIOS(){
+function foldRow(key, icon, col, title, small, body, end = ''){   // one line of a list; a tap opens its content in place
+  return `<details data-fold="${key}"${(S.eOpen || {})[key] ? ' open' : ''}><summary class="ios-row"><span class="ios-chip ${col}">${ico(icon)}</span><span class="txt"><b>${title}</b>${small ? `<small>${small}</small>` : ''}</span><span class="end">${end}${ico('chev')}</span></summary><div class="foldbody">${body}</div></details>`;
+}
+function vTodayIOS(){   // how much there is, the one thing to do, and the rest one tap away
   const fl = flow(), t = today(), ws = weekStartOf(t), we = addDays(ws, 6), cs = cardState(), sk = streak(), pr = project(0);
   const J = jointShow(ws), P = fl.configured ? planState() : null, known = essentialsKnown();
   const todos = todoList(), nx = iosNext(todos), rest = todos.slice(nx.used);
-  const ef = P ? P.sim.e0.amount : num(PL().efBalance), efT = P ? P.sim.T.starter : 1000;
-  const tile = (icon, label, big, sub, to, bar, cls) => `<button type="button" class="ios-tile" data-act="tab" data-to="${to}"><span class="t">${ico(icon)}${label}</span><b class="${cls || ''}">${big}</b>${bar != null ? `<span class="bar"><i style="width:${(Math.max(0, Math.min(1, bar)) * 100).toFixed(1)}%"></i></span>` : ''}<small>${sub}</small></button>`;
-  const tiles = `<div class="ios-grid">
-    ${tile('wallet', J.now != null ? 'In the Joint now' : known ? 'Free money' : 'Joint, for the shop', !fl.configured ? '—' : money(J.now != null ? J.now : J.v), !fl.configured ? 'Set up the incomes' : jointSub(J, money, `(${fWD.format(J.when || t)} ${(J.when || t).getDate()})`), 'spending', null, (J.now != null ? J.now : J.v) < 0 ? 'neg' : '')}
-    ${tile('card', 'Card owes', cs ? money(cs.bal) : '—', cs ? (pr && pr.payoff ? `clear by ${dshort(pr.payoff)} ${pr.payoff.getFullYear()}` : 'not clear at this rate') : 'Log the balance', 'debts')}
-    ${tile('umbrella', 'Emergency fund', money(ef), ef >= efT ? 'starter fund ready' : `of ${money(efT).replace('.00', '')} starter`, 'plan', ef / (efT || 1))}
-    ${tile('leaf', 'No slips for', sk ? `${sk.days} day${sk.days === 1 ? '' : 's'}` : '—', keptByNo() > 0 ? `${money(keptByNo()).replace('.00', '')} kept by saying no` : 'every purchase logged, Rory first', 'rules')}
-  </div>`;
-  const n = S.canWrite ? payToDo().length : 0;
-  const acts = `<div class="ios-acts"><button class="ios-act" data-act="todayOpen" data-v="check"><span class="c">${ico('shield')}</span>Check a purchase</button>${S.canWrite ? `<button class="ios-act" data-act="todayOpen" data-v="log"><span class="c">${ico('plus')}</span>Log a purchase</button><button class="ios-act" data-act="todayOpen" data-v="add"><span class="c">${ico('addin')}</span>Add money</button><button class="ios-act" data-act="tab" data-to="pay"><span class="c">${ico('euro')}</span>Pay${n ? `<span class="badge">${n}</span>` : ''}</button>` : ''}</div>`;
+  const ef = P ? P.sim.e0.amount : num(PL().efBalance), big = J.now != null ? J.now : J.v;
+  const stat = (label, v, sub, to) => `<button type="button" data-act="tab" data-to="${to}"><small>${label}</small><b>${v}</b><small>${sub}</small></button>`;
+  const hero = `<section class="ios-hero"><button type="button" class="hn" data-act="tab" data-to="spending"><small>${J.now != null ? 'In the Joint now' : known ? 'Free money' : 'Joint, for the shop'}</small><b class="${big < 0 ? 'neg' : ''}">${fl.configured ? money(big) : '—'}</b><small>${!fl.configured ? 'Set up the incomes' : jointSub(J, money, `(${fWD.format(J.when || t)} ${(J.when || t).getDate()})`)}</small></button>
+    <div class="hs">${stat('Card owes', cs ? m0(cs.bal) : '—', cs ? (pr && pr.payoff ? `€0 by ${fMYL.format(pr.payoff).replace(/ 20/, ' ’')}` : 'not clear yet') : 'Log it', 'debts')}${stat('Fund', m0(ef), P ? `of ${m0(P.sim.T.starter)}` : '', 'plan')}${stat('No slips', sk ? `${sk.days} day${sk.days === 1 ? '' : 's'}` : '—', keptByNo() > 0 ? `${m0(keptByNo())} kept` : 'in a row', 'rules')}</div></section>`;
   const AD = fl.configured ? advisor() : null;
   const adv = AD ? (() => { const md = MODE[AD.mode], f = AD.order[AD.nowIdx], sig = signals(), L = trendLight(trendData(), sig), T = trendLines(sig);
     const line = (cls, mark, x) => `<span class="tline ${cls}"><b class="inl">${mark}</b> ${esc(x.t)}${x.cost ? `<small>${esc(x.cost)}</small>` : ''}</span>`;
-    return `<button type="button" class="ios-adv" data-act="tab" data-to="advisor"><span class="top2"><span>Where we’re heading</span><span class="ios-pill nowrap ${md.cls}">${md.label} week</span></span>
-    <span class="tlhead"><span class="tlight ${L.st}" role="img" aria-label="${esc(L.head)}"><i class="r"></i><i class="a"></i><i class="g"></i></span><b>${esc(L.head)}</b></span>${L.why ? `<p>${esc(L.why)}</p>` : ''}
-    ${T.bad.map(x => line('bad', '✕', x)).join('')}${T.good.map(x => line('ok', '✓', x)).join('')}
-    <p>${P ? `Stage ${P.cur + 1} of 6 · ` : ''}Wants money this week: <b class="inl">${money(AD.allowance)}</b>${f ? ` · Focus: ${esc(f.t)}` : ''}</p></button>`; })() : '';
+    return `<details data-fold="today:head"${(S.eOpen || {})['today:head'] ? ' open' : ''}><summary class="ios-row"><span class="tlight ${L.st}" role="img" aria-label="${esc(L.head)}"><i class="r"></i><i class="a"></i><i class="g"></i></span><span class="txt"><b>${esc(L.head)}</b><small>${md.label} week${T.bad[0] ? ` · ${T.bad.length} thing${T.bad.length === 1 ? '' : 's'} sinking us` : ''}</small></span><span class="end">${ico('chev')}</span></summary>
+      <div class="foldbody">${L.why ? `<p class="mut">${esc(L.why)}</p>` : ''}${T.bad.map(x => line('bad', '✕', x)).join('')}${T.good.map(x => line('ok', '✓', x)).join('')}
+      <p class="mut">${P ? `Stage ${P.cur + 1} of 6 · ` : ''}Wants money this week: <b>${money(AD.allowance)}</b>${f ? ` · Focus: ${esc(f.t)}` : ''}</p><button class="btn" data-act="tab" data-to="advisor">Open the Advisor</button></div></details>`; })() : '';
   const shown = S.todoAll ? rest : rest.slice(0, 4);
   const todoRow = x => { const act = x.act && x.btn && S.canWrite ? `data-act="${x.act}" data-id="${esc(x.id || '')}"` : x.to ? `data-act="tab" data-to="${x.to}"` : ''; return `<button type="button" class="ios-row" ${act}><span class="dot ${x.st}"></span><span class="txt">${esc(x.txt)}</span><span class="end">${x.act && x.btn && S.canWrite ? `<span class="tint">${esc(x.btn)}</span>` : ''}${act ? ico('chev') : ''}</span></button>`; };
-  const todoHtml = rest.length ? `<section class="ios-sec"><h2>To do <small>${rest.length}</small></h2><div class="ios-list">${shown.map(todoRow).join('')}</div>${rest.length > 4 ? `<button class="ios-more" data-act="todoAll">${S.todoAll ? 'Show less' : `Show all ${rest.length}`}</button>` : ''}</section>` : '';
-  const items = billsInRange(t, we), fD = new Intl.DateTimeFormat('en-IE', {weekday: 'short'});
+  const items = billsInRange(t, we), fD = new Intl.DateTimeFormat('en-IE', {weekday: 'short'}), left = items.filter(it => !itemPaid(it)), still = left.reduce((a, it) => a + itemAmt(it), 0);
   const outRow = it => { const paid = itemPaid(it), acc = it.b ? ACC[it.b.account]?.short || '' : it.kl ? 'Klarna' : it.ln ? 'Finance' : it.due ? 'AIB card' : 'Card'; return `<div class="ios-row${paid ? ' done' : ''}"><span class="ios-day"><small>${esc(fD.format(it.d))}</small><b>${it.d.getDate()}</b></span><span class="txt">${esc(String(itemName(it)))}<small>${esc(acc)}${paid ? ' · paid' : ''}</small></span><span class="end">${paid ? ico('check') : ''}${it.due ? 'Pay' : `${it.b && it.b.variable && !paid ? '≈ ' : ''}${money(itemAmt(it))}`}</span></div>`; };
-  const still = items.filter(it => !itemPaid(it)).reduce((a, it) => a + itemAmt(it), 0);
-  const outHtml = `<section class="ios-sec"><h2>Going out this week <small>${money(still)} to go</small></h2>${items.length ? `<div class="ios-list">${items.map(outRow).join('')}</div>` : '<div class="ios-list"><div class="ios-row"><span></span><span class="txt">Nothing else goes out this week.</span><span></span></div></div>'}</section>`;
-  const wish = wishPanel(AD, {compact: true});
-  return `<div class="stack">${nx.html}${adv}${tiles}${acts}${todoHtml}${outHtml}${wish}<p class="ios-quote">“${esc(todaysShield())}”</p></div>`;
+  const wish = wishPanel(AD, {compact: true}), bad = rest.filter(x => x.st === 'bad').length, open = S.wishlist.filter(w => w.status === 'waiting').length;
+  return `<div class="stack">${hero}${nx.html}<div class="ios-list folds">${adv}
+    ${rest.length ? foldRow('today:todo', 'check', 'c-joint', 'To do', bad ? `${bad} need${bad === 1 ? 's' : ''} attention` : 'when you have a minute', `${shown.map(todoRow).join('')}${rest.length > 4 ? `<button class="ios-more" data-act="todoAll">${S.todoAll ? 'Show less' : `Show all ${rest.length}`}</button>` : ''}`, rest.length) : ''}
+    ${foldRow('today:out', 'week', 'c-bills', 'Going out this week', left[0] ? `next: ${esc(String(itemName(left[0])))}, ${fD.format(left[0].d)} ${left[0].d.getDate()}` : 'nothing else goes out', items.map(outRow).join('') || '<p class="mut">Nothing else goes out this week.</p>', money(still))}
+    ${foldRow('today:more', 'leaf', 'c-pocket', 'Wishlist and reminder', open ? `${open} waiting` : 'nothing waiting', `${wish}<p class="ios-quote">“${esc(todaysShield())}”</p>`)}</div></div>`;
 }
 function iosSheet(){
   if (S.tab !== 'today' || !S.todayOpen) return '';
-  const open = S.todayOpen, body = open === 'check' ? checkPanel() : open === 'log' && S.canWrite ? spendFormPanel() : open === 'add' && S.canWrite ? addPanel() : '';
+  const open = S.todayOpen, names = {plus: 'Add', check: 'Check a purchase', log: 'Log a purchase', add: 'Add money'};
+  const row = (act, v, icon, col, t, sm) => `<button type="button" class="ios-row" data-act="${act}" ${act === 'tab' ? 'data-to' : 'data-v'}="${v}"><span class="ios-chip ${col}">${ico(icon)}</span><span class="txt"><b>${t}</b><small>${sm}</small></span><span class="end">${ico('chev')}</span></button>`;
+  const body = open === 'plus' && S.canWrite ? `<div class="ios-list">${row('todayOpen', 'log', 'plus', 'c-joint', 'Log a purchase', 'One thing, or split a receipt')}${row('todayOpen', 'check', 'shield', 'c-pocket', 'Check a purchase', 'Before buying: can we, and does Rory know?')}${row('todayOpen', 'add', 'addin', 'c-bills', 'Add money', 'Cash, a gift, a refund, something sold')}${row('tab', 'pay', 'euro', 'c-personal', 'Pay', payToDo().length ? `${payToDo().length} to confirm` : 'nothing to confirm today')}${row('tab', 'week', 'money', 'c-joint', 'Money check', 'Copy the balances from the bank apps')}</div>` : open === 'check' ? checkPanel() : open === 'log' && S.canWrite ? spendFormPanel() : open === 'add' && S.canWrite ? addPanel() : '';
   if (!body) return '';
   const enter = S.sheetEnter ? ' enter' : ''; S.sheetEnter = false;
-  return `<div class="ios-sheet${enter}" data-act="sheetBg" role="dialog" aria-modal="true" aria-label="${{check: 'Check a purchase', log: 'Log a purchase', add: 'Add money'}[open]}"><div class="sh"><div class="grab"></div><div class="shh"><button type="button" data-act="todayOpen" data-v="">Close</button><b>${{check: 'Check a purchase', log: 'Log a purchase', add: 'Add money'}[open]}</b><span></span></div>${body}</div></div>`;
+  return `<div class="ios-sheet${enter}" data-act="sheetBg" role="dialog" aria-modal="true" aria-label="${names[open]}"><div class="sh"><div class="grab"></div><div class="shh"><button type="button" data-act="todayOpen" data-v="">Close</button><b>${names[open]}</b><span></span></div>${body}</div></div>`;
 }
 function iosCards(){   // on the iPhone, every table reads as one card per row
   for (const r of document.querySelectorAll('#view .lrow')){ const x = r.querySelector('.a'); if (x && x.textContent.trim().length > 24 && / /.test(x.textContent.trim())) r.classList.add('lwide'); }   // a long answer goes under the name
@@ -5887,6 +5923,17 @@ function iosCards(){   // on the iPhone, every table reads as one card per row
       if (i && txt.length > 26 && / /.test(txt) && !td.classList.contains('c-act')) td.classList.add('c-wide');   // long text gets the whole width of the card
     });
   }
+}
+function iosFolds(){   // in Week, Pay and every section: the first card stays open, each of the others is one line (its title and status) that opens in place
+  const where = `${S.tab}/${S.sub[S.tab] || ''}`, root = document.querySelector('#view > .stack'); if (!root || S.tab === 'today') return;
+  [...root.children].filter(p => p.matches('section.panel')).slice(1).forEach(p => {
+    const h = p.querySelector(':scope > header'), t = h && h.querySelector('h2'); if (!t) return;
+    const key = `fold:${where}:${t.textContent.trim().slice(0, 40)}`, busy = !!p.querySelector('.err'), out = q => [...h.querySelectorAll(q)].find(x => !t.contains(x)), chip = out('.chip'), small = out('.mut'), open = (S.eOpen || {})[key] ?? busy;
+    const d = document.createElement('details'), sm = document.createElement('summary'); d.className = 'fold'; d.dataset.fold = key; d.open = open;
+    t.querySelector('.stepn')?.remove(); sm.innerHTML = `<span class="txt"><b>${t.innerHTML}</b>${small && small.textContent.length < 60 ? `<small>${small.innerHTML}</small>` : ''}</span>${chip ? chip.outerHTML : ''}${ico('chev')}`;
+    for (const x of [t, chip, small]) if (x) x.remove(); if (!h.textContent.trim() && !h.querySelector('button')) h.remove();
+    p.replaceWith(d); d.append(sm, p);
+  });
 }
 function iosScroll(){ const n = document.getElementById('iosnav'); if (!n) return; n.classList.toggle('on', window.scrollY > 56); }
 
@@ -6041,7 +6088,29 @@ const SUBS = {money: [['balance', 'Balance'], ['bills', 'Bills'], ['energy', 'El
 const ROUTE = {year: ['money', 'year'], tax: ['money', 'year'], compare: ['plan', 'compare'], ready: ['plan', 'ready'], prep: ['plan', 'ready'], advisor: ['plan', 'advisor'], wishlist: ['plan', 'advisor'], payments: ['pay'], payment: ['pay'], balance: ['money', 'balance'], overview: ['today'], shield: ['today'], report: ['week'], transfers: ['money', 'transfers'], wise: ['money', 'transfers'], budget: ['plan', 'budget'], bills: ['money', 'bills'], review: ['plan', 'budget'], energy: ['money', 'energy'], electricity: ['money', 'energy'], card: ['money', 'debts'], debts: ['money', 'debts'], spending: ['money', 'spending'], history: ['settings', 'history'], setup: ['settings', 'setup'], rules: ['settings', 'rules'], system: ['settings', 'health'], health: ['settings', 'health']};
 function normTab(){ const r = ROUTE[S.tab]; if (r){ S.tab = r[0]; if (r[1]) S.sub[r[0]] = r[1]; } if (!NAV.some(n => n[0] === S.tab)) S.tab = 'today'; }
 function go(t){ if (t === 'plan'){ S.tab = 'plan'; S.sub.plan = 'plan'; } else { S.tab = t; normTab(); } S.err = ''; render(); window.scrollTo({top: 0}); }
-const subnav = k => `<div class="subnav" role="tablist" aria-label="Sections">${SUBS[k].map(([v, l]) => `<button type="button" role="tab" data-act="sub" data-k="${k}" data-v="${v}" aria-selected="${S.sub[k] === v}">${l}</button>`).join('')}</div>`;
+const HUB = {   // each section's one number and one line, for its tile on the overview (the same numbers the section itself shows)
+  balance: () => { const B = balanceSheet(); return B ? ['money', 'c-joint', `${B.net < 0 ? '−' : ''}${m0(Math.abs(B.net))}`, 'accounts less debts'] : ['money', 'c-joint', '—', 'do a money check']; },
+  bills: () => { const n = payNext()[0]; return ['pay', 'c-bills', String(activeBills().length), n ? `next: ${n.name}` : 'nothing soon']; },
+  energy: () => { const F = enForecast(); return ['bolt', 'c-personal', `≈ ${m0(F.cost)}`, `next bill · ${dshort(F.payDate)}`]; },
+  debts: () => { const d = debts(), p = project(0); return ['card', 'c-card', m0(d.total), p && p.payoff ? `card €0 by ${fMYL.format(p.payoff)}` : 'everything we owe']; },
+  spending: () => { const m = monthResult(today()); return ['euro', 'c-joint', m ? m0(Math.abs(m.spendSum)) : '—', 'bought this month']; },
+  transfers: () => { const ws = weekStartOf(today()), st2 = stepsFor(ws), tr = (S.weeks[iso(ws)] || {}).transfers || {}; return ['addin', 'c-bills', `${st2.filter(x => tr[x.id]).length} of ${st2.length}`, 'sent this week']; },
+  year: () => { const Y = yearData(today().getFullYear()); return ['week', 'c-pocket', `${Y.net >= 0 ? '+' : '−'}${m0(Math.abs(Y.net))}`, `${today().getFullYear()} so far`]; },
+  plan: () => { const P = planState(); return ['plan', 'c-joint', `${P.cur + 1} of 6`, STAGES[P.cur].t]; },
+  advisor: () => { const A = advisor(); return ['shield', 'c-pocket', A ? MODE[A.mode].label : '—', A ? `${m0(A.allowance)} for wants` : '']; },
+  budget: () => { const R = billRoom(); return ['wallet', 'c-bills', R && R.c ? `${Math.round(R.c.pct * 100)}%` : '—', 'of income promised']; },
+  compare: () => { const n = S.compare.filter(c => c.status === 'open').length; return ['check', 'c-personal', String(n), n === 1 ? 'open comparison' : 'open comparisons']; },
+  ready: () => ['umbrella', 'c-card', `${Math.round(prepNow().pct72)}%`, 'ready for 72 hours'],
+  setup: () => ['gear', 'c-joint', 'Setup', 'Incomes, transfers, card, backup, notifications'],
+  rules: () => ['shield', 'c-pocket', 'Rules', 'Our rules, and the Irish rates we use'],
+  health: () => ['check', 'c-bills', 'System', selfCheck().st === 'ok' ? 'Everything fits' : 'Worth a look'],
+  history: () => ['week', 'c-personal', 'History', 'Everything that was logged']
+};
+function hubView(k){   // Money and Plan as tiles, Settings as a list: a tap opens the section
+  const safe = v => { try { return HUB[v](); } catch (e) { console.error(e); return ['alert', 'c-muted', '—', '']; } }, open = v => `data-act="sub" data-k="${k}" data-v="${v}"`;
+  if (k === 'settings') return `<div class="ios-list">${SUBS[k].map(([v]) => { const [ic, col, t, sm] = safe(v); return `<button type="button" class="ios-row" ${open(v)}><span class="ios-chip ${col}">${ico(ic)}</span><span class="txt"><b>${t}</b><small>${esc(sm)}</small></span><span class="end">${ico('chev')}</span></button>`; }).join('')}</div>`;
+  return `<div class="ios-grid">${SUBS[k].map(([v, l], i) => { const [ic, col, big, sm] = safe(v); return `<button type="button" class="ios-tile hub${i === SUBS[k].length - 1 && i % 2 === 0 ? ' fullrow' : ''}" ${open(v)}><span class="t"><span class="ios-chip ${col}">${ico(ic)}</span>${l}</span><b>${esc(big)}</b><small>${esc(sm)}</small></button>`; }).join('')}</div>`;
+}
 
 /* ---------- the advisor: where we stand, this week, the order of things, what not to do, patterns to cut, and the wishlist ---------- */
 const spendIn = (a, z) => S.spending.filter(x => { const d = pd(x.date); return d && d >= a && d <= z; });
@@ -6595,8 +6664,8 @@ function vYear(){
 }
 
 /* ---------- Money, Plan, Settings ---------- */
-function vMoney(){ const k = S.sub.money; return `${subnav('money')}${k === 'debts' ? vCard() : k === 'spending' ? vSpending() : k === 'bills' ? vBills() : k === 'energy' ? vEnergy() : k === 'transfers' ? vTransfersPage() : k === 'year' ? vYear() : vBalance()}`; }
-function vPlanTab(){ const k = S.sub.plan; return `${subnav('plan')}${k === 'advisor' ? vAdvisor() : k === 'budget' ? vBudget() : k === 'compare' ? vCompare() : k === 'ready' ? vReady() : vPlan()}`; }
+function vMoney(){ const k = S.sub.money; return `${!k ? hubView('money') : k === 'debts' ? vCard() : k === 'spending' ? vSpending() : k === 'bills' ? vBills() : k === 'energy' ? vEnergy() : k === 'transfers' ? vTransfersPage() : k === 'year' ? vYear() : vBalance()}`; }
+function vPlanTab(){ const k = S.sub.plan; return `${!k ? hubView('plan') : k === 'advisor' ? vAdvisor() : k === 'budget' ? vBudget() : k === 'compare' ? vCompare() : k === 'ready' ? vReady() : vPlan()}`; }
 function factsPanel(){   // the Irish rules and rates the system uses, with where each one comes from
   const age = dayDiff(pd(factsCheckedOn()), today()), live = !!(S.facts && S.facts.checkedOn);
   const val = (k, f) => k === 'bankHolidays' ? (() => { const n = nextHolidays(today(), 370)[0]; return n ? `next ${dshort(n.d)}` : ''; })() : k === 'pia' ? `opens ${dshort(pd(f.opens))}` : k === 'christmasBonus' ? `week of ${dshort(pd(f.week))}` : ['illnessBenefit'].includes(k) ? money(f.v).replace('.00', '') : k === 'degiro' ? money(f.v) : `${f.v}${f.unit && f.unit.startsWith('%') ? '%' : f.unit || ''}`;
@@ -6627,7 +6696,7 @@ function vRules(){
   ${factsPanel()}
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
-function vSettings(){ const k = S.sub.settings; return `${subnav('settings')}${k === 'history' ? vHistory() : k === 'rules' ? vRules() : k === 'health' ? vHealth() : `<div class="stack">${vSetup()}${planSettingsPanel()}${S.canWrite ? backupPanel() : ''}${ntfPanel()}</div>`}`; }
+function vSettings(){ const k = S.sub.settings; return `${!k ? hubView('settings') : k === 'history' ? vHistory() : k === 'rules' ? vRules() : k === 'health' ? vHealth() : `<div class="stack">${vSetup()}${planSettingsPanel()}${S.canWrite ? backupPanel() : ''}${ntfPanel()}</div>`}`; }
 
 const VIEWS = {today:vTodayIOS, week:vWeek, pay:vPay, money:vMoney, plan:vPlanTab, settings:vSettings};
 let rq = 0;
@@ -6644,13 +6713,13 @@ function render(){
   const iosOn = S.canWrite || S.noDb;
   document.documentElement.dataset.look = iosOn ? 'ios' : 'classic';
   drawn = new Map();
-  { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) {} nb.innerHTML = [['today', 'Today'], ['week', 'Week'], ['pay', 'Pay'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="tab" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'pay' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join(''); }
+  { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) {} nb.innerHTML = [['today', 'Today'], ['week', 'Week'], ['pay', 'Pay'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'pay' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); }
     const nv = document.getElementById('iosnav'); if (nv) nv.textContent = IOS_TITLES[S.tab] || ''; }
   try { html += !S.canWrite && !S.noDb ? vRory() : `${iosTitle()}${VIEWS[S.tab]()}${iosSheet()}`; } catch (e) { console.error(e); html += `<div class="banner">Something went wrong drawing this tab: ${esc(e.message)}</div>`; }
   drawn = null;
   $('#view').innerHTML = html;
   document.body.classList.toggle('sheet-open', !!document.querySelector('.ios-sheet'));
-  if (iosOn) iosCards();
+  if (iosOn){ iosCards(); iosFolds(); }
   if (fid){ const el = document.getElementById(fid); if (el && el !== document.activeElement){ el.focus({preventScroll:true}); try { if (s0 != null) el.setSelectionRange(s0, s1); } catch (e) {} } }
   const loaded = ['settings','plan','facts','bills','cardlog','spending','wishlist','changelog','weeks','wise','checks','klarna','loans','assets','moves'].every(k => S.got[k]);
   $('#sync').textContent = S.noDb ? 'Not connected.' : loaded ? `Saved · ${S.bills.length} bills · ${S.spending.length} purchases logged` : 'Loading…';
@@ -6972,6 +7041,7 @@ document.addEventListener('click', async e => {
   const a = b.dataset.act;
   switch (a){
     case 'tab': go(b.dataset.to); break;
+    case 'hub': S.tab = b.dataset.to; S.sub[S.tab] = ''; S.err = ''; render(); window.scrollTo({top: 0}); break;   // the tab's overview: a tile for each section
     case 'sub': S.sub[b.dataset.k] = b.dataset.v; S.err = ''; render(); window.scrollTo({top: 0}); break;
     case 'todayOpen': S.todayOpen = b.dataset.v || ''; if (S.todayOpen) S.tab = 'today'; S.err = ''; S.sheetEnter = !!S.todayOpen; render(); break;   // the Log a purchase and Add money sheets open from any tab, over Today
     case 'sheetBg': if (e.target === b){ S.todayOpen = ''; S.err = ''; render(); } break;
