@@ -9,6 +9,8 @@ with one <id>.json per document, exactly as ArtifactData list ... out_dir writes
 NODE_MODULES must contain jspdf@2.5.1 and html2canvas@1.4.1 (npm install) for the PDF check; without it the PDF check is skipped.
 """
 import argparse, glob, json, os, sys, time, datetime, traceback
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from grow_data import grow
 from playwright.sync_api import sync_playwright
 
 ap = argparse.ArgumentParser()
@@ -25,7 +27,8 @@ html = open(A.page, encoding='utf-8').read()
 mock = open(os.path.join(A.kit, 'mock.js'), encoding='utf-8').read()
 assert '<body>' in html, 'page has no <body>'
 TEST = os.path.join(os.path.dirname(os.path.abspath(A.out)), '_wbw_test.html')
-open(TEST, 'w', encoding='utf-8').write(html.replace('<body>', '<body><script>window.__SEED__ = ' + json.dumps(seed) + ';\n' + mock + '</script>', 1))
+def make(path, docs): open(path, 'w', encoding='utf-8').write(html.replace('<body>', '<body><script>window.__SEED__ = ' + json.dumps(docs) + ';\n' + mock + '</script>', 1))
+make(TEST, seed)
 
 NOW = datetime.datetime.fromisoformat(A.now) if A.now else datetime.datetime.now()
 iso = lambda d: d.strftime('%Y-%m-%dT%H:%M:%S')
@@ -77,7 +80,9 @@ PROBE = r"""() => {
 }"""
 # since 18 Dec 2026 most cards are one line that opens with a tap: the kit reads them open (f_layout checks them closed, as they really start)
 OPEN = r"""() => { let o = {}; Object.defineProperty(S, 'eOpen', {configurable: true, set: v => { o = v || {}; },
-  get: () => new Proxy(o, {get: (t, k) => k in t ? t[k] : window.__closed ? undefined : /^(fold|today):/.test(String(k)) || undefined})}); render(); }"""
+  get: () => new Proxy(o, {get: (t, k) => k in t ? t[k] : window.__closed ? undefined : /^(fold|today):/.test(String(k)) || undefined})});
+  let m = kept.v; const keep = x => { const set = x.set.bind(x); x.set = (k, v) => set(k, window.__freeze(v)); m = x; }; Object.defineProperty(kept, 'v', {configurable: true, get: () => m, set: keep}); kept.v = new Map();   // a kept sum is never changed by whoever reads it
+  render(); }"""
 BAD = ['Something went wrong', 'NaN', 'undefined', 'Invalid Date']
 
 def lib_route(r):
@@ -225,7 +230,8 @@ with sync_playwright() as p:
     tp = ev("() => { S.tab = 'money'; S.sub.money = 'transfers'; render(); const t = document.getElementById('view').innerText, r = {gone: !/Set up in Revolut and AIB|How money moves between our accounts/.test(t), kept: ['Add money', 'Move money', 'Coming up', 'Transfers to Brazil'].every(x => t.includes(x))}; S.tab = 'week'; render(); return r; }")
     check('Transfers (cleaner): the set-up table and the money map are gone; Add money, moves, money before a bill and Brazil stay', tp['gone'] and tp['kept'], tp)
     tr5 = ev("""() => { const r = {}; S.tab = 'plan'; render(); r.noTrends = !document.querySelector('[data-act=sub][data-v=trends]');
-      S.tab = 'week'; render(); const d = [...document.querySelectorAll('#view details')].find(x => /Every money check/.test(x.querySelector('summary').innerText)); r.checks = !!d && !d.open && (!S.canWrite || !!d.querySelector('[data-act=chkDel]'));
+      S.tab = 'week'; render(); const list = () => [...document.querySelectorAll('#view details')].find(x => /Every money check/.test(x.querySelector('summary').innerText)), d = list(); r.checks = !!d && !d.open;
+      if (d && !d.querySelector('.eline')){ S.eOpen[d.querySelector('.eweek').dataset.fold] = true; render(); } r.checks &&= !S.canWrite || !!list().querySelector('[data-act=chkDel]');
       S.tab = 'money'; S.sub.money = 'spending'; render(); r.cats = document.getElementById('view').innerText.includes('Spending by category');
       S.sub.money = 'balance'; render(); r.debt = document.getElementById('view').innerText.includes('Debt at the end of each month') || sortedChecks().length < 2;
       S.tab = 'week'; render(); return r; }""")
@@ -453,9 +459,10 @@ with sync_playwright() as p:
         load(NOW)
         for tab, sub, name, key in [('money', 'spending', 'purchases', 'buys'), ('money', 'debts', 'card log', 'card'), ('money', 'transfers', 'moves', 'moves'), ('money', 'transfers', 'transfers to Brazil', 'wise'), ('money', 'energy', 'readings', 'reads'), ('week', 'week', 'money checks', 'checks'), ('settings', 'history', 'History', 'hist')]:
             ev(f"() => {{ S.eOpen = {{}}; S.tab = '{tab}'; S.sub.{tab} = '{sub}'; render(); window.__elist = '{key}'; }}")
-            r = ev("""() => { const L = document.querySelector(`#view .elist[data-list="${window.__elist}"]`); if (!L) return null; const now = iso(weekStartOf(today()));
-                const weeks = [...L.querySelectorAll('.eweek')], line = L.querySelector('.eline');
-                const r = {weeks: weeks.length, lines: L.querySelectorAll('.eline').length, wrong: weeks.filter(d => d.open !== d.dataset.fold.endsWith(':' + now)).map(d => d.dataset.fold), table: !!L.closest('section').querySelector('table')};
+            r = ev("""() => { const el = () => document.querySelector(`#view .elist[data-list="${window.__elist}"]`); let L = el(); if (!L) return null; const now = iso(weekStartOf(today()));
+                const weeks = [...L.querySelectorAll('.eweek')], wrong = weeks.filter(d => d.open !== d.dataset.fold.endsWith(':' + now)).map(d => d.dataset.fold);
+                if (!L.querySelector('.eline')){ S.eOpen[weeks[0].dataset.fold] = true; render(); L = el(); }   // nothing this week: open the newest fold, whose lines are only drawn then
+                const line = L.querySelector('.eline'), r = {weeks: weeks.length, lines: L.querySelectorAll('.eline').length, wrong, table: !!L.closest('section').querySelector('table')};
                 if (line) { line.open = true; line.dispatchEvent(new Event('toggle')); render(); r.kept = !!document.querySelector(`#view .eline[data-fold="${line.dataset.fold}"]`)?.open; }
                 return r; }""")
             if r is None: notes[f'list {name}'] = 'nothing logged'; continue
@@ -463,17 +470,75 @@ with sync_playwright() as p:
         # the folds by month and year: the kit makes its own entries and states the rule itself
         r = ev("""() => { const t = today(), y = t.getFullYear(), ws = weekStartOf(t), cut = weekStartOf(monthStart(t)), d = (Y, M, D) => new Date(Y, M, D);
             const days = [t, addDays(cut, 1), d(y, 0, 15), d(y - 1, 11, 10), d(y - 1, 2, 3), d(y - 3, 5, 20)].filter((x, i) => i < 2 || x < cut);
-            const rows = days.map((x, i) => ({id: 'k' + i, d: x, what: 'kit', amt: '€1.00', sum: 1, body: 'kit'}));
+            const rows = days.map((x, i) => ({id: 'k' + i, d: x, sum: 1, draw: () => ({what: 'kit', amt: '€1.00', body: 'kit'})}));
             S.eOpen = {}; const box = document.createElement('div'); box.innerHTML = entryWeeks('kit', rows); const L = box.firstElementChild, top = [...L.children];
             const want = []; const wk = new Set(days.filter(x => x >= cut).map(x => iso(weekStartOf(x)))); [...wk].sort().reverse().forEach(k => want.push(k));
             const mo = new Set(days.filter(x => x < cut && x.getFullYear() === y).map(x => iso(x).slice(0, 7))); [...mo].sort().reverse().forEach(k => want.push(k));
             const yr = new Set(days.filter(x => x < cut && x.getFullYear() < y).map(x => String(x.getFullYear()))); [...yr].sort().reverse().forEach(k => want.push(k));
             const got = top.map(x => x.dataset.fold.slice(4)), opened = top.filter(x => x.open).map(x => x.dataset.fold.slice(4));
+            const folded = top.filter(x => !x.open).every(x => !x.querySelector('.eline') && 'later' in x.dataset);   // a folded line costs nothing: its entries are drawn when it's opened
+            S.eOpen = new Proxy({}, {get: () => true, has: () => true}); box.innerHTML = entryWeeks('kit', rows); top.splice(0, top.length, ...box.firstElementChild.children); S.eOpen = {};
             const inYears = top.filter(x => /^kit:\\d{4}$/.test(x.dataset.fold)).map(x => [...x.children].filter(c => c.classList.contains('eweek')).map(c => c.dataset.fold.slice(4)));
             const counts = top.map(x => x.querySelectorAll('.eline').length).reduce((a, b) => a + b, 0);
-            return {got, want, opened, now: iso(ws), inYears, counts, n: rows.length}; }""")
-        check("lists that only grow: this month by week (this week open), each earlier month of this year one folded line, each earlier year one folded line with its months inside, nothing lost", r['got'] == r['want'] and r['opened'] == [r['now']] and all(len(m) >= 1 and all(len(k) == 7 for k in m) for m in r['inYears']) and r['counts'] == r['n'], r)
+            return {got, want, opened, folded, now: iso(ws), inYears, counts, n: rows.length}; }""")
+        check("lists that only grow: this month by week (this week open), each earlier month of this year one folded line, each earlier year one folded line with its months inside, nothing lost", r['got'] == r['want'] and r['opened'] == [r['now']] and r['folded'] and all(len(m) >= 1 and all(len(k) == 7 for k in m) for m in r['inYears']) and r['counts'] == r['n'], r)
+        # opening a folded week draws its entries, and they stay
+        ev("() => { S.eOpen = {}; S.tab = 'money'; S.sub.money = 'spending'; render(); }"); n = ev("() => { const d = document.querySelector('#view .elist .eweek[data-later]'); if (!d) return -1; window.__f = d.dataset.fold; d.querySelector('summary').click(); return d.querySelectorAll('.eline').length; }"); w(300)
+        if n >= 0: check('lists that only grow: a tap on a folded week draws its entries', n == 0 and ev("() => { const d = document.querySelector(`#view .eweek[data-fold=\"${window.__f}\"]`); return d.open && d.querySelectorAll('.eline').length > 0; }"))
     step('lists', f_lists)
+
+    # ---- 5b-2. the speed that lasts (18 Dec 2026): the big sums are kept until a document or the day changes, only what's needed is read, and 3 years of data stay quick ----
+    ALL = "const all = () => { const k = {...S.sub}; for (const [t, s] of " + json.dumps(TABS) + ") { S.tab = t; if (s != null) S.sub[t] = s; render(); } S.canWrite = false; render(); S.canWrite = true; S.sub = k; S.tab = 'today'; render(); }, dump = () => Object.fromEntries([...kept.v].map(([k, v]) => [k, JSON.stringify(v)])), off = (a, b) => Object.keys(a).filter(k => k in b && a[k] !== b[k]);"
+    def f_kept():
+        load(NOW.replace(hour=0, minute=5))
+        a = ev("() => { " + ALL + " kept.v.clear(); all(); window.__a = dump(); const m = kept.v; all(); return {n: kept.v.size, same: kept.v === m}; }")
+        check('kept sums: going through every screen again works nothing out twice', a['same'] and a['n'] > 20, a)
+        pg.clock.set_fixed_time(iso(NOW.replace(hour=23, minute=55)))
+        b = ev("() => { " + ALL + " const h = S.changelog; kept.v.clear(); S.changelog = []; all(); const x = off(window.__a, dump()); S.changelog = h; return x; }")
+        check('kept sums: none of them reads the time of day or History', not b, b)
+        # after a purchase, its Undo and a ticked transfer, what's kept is what would be worked out again from nothing
+        at(NOW); ev("() => { S.f.spend = {date: iso(today()), what: 'Kit kept', amount: '12.34', cat: 'Groceries', paidFrom: 'joint', who: 'both', kind: 'need', told: 'before', note: ''}; }"); c = []
+        fresh = lambda: ev("() => { " + ALL + " all(); const x = dump(); kept.v.clear(); all(); return off(x, dump()); }")
+        ev("() => { " + ALL + " all(); window.__j = jointNow().v; }"); ev("async () => { await spendSave(); }"); w(400); c += fresh(); j1 = ev("() => jointNow().v - window.__j")
+        sid = ev("() => S.spending.find(x => x.what === 'Kit kept').id"); act('spendDel', id=sid); act('spendDel', id=sid); c += fresh(); j2 = ev("() => jointNow().v - window.__j")
+        ev("async () => { const k = iso(weekStartOf(today())), t = !((S.weeks[k] || {}).transfers || {}).ef; await weekUpdate(k, {transfers: {ef: t}}); }"); w(400); c += fresh()
+        check('kept sums: a purchase, its Delete and a transfer each change them at once, and what’s kept is what a fresh sum gives', not c and abs(j1 + 12.34) < .01 and abs(j2) < .01, [c, j1, j2])
+        at(NOW + datetime.timedelta(days=1)); check('kept sums: a new day works them out again', ev("() => kept.on === iso(today())") and not fresh())
+    step('kept', f_kept)
+
+    def f_load():   # what's read when the app opens, when the phone wakes up, and when older History is asked for
+        load(NOW); first = ev("() => S.db.history.from()"); want = (NOW.replace(day=1) - datetime.timedelta(days=1)).replace(day=1).date().isoformat()
+        old = [k for k, c in seed['changelog'].items() if c['date'] < want and not c.get('rory')]; n = ev("() => S.changelog.length")
+        check('opening: History comes from last month on, with every decision; nothing else is left out', first == want and n == len(seed['changelog']) - len(old) and ev("() => DATA_COLLS.filter(k => k !== 'changelog').every(k => Object.keys(S[k] || {}).length === Object.keys(window.__store[k] || {}).length)"), [first, want, n, len(old)])
+        wake = lambda: (ev("() => { window.__calls.length = 0; window.dispatchEvent(new Event('online')); }"), w(500), ev("() => window.__calls.filter(x => /docs/.test(x)).length"))[2]
+        ev("() => { window.__b = {bills: S.bills, spending: S.spending, checks: S.checks}; }")
+        c0 = wake(); check('waking up with nothing new: two small questions, and no sum is thrown away', c0 == 2 and ev("() => S.bills === window.__b.bills && S.spending === window.__b.spending && S.checks === window.__b.checks"), c0)
+        ev("() => { const b = S.bills[0], s = S.spending[0]; window.__del = s.id; window.__bid = b.id; const {id, ...d} = b; __other.set('bills', id, {...d, note: 'Kit: from the other phone'}); __other.set('spending', 'kitother', {date: iso(today()), what: 'Kit other phone', amount: 5, who: 'both', cat: 'Groceries', kind: 'need', told: 'before', paidFrom: 'joint', at: new Date().toISOString()}); __other.del('spending', s.id); }")
+        wake(); r = ev("() => ({bill: S.bills.find(b => b.id === window.__bid).note, add: S.spending.some(x => x.id === 'kitother'), gone: !S.spending.some(x => x.id === window.__del), same: S.checks === window.__b.checks, all: DATA_COLLS.filter(k => k !== 'changelog').every(k => JSON.stringify(Object.keys(S[k] || {}).length) === JSON.stringify(Object.keys(window.__store[k] || {}).length))})")
+        check('waking up: what the other phone changed, added and deleted meanwhile is here, and only that is drawn from new', r['bill'] == 'Kit: from the other phone' and r['add'] and r['gone'] and r['same'] and r['all'], r)
+        ev("() => { S.tab = 'settings'; S.sub.settings = 'history'; render(); }"); btn = ev("() => !!document.querySelector('#view [data-act=histAll]')")
+        if btn: act('histAll')
+        check('History: a tap brings the older lines, then the button goes', btn and ev("() => S.changelog.length === Object.keys(window.__store.changelog).length && !document.querySelector('#view [data-act=histAll]')"))
+        load(NOW); ev("async () => { await backupDownload(); }"); w(300)
+        check('backup: it holds the whole History, the older lines too', ev("() => backupData().changelog.length === Object.keys(window.__store.changelog).length") and ev("() => window.__saved.length") == 1)
+        load(NOW); ev("() => { S.canWrite = false; render(); }"); k = 0
+        while ev("() => !S.reportWeek || S.reportWeek >= S.db.history.from()") and k < 12 and ev("() => !!S.db.history.from()"): act('wkPrev'); k += 1
+        w(300); check('Rory’s report: a week older than the History on the phone brings the rest of it', ev("() => S.db.history.from() === null"), k); ev("() => { S.canWrite = true; S.reportWeek = null; }")
+    step('load', f_load)
+
+    def f_speed():   # the same household 3 years on: every screen drawn from nothing, and again with its sums kept; against today's size on the same machine, so a slow computer doesn't matter
+        cdp = pg.context.new_cdp_session(pg); cdp.send('Performance.enable'); ms = lambda: next(m['value'] for m in cdp.send('Performance.getMetrics')['metrics'] if m['name'] == 'TaskDuration') * 1000
+        def play(path, when):
+            pg.clock.set_fixed_time(iso(when)); pg.goto('file://' + path); pg.wait_for_function("() => S.got.years && S.got.prep", timeout=60000); w(3000); first, again = {}, {}
+            for tab, sub in TABS:
+                ev(f"() => {{ S.tab = '{tab}'; {f'S.sub.{tab} = {json.dumps(sub)};' if sub is not None else ''} }}"); t0 = ms(); ev("() => { kept.v.clear(); render(); }"); t1 = ms(); ev("() => render()"); t2 = ms()
+                first[f'{tab}/{sub or ""}'] = round(t1 - t0); again[f'{tab}/{sub or ""}'] = round(t2 - t1)
+            return first, again
+        BIG = TEST.replace('.html', '_big.html'); make(BIG, grow(seed, 20)); f0, a0 = play(TEST, NOW); f3, a3 = play(BIG, NOW + datetime.timedelta(days=1120)); os.remove(BIG)
+        worst = lambda d: sorted(d.items(), key=lambda x: -x[1])[:3]; tot = {'first': [sum(f0.values()), sum(f3.values())], 'again': [sum(a0.values()), sum(a3.values())]}
+        notes['speed'] = {'now': {'first': f0, 'again': a0}, 'years3': {'first': f3, 'again': a3}}
+        check('speed: with 3 years of data the screens take at most 4 times what they take today, and none takes over a second (so a version that gets slower as the data grows can’t be published)', tot['first'][1] <= 4 * tot['first'][0] and tot['again'][1] <= 4 * max(tot['again'][0], 200) and max(f3.values()) < 1000, {'totals ms, now and in 3 years': tot, 'worst': worst(f3), 'worst again': worst(a3)})
+    step('speed', f_speed)
 
     # ---- 5c. Today: where we're heading (the kit states the rules itself) ----
     def f_trend():
@@ -716,11 +781,11 @@ with sync_playwright() as p:
         # the real data: an applied comparison whose bill was removed by hand is flagged, and can be deleted
         stale = ev("() => S.compare.filter(c => c.applied && c.applied.billId && !S.bills.some(b => b.id === c.applied.billId)).map(c => ({id: c.id, name: c.name}))")
         if stale:
-            sc2 = ev("() => { S._hc = null; return selfCheck().items.filter(x => x.area === 'Compare').map(x => x.t); }")
+            sc2 = ev("() => { return selfCheck().items.filter(x => x.area === 'Compare').map(x => x.t); }")
             check('self-check: an applied comparison whose bill is gone is flagged', all(any(x['name'] in t for t in sc2) for x in stale), sc2)
             nb = ev("() => S.bills.length")
             for x in stale: act('cmpDel', id=x['id']); act('cmpDel', id=x['id']); w(400)
-            check('Compare: it deletes cleanly, and no bill changes', not ev("() => S.compare.some(c => " + json.dumps([x['id'] for x in stale]) + ".includes(c.id))") and ev("() => S.bills.length") == nb and not ev("() => { S._hc = null; return selfCheck().items.some(x => x.area === 'Compare' && x.st !== 'idle'); }"))
+            check('Compare: it deletes cleanly, and no bill changes', not ev("() => S.compare.some(c => " + json.dumps([x['id'] for x in stale]) + ".includes(c.id))") and ev("() => S.bills.length") == nb and not ev("() => { return selfCheck().items.some(x => x.area === 'Compare' && x.st !== 'idle'); }"))
         load(NOW)
         # a free trial: the To do list reminds us before it turns into a bill; "We cancelled it" takes it back.
         # It runs at the first moment (now, or up to 3 mornings later) when the test plan isn't red on this data: on a Sunday with the week's transfers not ticked in the copy, the Bills Pocket can look short.
@@ -859,7 +924,7 @@ with sync_playwright() as p:
         if num("efSeries().amount") < 310:
             ev(f"() => {{ S.f.add = {{date: iso(today()), amount: '{310 - num('efSeries().amount'):.2f}', to: 'ef', who: 'both', how: 'gift', note: 'kit'}}; }}"); ev("async () => { await addSave(); }"); w()
         first = datetime.datetime.fromisoformat(ev("() => PC().cash.first") + 'T10:00:00'); at(max(NOW, first))
-        ev("() => { const A0 = advisor, F0 = flow; advisor = () => ({...A0(), mode: 'steady'}); flow = () => ({...F0(), free: 20}); render(); }")
+        ev("() => { const A0 = advisor, F0 = flow; advisor = () => ({...A0(), mode: 'steady'}); flow = () => ({...F0(), free: 20}); kept.v.clear(); render(); }")
         e0, j0, m0 = num("efEstimate().amount"), num("jointStart().v"), num("(monthResult(today()) || {}).net || 0")
         due = any('Cash at home: take out' in t for t in T())
         act('prepCash')
@@ -994,7 +1059,7 @@ with sync_playwright() as p:
         check('Card interest: typed again for the same statement, it replaces the first (never counted twice)', ev(f"() => S.cardlog.filter(e => e.type === 'interest' && e.stmt === '{stI}').length") == 1 and num(f"cardIntFor('{stI}').amount") == 19.5)
         # self-check: two for the same statement
         ev(f"async () => {{ await S.db.collection('cardlog').add({{type: 'interest', stmt: '{stI}', date: iso(addDays(pd('{stI}'), 1)), amount: 1, at: '{stI}T00:00:00.000Z'}}); }}"); w(300)
-        check('Card interest: the self-check flags interest logged twice for one statement', ev("() => { S._hc = null; return selfCheck().items.some(x => /logged twice/.test(x.t)); }"))
+        check('Card interest: the self-check flags interest logged twice for one statement', ev("() => { return selfCheck().items.some(x => /logged twice/.test(x.t)); }"))
         for e in ev(f"() => S.cardlog.filter(e => e.type === 'interest' && e.stmt === '{stI}' && num(e.amount) === 1).map(e => e.id)"): ev(f"async () => {{ await S.db.doc('cardlog/{e}').delete(); }}"); w(200)
         # a later statement, after the last balance: the interest goes onto the card
         nx = ev("() => { const cc = cardCycles(); const c = cc.list.find(x => x.S > today()); return c ? iso(c.S) : null; }")
@@ -1101,7 +1166,7 @@ with sync_playwright() as p:
         pick('prepWhere', 'IE'); w(400)
         back = ev("() => ({c: placeNow().code, mine: prepAlerts().map(a => a.t)})")
         check('Back home: Ready shows Ireland again and the other countries’ warnings go', back['c'] == 'IE' and not any('Kit UK' in t or 'Kit Japan' in t for t in back['mine']), back)
-        sc = ev("() => { S._hc = null; return selfCheck().items.filter(x => x.area === 'Ready').map(x => x.t); }")
+        sc = ev("() => { return selfCheck().items.filter(x => x.area === 'Ready').map(x => x.t); }")
         check('self-check: a warning for a country that isn’t on the list is flagged (and hidden)', any('isn’t on the list' in t and 'XX' in t for t in sc) and 'Kit unknown country' not in back['mine'], sc[:4])
     step('where', f_where)
 
@@ -1264,9 +1329,9 @@ with sync_playwright() as p:
         check('Tax: the health expenses are grouped by what Revenue’s rules say (likely, to check, probably not), each group one tidy row with its total and its expenses inside', L['groups'] == L['want'] and len(L['groups']) == 3, L)
         R = ev("""() => { const F = fact('taxYear'), links = [...document.querySelectorAll('#view a[href]')].map(a => new URL(a.href).hostname);
             const ok = h => ['revenue.ie', 'citizensinformation.ie', 'gov.ie'].some(x => h === x || h.endsWith('.' + x));
-            S._hc = null; const clean = selfCheck().items.filter(x => x.area === 'Tax summary').length;
-            S.facts = {...S.facts, taxYear: {...F, rules: F.rules.concat([{id: 'kit', t: 'Kit rule', url: 'https://en.wikipedia.org/wiki/Tax'}])}}; S._hc = null; const flagged = selfCheck().items.filter(x => x.area === 'Tax summary').length;
-            S.facts = {...S.facts, taxYear: F}; S._hc = null;
+            const clean = selfCheck().items.filter(x => x.area === 'Tax summary').length;
+            S.facts = {...S.facts, taxYear: {...F, rules: F.rules.concat([{id: 'kit', t: 'Kit rule', url: 'https://en.wikipedia.org/wiki/Tax'}])}}; const flagged = selfCheck().items.filter(x => x.area === 'Tax summary').length;
+            S.facts = {...S.facts, taxYear: F};
             return {n: F.rules.length, links: links.length, bad: links.filter(h => !ok(h)), clean, flagged}; }""")
         check('Tax: every rule is shown with its source, every link is official (revenue.ie, citizensinformation.ie, gov.ie), and the self-check flags a rule that isn’t', R['n'] >= 10 and R['links'] >= R['n'] and not R['bad'] and R['clean'] == 0 and R['flagged'] == 1, R)
         Rr = ev("() => { const ws = weekStartOf(today()), h = reportFull(ws, reportData(ws)); return /Preliminary End of Year|at a glance|Tax summary|Employment Detail/.test(h); }")
@@ -1329,9 +1394,9 @@ with sync_playwright() as p:
         yn = ev("() => today().getFullYear()"); want = [str(yn - i) for i in range(6)]
         check('Year: the last 6 years are tabs, older years stay one tap away and open (Thiago and Rory)', all(Q[k]['top'] == want and Q[k]['older'] == [str(x) for x in range(yn - 6, 2017, -1)] and Q[k]['shows'] for k in ('thiago', 'rory')), Q)
         load(datetime.datetime(y + 1, 1, 15, 9, 0))
-        ev(f"() => {{ S.years = [{{id: '{y}', data: 'broken'}}]; S._hc = null; }}")
+        ev(f"() => {{ S.years = [{{id: '{y}', data: 'broken'}}]; }}")
         check('Year: the self-check flags a closed year report that can’t be read', ev("() => selfCheck().items.some(x => x.area === 'Year report')"))
-        ev("() => { S.years = []; S._hc = null; render(); }")
+        ev("() => { S.years = []; render(); }")
         if A.lib:
             for who, js, name in [('Thiago', f"S.canWrite = true; S.tab = 'money'; S.sub.money = 'year'; S.f.year = {{y: '{y}', view: 'year'}};", f'Week by Week {y}.pdf'),
                                   ('Rory, his year tab', f"S.canWrite = false; S.f.rory = {{tab: 'year', y: '{y}'}};", f'Week by Week {y}.pdf'),
@@ -1365,9 +1430,9 @@ with sync_playwright() as p:
         check('Ready follows the money: a cash step and kit purchases wait in a tighten week or while the week’s plan is short; the free steps never wait; staying connected waits for the card at €0', R['cashOpen'] == R['wantCash'] and R['k2'] == (not R['tight']) and R['k1'] and R['k4'] == (R['card'] <= .005) and (R['cashOpen'] or not R['todoCash']), R)
         check('Ready opens with “What we can do now”, before everything else', 0 <= R['first'] < R['ready'], R)
         # the same page with the money in order: the kit unlocks and the To do asks for the cash step
-        U = ev("""() => { const A0 = advisor(), F0 = flow(), E0 = efSeries(); advisor = () => ({...A0, mode: 'steady', allowance: 30}); flow = () => ({...F0, free: 20}); efSeries = () => ({...E0, amount: 400});
+        U = ev("""() => { const A0 = advisor(), F0 = flow(), E0 = efSeries(); advisor = () => ({...A0, mode: 'steady', allowance: 30}); flow = () => ({...F0, free: 20}); efSeries = () => ({...E0, amount: 400}); kept.v.clear();
             const cp = cashPlan(), r = {cashOpen: cp.open, todoCash: todoList().some(x => x.act === 'prepCash'), due: cp.due, k2: prepOpen(2, prepGate()).ok, k3: prepOpen(3, prepGate()).ok, k2done: prepStage(2).pct >= 100};
-            efSeries = () => ({...E0, amount: 280}); r.cashLow = cashPlan().open; return r; }""")
+            efSeries = () => ({...E0, amount: 280}); kept.v.clear(); r.cashLow = cashPlan().open; return r; }""")
         check('Ready follows the money: with the week’s plan fitting, no tighten week and €400 in the fund, the cash step opens (and the To do asks for it when due), the 72-hour kit opens, the week’s kit waits for it; with €280 the fund would drop under €250, so it waits', U['cashOpen'] and (U['todoCash'] or not U['due']) and U['k2'] and U['k3'] == U['k2done'] and not U['cashLow'], U)
         load(NOW)
         ev("() => { S.canWrite = false; render(); }"); rv = rview(); ev("() => { S.canWrite = true; render(); }")

@@ -11,5 +11,5 @@ out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
 parts = ['app/vendor/supabase.js', 'test/fake_supabase.js', 'test/fake_push.js', 'app/bridge.js', 'test/after_bridge.js']
 open(os.path.join(out, 'mock.js'), 'w', encoding='utf-8').write('\n;\n'.join(open(os.path.join(ROOT, p), encoding='utf-8').read() for p in parts))
-shutil.copy(os.path.join(ROOT, 'test/wbw_check.py'), os.path.join(out, 'wbw_check.py'))
+for f in ('wbw_check.py', 'grow_data.py'): shutil.copy(os.path.join(ROOT, 'test', f), os.path.join(out, f))
 print('app kit ready in', out)

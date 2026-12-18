@@ -860,8 +860,13 @@ const has = v => v !== undefined && v !== null && String(v).trim() !== '';
 const pad = n => String(n).padStart(2, '0');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const pd = s => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
-let drawn = null;   // while a screen is being drawn: the results already worked out for it
-const once = (k, f) => { if (!drawn) return f(); if (!drawn.has(k)) drawn.set(k, f()); return drawn.get(k); };   // the data can't change in the middle of a drawing, so each big sum is done once and every part of the screen reads the same result
+/* the big sums are worked out once and kept until a document changes (every change puts a new object in S) or the day does, so going from screen to screen works nothing out again.
+   A kept sum reads only SUM_DOCS and today's date: never the time of day, the forms or History. Nobody changes a kept result or a document in place. */
+const SUM_DOCS = ['settings', 'plan', 'facts', 'energy', 'prepCfg', 'advice', 'health', 'bills', 'cardlog', 'spending', 'wishlist', 'weeks', 'wise', 'checks', 'klarna', 'loans', 'assets', 'moves', 'compare', 'answers', 'prep', 'years'];
+const kept = {on: '', docs: [], v: new Map()};
+let drawing = false;   // the data can't change in the middle of a drawing: it's looked at once, before it
+function keptFresh(){ const on = iso(today()), docs = SUM_DOCS.map(k => S[k]); if (on !== kept.on || docs.some((d, i) => d !== kept.docs[i])) Object.assign(kept, {on, docs, v: new Map()}); }
+const once = (k, f) => { if (!drawing) keptFresh(); if (!kept.v.has(k)) kept.v.set(k, f()); return kept.v.get(k); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const today = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); };
 const dim = (y, m) => new Date(y, m+1, 0).getDate();
@@ -1064,8 +1069,7 @@ const factsCheckedOn = () => (S.facts && S.facts.checkedOn) || FACTS0.checkedOn;
 function fact(k){ const live = (S.facts || {})[k]; return live && typeof live === 'object' ? {...FACTS0[k], ...live} : FACTS0[k] || {}; }
 /* ---------- bank holidays in Ireland, and when each income really arrives ---------- */
 function easterSunday(y){ const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), dy = ((h + l - 7 * m + 114) % 31) + 1; return new Date(y, mo - 1, dy); }
-function holidaysFor(y){   // {iso: name}: public holidays, Good Friday, and the weekday banks close instead of a weekend holiday
-  S._hol ||= {}; const key = y + '|' + JSON.stringify(fact('bankHolidays').extra || []); if (S._hol[y] && S._hol[y].key === key) return S._hol[y].map;
+function holidaysFor(y){ return once(`holidays|${y}`, () => {   // {iso: name}: public holidays, Good Friday, and the weekday banks close instead of a weekend holiday
   const firstMon = m => { let d = new Date(y, m, 1); while (d.getDay() !== 1) d = addDays(d, 1); return d; };
   const lastMon = m => { let d = new Date(y, m + 1, 0); while (d.getDay() !== 1) d = addDays(d, -1); return d; };
   const E = easterSunday(y), feb1 = new Date(y, 1, 1), map = {};
@@ -1073,8 +1077,8 @@ function holidaysFor(y){   // {iso: name}: public holidays, Good Friday, and the
   for (const [d, n] of list) map[iso(d)] = n;
   for (const [d, n] of list) if (d.getDay() === 0 || d.getDay() === 6){ let x = addDays(d, 1); while (x.getDay() === 0 || x.getDay() === 6 || map[iso(x)]) x = addDays(x, 1); map[iso(x)] = `${n} (banks closed)`; }
   for (const x of fact('bankHolidays').extra || []) if (pd(x.date) && pd(x.date).getFullYear() === y) map[x.date] = x.name || 'Bank holiday';
-  S._hol[y] = {key, map}; return map;
-}
+  return map;
+}); }
 const holidayOn = d => d ? holidaysFor(d.getFullYear())[iso(d)] || null : null;
 const bankClosed = d => d.getDay() === 0 || d.getDay() === 6 || !!holidayOn(d);
 function prevWorkingDay(d){ let x = addDays(d, -1); while (bankClosed(x)) x = addDays(x, -1); return x; }
@@ -1557,7 +1561,7 @@ function trendData(){
   const state = s == null ? 'none' : s > 10 ? 'up' : s < -10 ? 'down' : 'flat';
   return {pts, src, s, state, weeks: pts.length >= 2 ? Math.max(1, Math.round(dayDiff(pts[0].d, pts[pts.length - 1].d) / 7)) : 0};
 }
-function signals(){
+function signals(){ return once('signals', () => {
   const out = [], fl = flow(), s = st(), cs = cardState(), t = today();
   if (fl.configured){ const pr0 = project(0), c = commitAt(monthStart(t), {payoff: pr0 && pr0.payoff}); if (c.income > 0) out.push({k:'committed', st: commitState(c.pct), name:'Income committed', val:`${pctTxt(c.pct)} · ${c.free < 0 ? `${money(-c.free)}/month short` : `${money(c.free)}/month free`}`, text: c.pct > 1 ? 'More is promised each month than comes in. Something has to give: the shop, cigarettes and drinks, or a bill.' : c.pct > .8 ? 'Almost all income is promised before the month starts.' : c.pct > .65 ? 'Tight. Little room for anything new each month.' : 'There is breathing room each month.'}); }
   const dz = debts(), monthAgo = iso(addDays(t, -28));
@@ -1600,7 +1604,7 @@ function signals(){
     out.push({k:'slips', st: sl >= 2 ? 'bad' : sl === 1 ? 'warn' : 'ok', name:'Slips', val:`${sl} in 4 weeks`, text: sl ? 'Impulse buys, or purchases Rory heard about after.' : 'No impulse or hidden purchases.'});
   }
   return out;
-}
+}); }
 function advice(td, sig){
   const bad = k => sig.some(x => x.k === k && x.st === 'bad'), fl = flow();
   if (bad('buffer')) return `Raise the Bills Pocket transfer by at least ${money(Math.ceil(-fl.bufBills))} a week in Settings. Direct debits come before everything else.`;
@@ -1644,9 +1648,9 @@ const sigChip = s => `<span class="chip ${s}">${s === 'ok' ? '✓ Good' : s === 
 const sigRows = list => list.length ? `<div class="sigs">${list.map(x => `<div class="sig">${sigChip(x.st)}<div><b>${esc(x.name)}</b> <span class="mono">${esc(x.val)}</span><p class="mut">${esc(x.text)}</p></div></div>`).join('')}</div>` : '';   // the trend's signals, one row each
 function checksList(){   // every money check, newest first, with whether it added up and Delete (Week, step 2)
   const chks = sortedChecks(), N = {joint: 'Joint', bills: 'Bills Pocket', vaults: 'Vaults', ef: 'Emergency fund', aib: 'AIB savings', card: 'Card owes'};
-  const adds = c => { const r = recFor(c); if (!r) return ''; const x = recState(r); return ` <span class="chip ${x}">${x === 'ok' ? '✓ adds up' : x === 'warn' ? `${money(Math.abs(r.gap))} explained` : `✕ ${r.gap < 0 ? '−' : '+'}${money(Math.abs(r.gap))}`}</span>`; };
-  return chks.length ? `<details><summary>Every money check (${chks.length})</summary><div class="mt10">${entryWeeks('checks', chks.slice().reverse().map(c => ({id: c.id, d: pd(c.date), what: `Net${adds(c)}`, amt: money(checkNet(c)),
-    body: `<div class="kv">${Object.entries(N).map(([k, n]) => `<span>${n}</span><span>${has(c[k]) ? money(c[k]) : '—'}</span>`).join('')}</div>${S.canWrite ? `<button class="btn small danger" data-act="chkDel" data-id="${esc(c.id)}">Delete</button>` : ''}`})))}</div></details>` : '';
+  const adds = c => { const r = recFor(c.id); if (!r) return ''; const x = recState(r); return ` <span class="chip ${x}">${x === 'ok' ? '✓ adds up' : x === 'warn' ? `${money(Math.abs(r.gap))} explained` : `✕ ${r.gap < 0 ? '−' : '+'}${money(Math.abs(r.gap))}`}</span>`; };
+  return chks.length ? `<details><summary>Every money check (${chks.length})</summary><div class="mt10">${entryWeeks('checks', chks.slice().reverse().map(c => ({id: c.id, d: pd(c.date), draw: () => ({what: `Net${adds(c)}`, amt: money(checkNet(c)),
+    body: `<div class="kv">${Object.entries(N).map(([k, n]) => `<span>${n}</span><span>${has(c[k]) ? money(c[k]) : '—'}</span>`).join('')}</div>${S.canWrite ? `<button class="btn small danger" data-act="chkDel" data-id="${esc(c.id)}">Delete</button>` : ''}`})})))}</div></details>` : '';
 }
 async function chkSave(){
   const f = S.f.chk, r2 = v => Math.round(num(v) * 100) / 100;
@@ -1825,11 +1829,10 @@ function vBudget(){
 /* ---------- will the money be there? the Bills Pocket day by day, and room for new bills ---------- */
 const accBills = acc => billsTimeline().filter(b => b.account === acc && !b.vault);   // the bills an account pays ('bills' or 'joint'): Vault bills are paid by the Vault (refilled the day before), card bills by the card payment
 function newBillDates(x, a, z){ const out = []; if (!x || !x.start) return out; const step = Math.max(1, Math.round(num(x.every) || 1)), dd = Math.max(1, Math.min(28, Math.round(num(x.day) || x.start.getDate()))); for (let k = 0; k < Math.max(1, Math.round(num(x.months) || 12)); k++){ const d = dayIn(x.start.getFullYear(), x.start.getMonth() + k * step, dd); if (d >= a && d <= z && d >= x.start) out.push(d); } return out; }
-function accOut(acc, a, z, opt = {}){   // every payment out of the Bills Pocket ('bills') or the Joint account ('joint') from a to z, both included: its bills, loans and Klarna; opt (Compare, the best day): shift, drop, extra
-  const out = [], sh = opt.shift || {}, dr = opt.drop, gone = (b0, d) => dr && dr.ids.includes(b0.id) && dr.from && d >= dr.from;   // drop: bills that would end from a date (Compare)
+function accOut(acc, a, z, opt = {}){   // every payment out of the Bills Pocket ('bills') or the Joint account ('joint') from a to z, both included: its bills, loans and Klarna; opt (Compare): drop, extra
+  const out = [], dr = opt.drop, gone = (b0, d) => dr && dr.ids.includes(b0.id) && dr.from && d >= dr.from;   // drop: bills that would end from a date (Compare)
   for (const b0 of accBills(acc)){
     if (dr && dr.ids.includes(b0.id)){ for (const d of occurrences(b0, a, z)) if (!gone(b0, d)) out.push({d, amt: occAmount(b0, d), name: occName(b0, d), id: b0.id}); continue; }
-    if (sh[b0.id]){ for (const d of occurrences({...b0, dueDay: sh[b0.id]}, a, z)) out.push({d, amt: num(b0.amount), name: b0.name, id: b0.id}); continue; }
     for (const o of billDays(b0, a, z)) out.push({d: o.d, amt: occAmount(b0, o.due), name: occName(b0, o.due), id: b0.id});
   }
   for (const k of S.loans.flatMap(loanInst)) if ((k.l.paidFrom || 'bills') === acc && k.d >= a && k.d <= z) out.push({d: k.d, amt: k.amount, name: loanLabel(k), id: 'loan'});
@@ -1859,12 +1862,12 @@ function sinceCheck(acc, transfersIn){   // an account today (bills or joint): i
   return {v: Math.round((num(c[acc]) + ins - outs) * 100) / 100, known: true, c, ins, outs};
 }
 const stepStamp = (wk, wsI, id) => (wk.transfersAt || {})[id] || `${iso(cardPayday(pd(wsI)))}T12:00:00`;
-function pocketStart(){   // what the Bills Pocket holds today
+function pocketStart(){ return once('pocketStart', () => {   // what the Bills Pocket holds today
   return sinceCheck('bills', after => { let ins = 0;
     for (const [wsI, wk] of Object.entries(S.weeks)) if ((wk.transfers || {}).bills && after(stepStamp(wk, wsI, 'bills'))){ const am = (wk.amounts || {}).bills; ins += am && has(am.a) ? num(am.a) : num(st().transferBills); }
     return [ins, 0]; });
-}
-function pocketSim(opt = {}){   // from today: each week's transfer lands on payday, each bill leaves on its date
+}); }
+function pocketSim(opt = {}){   // from today: each week's transfer lands on payday, each bill leaves on its date; opt.out: the bills of those days, when they're already worked out
   if (!flow().configured) return null;
   const t = today(), z = addDays(t, opt.days || 91), tB = opt.tB != null ? opt.tB : num(st().transferBills), s0 = opt.s0 || pocketStart();
   const v = s0.v + num(opt.topUp), ev = [];
@@ -1873,7 +1876,7 @@ function pocketSim(opt = {}){   // from today: each week's transfer lands on pay
     let d = cardPayday(ws); if (d < t) d = t;   // a late transfer should go in today
     if (d <= z && tB > 0) ev.push({d, amt: tB, name: 'Weekly transfer in', kind: 'in'});
   }
-  const W = simWalk(v, t, ev.concat(accOut('bills', addDays(t, 1), z, opt).map(x => ({...x, kind: 'out'}))));
+  const W = simWalk(v, t, ev.concat((opt.out || accOut('bills', addDays(t, 1), z, opt)).map(x => ({...x, kind: 'out'}))));
   return {...W, s0, rows: W.rows.filter(r => r.kind === 'out'), tB, z};
 }
 function simWalk(v, t, ev){   // an account day by day from v today: money in and out on their days (on the same day, a bill is assumed to go out before money lands); the lowest point and the first day it would be short
@@ -1895,7 +1898,7 @@ function stepSent(wsI, x){   // what a ticked weekly transfer really moved: the 
   if (am && has(am.p)) return num(am.p);
   return x.amount;
 }
-function jointStart(){   // the Joint account today
+function jointStart(){ return once('jointStart', () => {   // the Joint account today
   return sinceCheck('joint', after => { let ins = 0, outs = 0;
     for (const [wsI, wk] of Object.entries(S.weeks)){ const tr = wk.transfers || {};
       for (const x of transferSteps()){
@@ -1903,7 +1906,7 @@ function jointStart(){   // the Joint account today
         if (STEP_IN[x.id]) ins += stepSent(wsI, x); else outs += stepSent(wsI, x);
       } }
     return [ins, outs]; });
-}
+}); }
 function jointSim(opt = {}){   // from today: each pay on its real day, the weekly transfers and the shop out, Joint bills on their dates
   if (!flow().configured) return null;
   const t = today(), z = addDays(t, opt.days || 91), s0 = jointStart(), ev = [];
@@ -1919,18 +1922,19 @@ function jointSim(opt = {}){   // from today: each pay on its real day, the week
   return {...simWalk(s0.v, t, ev.concat(accOut('joint', addDays(t, 1), z).map(x => ({...x, kind: 'out'})))), s0};
 }
 function bestDay(opt){   // the day of the month that keeps the Bills Pocket highest: for a bill already in (opt.id) or a new one (opt.extra)
+  const a = addDays(today(), 1), z = addDays(today(), 91), x = opt.extra, bs = accBills('bills').filter(b => b.id === opt.id);
+  const rest = once('billsAhead', () => accOut('bills', a, z)).filter(o => o.id !== opt.id);   // every other bill stays on its days: worked out once for the 28 tries
   let best = null;
   for (let d = 1; d <= 28; d++){
-    const r = pocketSim({days: 91, s0: opt.s0, shift: opt.id ? {[opt.id]: d} : undefined, extra: opt.extra ? {...opt.extra, day: d} : undefined}); if (!r) return null;
+    const own = x ? newBillDates({...x, day: d}, a, z).map(y => ({d: y, amt: num(x.amount), name: x.name || 'New bill', id: '__new'})) : bs.flatMap(b => occurrences({...b, dueDay: d}, a, z).map(y => ({d: y, amt: num(b.amount), name: b.name, id: b.id})));
+    const r = pocketSim({days: 91, s0: opt.s0, out: rest.concat(own)}); if (!r) return null;
     if (!best || r.min.v > best.min + .005) best = {day: d, min: r.min.v, first: r.first};
   }
   return best;
 }
 const ordinal = n => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
-function dueAdvice(){   // will every bill find its money? if not: the one-off top-up that fixes it, and the due dates worth moving
+function dueAdvice(){ return once('dueAdvice', () => {   // will every bill find its money? if not: the one-off top-up that fixes it, and the due dates worth moving
   if (!flow().configured) return null;
-  const sig = [iso(today()), st().transferBills, st().paydayRory, st().paydayThiago, st().weekStart, st().updatedAt, S.bills.map(b => b.id + b.updatedAt + (b.history || []).length + b.active).join(), S.checks.map(c => c.id + c.at + c.bills).join(), S.moves.map(m => m.id + m.amount).join(), S.loans.map(l => l.id + l.updatedAt).join(), S.klarna.map(k => k.id).join(), S.loans.length, S.klarna.length, S.spending.filter(x => ['joint', 'bills'].includes(x.paidFrom)).map(x => x.id + x.paidFrom + x.amount + x.date).join(), Object.values(S.weeks).map(w => w.id + JSON.stringify(w.transfers || {}) + JSON.stringify(w.amounts || {}) + JSON.stringify(w.transfersAt || {})).join()].join('|');
-  if (S._pk && S._pk.sig === sig) return S._pk.v;
   const s0 = pocketStart(), base = pocketSim({days: 91, s0}), list = [];
   if (base.first){
     for (const b of accBills('bills').filter(x => !x._seg && x.freq === 'monthly' && num(x.amount) >= 25)){
@@ -1940,9 +1944,8 @@ function dueAdvice(){   // will every bill find its money? if not: the one-off t
     list.sort((x, y) => (y.fixes - x.fixes) || y.gain - x.gain);
   }
   const joint = anyNotWeekly() ? jointSim() : null;   // with a monthly or 2-weekly pay, the Joint account has to carry the weeks in between
-  const v = {base, s0, list: list.slice(0, 3), topUp: base.first ? Math.ceil(-base.min.v) : 0, joint};
-  S._pk = {sig, v}; return v;
-}
+  return {base, s0, list: list.slice(0, 3), topUp: base.first ? Math.ceil(-base.min.v) : 0, joint};
+}); }
 function billRoom(){   // can we take on a new bill or payment plan? honest answer, with the reasons
   const fl = flow(); if (!fl.configured) return null;
   const pr = project(0), c = commitAt(monthStart(today()), {payoff: pr && pr.payoff}), A = dueAdvice(), why = [];
@@ -2069,16 +2072,16 @@ function dueMoves(from, days){
   }
   return out.sort((x, y) => x.sendBy - y.sendBy);
 }
-function entryWeeks(list, rows){   // a list that only grows (purchases, the card log, moves, readings, money checks, Wise, History): one short line per entry like Pay's "Done this week", a tap opens its detail and Delete. This month by week (this week open); each earlier month of this year folded into one line; each earlier year folded into one line with its months inside. Every fold shows its count (and total when rows carry sum)
+function entryWeeks(list, rows){   // a list that only grows (purchases, the card log, moves, readings, money checks, Wise, History): one short line per entry like Pay's "Done this week", a tap opens its detail and Delete. This month by week (this week open); each earlier month of this year folded into one line; each earlier year folded into one line with its months inside. Every fold shows its count (and total when rows carry sum); its lines are drawn when it's opened, so a long list costs nothing while it's folded. rows: {id, d, sum, draw: () => ({what, amt, body})}
   const t = today(), now = iso(weekStartOf(t)), cut = weekStartOf(monthStart(t)), y0 = t.getFullYear(), open = (k, d) => (S.eOpen || {})[k] ?? d;
   const group = (arr, key) => { const by = {}; for (const r of arr) (by[key(r)] ||= []).push(r); return Object.keys(by).sort().reverse().map(k => [k, by[k]]); };
-  const lines = arr => arr.map(r => { const ek = `${list}:${r.id}`;
-    return `<details class="eline" data-fold="${ek}"${open(ek, false) ? ' open' : ''}><summary><span>${dshort(r.d)} · ${r.what}</span><span class="mono">${r.amt || ''}</span></summary><div class="ebody">${r.body}</div></details>`; }).join('');
-  const fold = (k, label, arr, inner, dflt) => { const wk = `${list}:${k}`, tot = arr.reduce((a, r) => a + (r.sum || 0), 0);
-    return `<details class="eweek" data-fold="${wk}"${open(wk, dflt) ? ' open' : ''}><summary>${label} <span class="mut fw4">· ${arr.length}${arr.some(r => r.sum != null) ? ` · ${money(tot)}` : ''}</span></summary>${inner}</details>`; };
-  const months = arr => group(arr, r => iso(r.d).slice(0, 7)).map(([k, a]) => fold(k, fMon.format(pd(`${k}-01`)), a, lines(a), false)).join('');
+  const lines = arr => arr.map(r => { const ek = `${list}:${r.id}`, x = r.draw();
+    return `<details class="eline" data-fold="${ek}"${open(ek, false) ? ' open' : ''}><summary><span>${dshort(r.d)} · ${x.what}</span><span class="mono">${x.amt || ''}</span></summary><div class="ebody">${x.body}</div></details>`; }).join('');
+  const fold = (k, label, arr, inner, dflt) => { const wk = `${list}:${k}`, tot = arr.reduce((a, r) => a + (r.sum || 0), 0), on = open(wk, dflt);
+    return `<details class="eweek" data-fold="${wk}"${on ? ' open' : ' data-later'}><summary>${label} <span class="mut fw4">· ${arr.length}${arr.some(r => r.sum != null) ? ` · ${money(tot)}` : ''}</span></summary>${on ? inner(arr) : ''}</details>`; };
+  const months = arr => group(arr, r => iso(r.d).slice(0, 7)).map(([k, a]) => fold(k, fMon.format(pd(`${k}-01`)), a, lines, false)).join('');
   const dated = rows.filter(r => r.d), older = dated.filter(r => r.d < cut);
-  return `<div class="elist" data-list="${list}">${group(dated.filter(r => r.d >= cut), r => iso(weekStartOf(r.d))).map(([k, a]) => fold(k, weekLabel(pd(k)), a, lines(a), k === now)).join('')}${months(older.filter(r => r.d.getFullYear() === y0))}${group(older.filter(r => r.d.getFullYear() < y0), r => String(r.d.getFullYear())).map(([k, a]) => fold(k, k, a, months(a), false)).join('')}</div>`;
+  return `<div class="elist" data-list="${list}">${group(dated.filter(r => r.d >= cut), r => iso(weekStartOf(r.d))).map(([k, a]) => fold(k, weekLabel(pd(k)), a, lines, k === now)).join('')}${months(older.filter(r => r.d.getFullYear() === y0))}${group(older.filter(r => r.d.getFullYear() < y0), r => String(r.d.getFullYear())).map(([k, a]) => fold(k, k, a, months, false)).join('')}</div>`;
 }
 function foldQuiet(busy, open, line, html){   // a card with nothing running or due folds to one line; tapping it opens the same card in place
   return busy ? html : `<section class="panel"><details${open ? ' open' : ''}><summary>${line}</summary><div class="nest">${html}</div></details></section>`;
@@ -2121,8 +2124,8 @@ function vWise(){
     ${warns.map(w => `<div class="banner">${esc(w)}</div>`).join('')}
     ${unl.map(w => `<div class="banner"><b>${esc(w.purpose || 'This transfer')} isn’t a bill yet</b>, so nothing is being saved for the next transfer. Add it as a bill: the Vault then saves for it every week, Pay shows the next transfer 3 days before it’s due, and this transfer (${dshort(pd(w.date))}, ${money(w.eur)}) goes into its history.${S.canWrite ? `<div class="actions"><button class="btn strong" data-act="wiseToBill" data-id="${esc(w.id)}">Add it as a bill</button></div>` : ''}</div>`).join('')}
     ${form}${errLine(S.errAt === 'wise')}
-    ${list.length ? `${entryWeeks('wise', list.map(w => { const net = num(w.eur) - num(w.fee); return {id: w.id, d: pd(w.date), what: esc(w.purpose || 'Transfer'), amt: money(w.eur), sum: num(w.eur),
-      body: `<div class="kv"><span>Wise fee</span><span>${w.fee ? money(w.fee) : '—'}</span><span>Received</span><span>${w.brl ? reais(w.brl) : '—'}</span><span>Rate</span><span>${w.brl && net > 0 ? `R$ ${(num(w.brl) / net).toFixed(3)}` : '—'}</span></div>${S.canWrite ? `<button class="btn small danger" data-act="wiseDel" data-id="${esc(w.id)}">Delete</button>` : ''}`}; }))}<p class="mut fs85">Rate is reais received for each euro after the Wise fee. Fees so far: ${money(list.reduce((a, w) => a + num(w.fee), 0))}.</p>` : '<p class="mut">No transfers logged yet.</p>'}
+    ${list.length ? `${entryWeeks('wise', list.map(w => { const net = num(w.eur) - num(w.fee); return {id: w.id, d: pd(w.date), sum: num(w.eur), draw: () => ({what: esc(w.purpose || 'Transfer'), amt: money(w.eur),
+      body: `<div class="kv"><span>Wise fee</span><span>${w.fee ? money(w.fee) : '—'}</span><span>Received</span><span>${w.brl ? reais(w.brl) : '—'}</span><span>Rate</span><span>${w.brl && net > 0 ? `R$ ${(num(w.brl) / net).toFixed(3)}` : '—'}</span></div>${S.canWrite ? `<button class="btn small danger" data-act="wiseDel" data-id="${esc(w.id)}">Delete</button>` : ''}`})}; }))}<p class="mut fs85">Rate is reais received for each euro after the Wise fee. Fees so far: ${money(list.reduce((a, w) => a + num(w.fee), 0))}.</p>` : '<p class="mut">No transfers logged yet.</p>'}
   </section>`);
 }
 /* ---------- moving money between our accounts, by hand ---------- */
@@ -2222,9 +2225,9 @@ function movesPanel(){
   return `<section class="panel" id="movesPanel"><header><h2>Move money between accounts</h2><span class="mut fs85">For moves outside the weekly plan</span></header>
     <p class="mut fs90">Moved money by hand? Log it here so every balance, the free money, the emergency fund, the card and Rory’s report follow. The weekly transfers are ticked in Pay or Week. Money sent to Brazil goes in Wise below.</p>
     ${form}
-    ${list.length ? `<h3>Every move</h3>${entryWeeks('moves', list.map(m => ({id: m.id, d: pd(m.date), amt: money(m.amount),
+    ${list.length ? `<h3>Every move</h3>${entryWeeks('moves', list.map(m => ({id: m.id, d: pd(m.date), draw: () => ({amt: money(m.amount),
       what: `${esc(isAdd(m) ? addLabel(m) : mvRoute(m))}${mvBreak(m) ? ` <span class="chip bad">rule ${mvBreak(m)}</span>` : ''}${m.from === 'ef' ? ' <span class="chip warn">emergency fund used</span>' : ''}`,
-      body: `${m.note || m.bill ? `<div class="kv">${m.note ? `<span>Why</span><span>${esc(m.note)}</span>` : ''}${m.bill ? `<span>For the bill</span><span>${esc((S.bills.find(b => b.id === m.bill) || {}).name || 'a bill')}</span>` : ''}</div>` : ''}${S.canWrite ? `<button class="btn small danger" data-act="mvDel" data-id="${esc(m.id)}">${S.confirmMv === m.id ? 'Sure?' : 'Delete'}</button>` : ''}`})))}` : '<p class="mut">No moves logged yet.</p>'}
+      body: `${m.note || m.bill ? `<div class="kv">${m.note ? `<span>Why</span><span>${esc(m.note)}</span>` : ''}${m.bill ? `<span>For the bill</span><span>${esc((S.bills.find(b => b.id === m.bill) || {}).name || 'a bill')}</span>` : ''}</div>` : ''}${S.canWrite ? `<button class="btn small danger" data-act="mvDel" data-id="${esc(m.id)}">${S.confirmMv === m.id ? 'Sure?' : 'Delete'}</button>` : ''}`})})))}` : '<p class="mut">No moves logged yet.</p>'}
   </section>`;
 }
 async function moveSave(){
@@ -2538,9 +2541,9 @@ function vCard(){
 
   const log = sortedCardlog().reverse();
   const T = {balance:'Balance from AIB', payment:'Extra payment', refund:'Refund', scheduled:'Upcoming charge', interest:'Interest (statement)'};
-  const logHtml = log.length ? `<section class="panel"><header><h2>Card log</h2></header>${entryWeeks('card', log.filter(e => pd(e.date)).map(e => ({id: e.id, d: pd(e.date),
+  const logHtml = log.length ? `<section class="panel"><header><h2>Card log</h2></header>${entryWeeks('card', log.filter(e => pd(e.date)).map(e => ({id: e.id, d: pd(e.date), draw: () => ({
     what: `${T[e.type] || esc(e.type)}${e.note ? ` · ${esc(e.note)}` : ''}`, amt: `${e.type === 'payment' || e.type === 'refund' ? '−' : ''}${money(e.amount)}`,
-    body: `<div class="kv"><span>Entry</span><span>${T[e.type] || esc(e.type)}</span>${e.note ? `<span>Note</span><span>${esc(e.note)}</span>` : ''}</div>${S.canWrite ? `<button class="btn small danger" data-act="cardDel" data-id="${esc(e.id)}">Delete</button>` : ''}`})))}</section>` : '';
+    body: `<div class="kv"><span>Entry</span><span>${T[e.type] || esc(e.type)}</span>${e.note ? `<span>Note</span><span>${esc(e.note)}</span>` : ''}</div>${S.canWrite ? `<button class="btn small danger" data-act="cardDel" data-id="${esc(e.id)}">Delete</button>` : ''}`})})))}</section>` : '';
   const dz = debts(), monthAgo = iso(addDays(today(), -28));
   const ch = dz.rows.length && (balanceAt(monthAgo) || !cardState()) ? dz.total - debtAt(monthAgo) : null;
   const allDebts = `<section class="panel"><header><h2>All debts</h2><b class="mono fs130">${money(dz.total)}</b></header>
@@ -2614,9 +2617,9 @@ function vSpending(){
     ${thisWeek.length ? `<div class="stats">${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="stat"><small>${esc(c)}</small><b>${money(v)}</b></div>`).join('')}</div>
     <p>${slipsW.length ? `<span class="chip bad">${slipsW.length} slip${slipsW.length > 1 ? 's' : ''}</span> impulse or not told before buying.` : '<span class="chip ok">Shield held</span> No impulse or hidden purchases logged this week.'}</p>` : '<p class="mut">Nothing logged this week yet.</p>'}</section>`;
 
-  const buys = S.spending.filter(x => pd(x.date)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.at || '').localeCompare(a.at || '')).map(x => ({id: x.id, d: pd(x.date), sum: num(x.amount), amt: money(x.amount),
+  const buys = S.spending.filter(x => pd(x.date)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.at || '').localeCompare(a.at || '')).map(x => ({id: x.id, d: pd(x.date), sum: num(x.amount), draw: () => ({amt: money(x.amount),
     what: `${esc(x.what)}${x.kind === 'unknown' ? ' <span class="chip warn">Couldn’t explain</span>' : x.kind === 'impulse' ? ' <span class="chip bad">Impulse</span>' : ''}${x.told && x.told !== 'before' ? ` <span class="chip ${x.told === 'no' ? 'bad' : 'warn'}">Rory: ${esc(TOLD[x.told] || '?')}</span>` : ''}`,
-    body: `<div class="kv"><span>Who</span><span><span class="who ${WHO_C[WHO[x.who] ? x.who : 'unset']}">${esc(WHO[x.who] || '—')}</span></span><span>Category</span><span>${esc(x.cat || '—')}</span><span>From</span><span>${accChip(x.paidFrom)}</span><span>Kind</span><span>${esc(x.kind === 'unknown' ? 'Couldn’t explain' : KIND[x.kind] || '—')}</span><span>Rory knew</span><span>${esc(x.told === 'before' ? 'Before' : TOLD[x.told] || '?')}</span></div>${x.note ? `<p class="mut fs90">${esc(x.note)}</p>` : ''}${S.canWrite ? `<button class="btn small danger" data-act="spendDel" data-id="${esc(x.id)}">Delete</button>` : ''}`}));
+    body: `<div class="kv"><span>Who</span><span><span class="who ${WHO_C[WHO[x.who] ? x.who : 'unset']}">${esc(WHO[x.who] || '—')}</span></span><span>Category</span><span>${esc(x.cat || '—')}</span><span>From</span><span>${accChip(x.paidFrom)}</span><span>Kind</span><span>${esc(x.kind === 'unknown' ? 'Couldn’t explain' : KIND[x.kind] || '—')}</span><span>Rory knew</span><span>${esc(x.told === 'before' ? 'Before' : TOLD[x.told] || '?')}</span></div>${x.note ? `<p class="mut fs90">${esc(x.note)}</p>` : ''}${S.canWrite ? `<button class="btn small danger" data-act="spendDel" data-id="${esc(x.id)}">Delete</button>` : ''}`})}));
   const listHtml = buys.length ? `<section class="panel"><header><h2>All purchases</h2></header>${entryWeeks('buys', buys)}</section>` : '';
   const mStart = new Date(today().getFullYear(), today().getMonth(), 1);
   const monthList = S.spending.filter(x => pd(x.date) && pd(x.date) >= mStart);
@@ -2764,7 +2767,7 @@ function reportBackstage(ws, forPdf, D, preview){
     ${vRows.length ? `<section class="panel"><h3>Vaults to watch</h3><div class="ledger">${vRows.map(({b, vs}) => `<div class="lrow"><span class="d">${vs.next ? dshort(vs.next) : '—'}</span><span class="n">${esc(b.name)} <small>${vs.known ? `${money(vs.est)} of ${money(b.amount)} saved` : 'balance not entered'}${vs.behind ? ` · catching up at ${money(vs.weekly)} a week` : ''}</small></span><span class="a">${money(b.amount)}</span></div>`).join('')}</div></section>` : ''}
     ${(() => { const cl = sortedCardlog().filter(e => inWeek(e.date || '', ws)); const T = {balance:'Balance from AIB', payment:'Extra payment', refund:'Refund', scheduled:'Upcoming charge added'}; return cl.length ? `<section class="panel"><h3>Card activity</h3><div class="ledger">${cl.map(e => `<div class="lrow"><span class="d">${dshort(pd(e.date))}</span><span class="n">${T[e.type] || e.type}${e.note ? ` <small>${esc(e.note)}</small>` : ''}</span><span class="a">${e.type === 'payment' || e.type === 'refund' ? '−' : ''}${money(e.amount)}</span></div>`).join('')}</div></section>` : ''; })()}
     ${(() => { const added = S.wishlist.filter(w => inWeek(String(w.addedAt || '').slice(0, 10), ws)), dropped = S.wishlist.filter(w => w.status === 'dropped' && inWeek(String(w.decidedAt || '').slice(0, 10), ws)); return added.length || dropped.length ? `<section class="panel"><h3>Wishlist</h3>${added.length ? `<p>Put on hold this week: ${added.map(w => `${esc(w.what)} ${money(w.price)}`).join(', ')}.</p>` : ''}${dropped.length ? `<p class="pos">Said no to: ${dropped.map(w => `${esc(w.what)} ${money(w.price)}`).join(', ')}. Money kept: <b>${money(dropped.reduce((a, w) => a + num(w.price), 0))}</b>.</p>` : ''}</section>` : ''; })()}
-    ${(() => { const ck = sortedChecks().filter(c => inWeek(c.date, ws)).pop(); return ck ? `<section class="panel"><h3>Money check · ${dshort(pd(ck.date))}</h3><div class="kv"><span>Joint</span><span>${money(ck.joint)}</span><span>Bills Pocket</span><span>${money(ck.bills)}</span><span>Vaults</span><span>${money(ck.vaults)}</span>${has(ck.ef) ? `<span>Emergency fund</span><span>${money(ck.ef)}</span>` : ''}<span>AIB savings</span><span>${money(ck.aib)}</span><span>AIB card owes</span><span>${money(ck.card)}</span><span><b>Net position</b></span><span><b>${money(checkNet(ck))}</b></span></div>${(() => { const r = recFor(ck); return r ? `<h3 class="mt6">Does the money add up?</h3>${recHTML(r)}` : ''; })()}</section>` : ''; })()}
+    ${(() => { const ck = sortedChecks().filter(c => inWeek(c.date, ws)).pop(); return ck ? `<section class="panel"><h3>Money check · ${dshort(pd(ck.date))}</h3><div class="kv"><span>Joint</span><span>${money(ck.joint)}</span><span>Bills Pocket</span><span>${money(ck.bills)}</span><span>Vaults</span><span>${money(ck.vaults)}</span>${has(ck.ef) ? `<span>Emergency fund</span><span>${money(ck.ef)}</span>` : ''}<span>AIB savings</span><span>${money(ck.aib)}</span><span>AIB card owes</span><span>${money(ck.card)}</span><span><b>Net position</b></span><span><b>${money(checkNet(ck))}</b></span></div>${(() => { const r = recFor(ck.id); return r ? `<h3 class="mt6">Does the money add up?</h3>${recHTML(r)}` : ''; })()}</section>` : ''; })()}
     <section class="panel"><h3>Spending this week</h3>${sp.length ? `<div class="ledger">${sp.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => `<div class="lrow"><span class="d">${fWD.format(pd(x.date))} ${pd(x.date).getDate()}</span><span class="n">${esc(x.what)} <small><span class="who ${WHO_C[WHO[x.who] ? x.who : 'unset']}">${esc(WHO[x.who] || 'Who?')}</span> · ${accChip(x.paidFrom)} ${esc(x.cat || '')}${isSlip(x) ? ` · <b class="neg">${x.kind === 'impulse' ? 'impulse' : ''}${x.kind === 'impulse' && x.told !== 'before' ? ', ' : ''}${x.told !== 'before' ? 'Rory told ' + (x.told === 'after' ? 'after' : 'not yet') : ''}</b>` : ''}</small></span><span class="a">${money(x.amount)}</span></div>`).join('')}</div>` : '<p class="mut">No purchases logged.</p>'}</section>
     ${(() => { const wl = S.wise.filter(w => inWeek(w.date || '', ws)); return wl.length ? `<section class="panel"><h3>Sent to Brazil this week</h3><div class="ledger">${wl.map(w => `<div class="lrow"><span class="d">${dshort(pd(w.date))}</span><span class="n">${esc(w.purpose || 'Transfer')} <small>via Wise to Nubank${w.brl ? ` · ${reais(w.brl)} received` : ''}${w.fee ? ` · fee ${money(w.fee)}` : ''}</small></span><span class="a">${money(w.eur)}</span></div>`).join('')}</div></section>` : ''; })()}
     ${changes.length ? `<section class="panel"><h3>Changes to the system</h3><div class="ledger">${changes.slice(-15).map(c => `<div class="lrow"><span class="d">${dshort(pd(c.date))}</span><span class="n">${esc(c.text)}</span><span class="a"></span></div>`).join('')}</div>${changes.length > 15 ? `<p class="mut fs85">The latest 15 of ${changes.length} changes this week. The full list is in History.</p>` : ''}</section>` : ''}
@@ -2897,7 +2900,7 @@ function headsUp(ws, D, all){
   if (told.length) out.push({st: 'bad', i: '✕', t: `Rory heard after: ${told.map(x => `${name(x)} ${m0(x.amount)}`).join(', ')}`});
   out.push(...decisionHeads(ws, D));
   out.push(...prepHeads(ws));   // Ready: an official warning to act on, cash at home used   // decisions: made without Rory, waiting for his answer, decided together
-  const r = recPairs().filter(x => iso(x.z) >= D.wsI && iso(x.z) <= D.weI).pop();
+  const r = recIn(D.wsI, D.weI);
   if (r && !r.ok) out.push(r.note ? {st: 'warn', i: '!', t: `Money check off by ${m0(Math.abs(r.gap))} (explained)`} : {st: 'bad', i: '✕', t: `${m0(Math.abs(r.gap))} ${r.gap < 0 ? 'missing' : 'extra'} in the accounts`});
   if (D.fl.configured && D.jointW.v < -0.5) out.push({st: 'bad', i: '✕', t: `The Joint is ${m0(-D.jointW.v)} short for the shop this week`});
   { const pw = payWeek(ws);
@@ -3057,7 +3060,7 @@ function reportDetails(ws, forPdf, D){
   }
   const mres = D.month;
   const monthLine = mres && !mres.partial ? `<p class="bsmall"><b>${mres.partial ? `Since ${dshort(mres.a)}` : fMYL.format(mres.a0)}:</b> in ${m0(mres.inSum)} · bills ${m0(-mres.billSum)} · purchases ${m0(-mres.spendSum)}</p>` : '';
-  const r = D.isCurrent ? latestRec() : recPairs().filter(x => iso(x.z) >= iso(ws) && iso(x.z) <= iso(we)).pop();
+  const r = D.isCurrent ? latestRec() : recIn(iso(ws), iso(we));
   const recLine = `<p class="bsmall">${icon(r ? recState(r) === 'ok' ? 'ok' : recState(r) : 'idle')}<span class="grow">${r ? esc(recHeadline(r)) : 'Does the money add up? Checked from the second money check on.'}</span></p>`;
   const pocketLine = (() => { if (!D.isCurrent) return ''; const A = dueAdvice(); if (!A) return ''; const f = A.base.first && dayDiff(today(), A.base.first.d) <= 28 ? A.base.first : null; const jf = A.joint && A.joint.first && dayDiff(today(), A.joint.first.d) <= 28 ? A.joint.first : null;
     return `<p class="bsmall">${icon(f ? 'bad' : 'ok')}<span class="grow">${f ? `Bills Pocket: ${m0(f.short)} short on ${dshort(f.d)} (${esc(f.name)})` : 'Bills Pocket: enough for every bill in the next 4 weeks'}</span></p>${A.joint ? `<p class="bsmall">${icon(jf ? 'bad' : 'ok')}<span class="grow">${jf ? `Joint: ${m0(jf.short)} short on ${dshort(jf.d)}, before payday` : 'Joint: carries every week until the next pay'}</span></p>` : ''}`; })();
@@ -3102,6 +3105,9 @@ function vRory(){
     return `<div class="stack">${tabs}${P.tabs ? `<div class="actions">${P.tabs}</div>` : ''}${P.older}${yearBoard(yearShown(y).Y, false)}${pdf(y)}</div>`; }
   return `<div class="stack">${tabs}<div class="weeknav mid"><button class="btn small" data-act="wkPrev" aria-label="Previous week">←</button><b>${weekLabel(ws)}</b><button class="btn small" data-act="wkNext" aria-label="Next week"${isCur ? ' disabled' : ''}>→</button></div>${isCur ? roryAskCard() : ''}${reportFull(ws, reportData(ws))}${pdf(0)}${ntfRoryCard()}</div>`;
 }
+/* History is loaded from last month on (every decision too); the older lines come when they're needed: a tap in History, an older week of the report, the backup */
+const histFrom = () => S.db ? S.db.history.from() : null;
+async function histAll(){ try { await S.db.history.all(); return true; } catch (e) { console.warn(e); toast('Couldn’t load the older History. Check the connection and try again.'); return false; } }
 function vHistory(){
   const list = S.changelog.slice().sort((a, b) => (b.at || '').localeCompare(a.at || ''));
   const KN = {bill:'Bill', settings:'Setup', card:'Card', decision:'Decision', wishlist:'Wishlist', transfer:'Transfer', check:'Money check', loan:'Loan', plan:'Plan', balance:'Balance', spending:'Purchase', facts:'Rules and rates'};
@@ -3110,7 +3116,8 @@ function vHistory(){
       <div class="form">${field('dec', 'text', 'What did you decide', {area:true, wide:true, ph:'We agreed: no new games until the card is at €0.'})}</div>
       <div class="actions"><button class="btn strong" data-act="decSave">Save to history</button></div></section>` : ''}
     <section class="panel"><header><h2>History</h2><span class="mut fs85">Every change to bills, setup and the card is recorded here automatically</span></header>
-    ${list.length ? entryWeeks('hist', list.map(c => ({id: c.id, d: pd(c.date) || localDay(c.at), what: `<span class="chip idle">${esc(KN[c.kind] || c.kind)}</span> ${esc(String(c.text || '').length > 42 ? `${String(c.text).slice(0, 40)}…` : c.text || '')}`, body: `<p class="fs90">${esc(c.text || '')}</p>`}))) : '<p class="mut">Nothing yet. The first bill you add will show up here.</p>'}</section></div>`;
+    ${list.length ? entryWeeks('hist', list.map(c => ({id: c.id, d: pd(c.date) || localDay(c.at), draw: () => ({what: `<span class="chip idle">${esc(KN[c.kind] || c.kind)}</span> ${esc(String(c.text || '').length > 42 ? `${String(c.text).slice(0, 40)}…` : c.text || '')}`, body: `<p class="fs90">${esc(c.text || '')}</p>`})}))) : '<p class="mut">Nothing yet. The first bill you add will show up here.</p>'}
+    ${histFrom() ? `<div class="actions"><button class="btn" data-act="histAll"${S.busy ? ' disabled' : ''}>${S.busy ? 'Getting it…' : `Show History before ${dlong(pd(histFrom()))}`}</button></div>` : ''}</section></div>`;
 }
 
 /* ---------- does the money add up? (money check reconciliation) ---------- */
@@ -3175,9 +3182,14 @@ function reconcile(c0, c1){
   const tol = Math.max(15, rows.reduce((t, r) => t + Math.abs(r.amt), 0) * 0.02);
   return {a, z, rows, inSum: sum('in'), billSum: sum('bill'), spendSum: sum('spend'), outSum: sum('out'), cashSum: sum('cash'), expected, actual, gap, tol, ok: Math.abs(gap) <= tol, days: dayDiff(a, z), c0, c1, note: c1.gapNote || ''};
 }
-function recPairs(){ return once('recPairs', () => { const all = sortedChecks().filter(chkComplete), cs = all.filter((c, i) => !(all[i + 1] && all[i + 1].date === c.date)), out = []; /* two checks on the same day: the later one replaces the earlier */ for (let i = 1; i < cs.length; i++){ if (has(cs[i - 1].ef) !== has(cs[i].ef)) continue; const r = reconcile(cs[i - 1], cs[i]); if (r) out.push(r); } return out; }); }
-const recFor = c => recPairs().find(r => r.c1.id === c.id) || null;
-function latestRec(){ const r = recPairs(); return r[r.length - 1] || null; }
+function recPairs(){ return once('recPairs', () => {   // the pairs of money checks to compare, oldest first; nothing is worked out here, because most screens only need the last one
+  const all = sortedChecks().filter(chkComplete), cs = all.filter((c, i) => !(all[i + 1] && all[i + 1].date === c.date));   // two checks on the same day: the later one replaces the earlier
+  return cs.slice(1).map((c, i) => [cs[i], c]).filter(([c0, c1]) => has(c0.ef) === has(c1.ef));
+}); }
+const recOf = p => p ? once(`rec|${p[0].id}|${p[1].id}`, () => reconcile(p[0], p[1])) : null;   // one pair, worked out when a screen asks for it
+const recFor = id => recOf(recPairs().find(p => p[1].id === id));   // the check with this id against the one before it
+const recIn = (a, z) => recOf(recPairs().filter(p => p[1].date >= a && p[1].date <= z).pop());   // the last check between two dates
+const latestRec = () => recOf(recPairs().at(-1));
 const recState = r => !r ? 'idle' : r.ok ? 'ok' : r.note ? 'warn' : 'bad';
 function recHeadline(r){
   if (!r) return '';
@@ -3206,7 +3218,7 @@ function vRecon(){
     <p class="mut fs85">Counted as money in: each payday’s transfer to the Joint account, refunds, money moved in from outside and the savings interest (estimated). Counted as money out: bills, loans, Klarna, Wise transfers, card interest (the real amount from the statement once it’s typed in Money → Debts, an estimate until then; counted the day after the statement date, when AIB adds it), every purchase logged from the Joint account or the card, and money moved to a personal account. Moves between our own accounts don’t count. Differences under ${money(r.tol)} are ignored.</p></section>`;
 }
 async function gapAction(a, b){
-  const r = recPairs().find(x => x.c1.id === b.dataset.id); if (!r) return;
+  const r = recFor(b.dataset.id); if (!r) return;
   if (a === 'gapUnk'){ await unkSave({amount: -r.gap, date: r.c1.date, paidFrom: 'joint', at: chkBefore(r.c1), note: `Found by the money check of ${dshort(r.z)}`}); return; }
   if (a === 'gapLog'){
     S.f.spend = {date: r.c1.date, what: '', amount: (Math.round(-r.gap * 100) / 100).toFixed(2), cat: '', paidFrom: 'joint', who: '', kind: 'planned', told: 'after', at: chkBefore(r.c1), note: `Found by the money check of ${dshort(r.z)}`};
@@ -3239,10 +3251,8 @@ function efDayRate(d){   // interest added for one day, after DIRT: AER is compo
 }
 const mvStamp = m => m.at && String(m.at).slice(0, 10) === m.date ? m.at : `${m.date}T12:00:00`;
 const spendStamp = mvStamp;   // a purchase logged on its own day keeps its time; a late entry counts from midday of its day
-function efSeries(){
+function efSeries(){ return once('efSeries', () => {
   const p = PL(), w = num(p.efWeekly), until = iso(today());
-  const sig = [until, p.efBalance, p.efAt, p.efAer, w, S.checks.length, S.moves.length, S.facts.checkedOn, Object.values(S.weeks).map(k => (k.transfers || {}).ef ? `${k.id}${(k.transfersAt || {}).ef}${JSON.stringify((k.amounts || {}).ef || '')}` : '').join(''), S.checks.map(c => c.ef).join(), S.moves.map(m => m.id + m.amount + m.date).join()].join('|');
-  if (S._ef && S._ef.sig === sig) return S._ef.v;
   const ev = [];   // {at, day, kind: 'set' | 'add', v}
   if (has(p.efBalance) && pd(p.efOn)) ev.push({at: p.efAt || `${p.efOn}T23:59:59`, day: p.efOn, kind: 'set', v: num(p.efBalance), src: 'entered'});
   for (const c of sortedChecks()) if (has(c.ef)) ev.push({at: c.at || `${c.date}T23:59:59`, day: c.date, kind: 'set', v: num(c.ef), src: 'check'});
@@ -3255,26 +3265,23 @@ function efSeries(){
   const rank = e => e.src === 'out' ? 0 : 1;   // at the same moment, money taken out comes before a refill
   ev.sort((a, b) => a.at.localeCompare(b.at) || rank(a) - rank(b));
   const sets = ev.filter(e => e.kind === 'set');
-  let v = null;
-  if (sets.length){
-    let bal = 0, last = null, added = 0, interest = 0, credit = 0; const byDay = {}, outs = [];
-    const first = sets[0], live = ev.filter(e => e.at >= first.at && e.day <= until);
-    let i = 0;
-    for (let d = pd(first.day); iso(d) <= until; d = addDays(d, 1)){
-      const di = iso(d);
-      if (credit){ bal += credit; byDay[di] = credit; interest += credit; credit = 0; }   // yesterday's interest is paid in this morning, after tax
-      while (i < live.length && live[i].day <= di){
-        const e = live[i++];
-        if (e.kind === 'set'){ bal = e.v; last = e; added = 0; interest = 0; }
-        else { if (e.src === 'out') outs.push({...e, before: bal}); bal += e.v; added += e.v; }
-      }
-      credit = Math.max(0, bal) * efDayRate(di);
+  if (!sets.length) return {amount: 0, known: false, date: null, added: 0, interest: 0, byDay: {}, outs: [], pending: 0};
+  let bal = 0, last = null, added = 0, interest = 0, credit = 0; const byDay = {}, outs = [];
+  const first = sets[0], live = ev.filter(e => e.at >= first.at && e.day <= until);
+  let i = 0;
+  for (let d = pd(first.day); iso(d) <= until; d = addDays(d, 1)){
+    const di = iso(d);
+    if (credit){ bal += credit; byDay[di] = credit; interest += credit; credit = 0; }   // yesterday's interest is paid in this morning, after tax
+    while (i < live.length && live[i].day <= di){
+      const e = live[i++];
+      if (e.kind === 'set'){ bal = e.v; last = e; added = 0; interest = 0; }
+      else { if (e.src === 'out') outs.push({...e, before: bal}); bal += e.v; added += e.v; }
     }
-    const r2 = x => Math.round(x * 100) / 100;
-    v = {amount: r2(bal), known: true, date: last.day, at: last.at, src: last.src, added: r2(added), interest: r2(interest), byDay, outs, pending: r2(credit)};
-  } else v = {amount: 0, known: false, date: null, added: 0, interest: 0, byDay: {}, outs: [], pending: 0};
-  S._ef = {sig, v}; return v;
-}
+    credit = Math.max(0, bal) * efDayRate(di);
+  }
+  const r2 = x => Math.round(x * 100) / 100;
+  return {amount: r2(bal), known: true, date: last.day, at: last.at, src: last.src, added: r2(added), interest: r2(interest), byDay, outs, pending: r2(credit)};
+}); }
 function efEstimate(){ const v = efSeries(), c = cashHomeAt(); return c > .005 ? {...v, amount: Math.round((v.amount + c) * 100) / 100, cash: c, known: true} : v; }   // the emergency fund counts the cash kept at home (rule 8)
 function efInterestBetween(a, z){   // interest paid into the emergency fund after a, up to and including z
   const by = efSeries().byDay, ai = iso(a), zi = iso(z); let t = 0;
@@ -3952,11 +3959,11 @@ function weekTotals(ws){
   const cats = {}; sp.forEach(x => { const c = x.kind === 'unknown' ? 'Unexplained' : x.cat || 'Other'; cats[c] = (cats[c] || 0) + num(x.amount); });
   return {ws, spend: sumAmt(sp), bills, card, cats, n: sp.length};
 }
-function weekHistory(n){
+function weekHistory(n){ return once(`weekHistory|${n}`, () => {
   const cur = weekStartOf(today()), from = pd(st().startedOn) ? weekStartOf(pd(st().startedOn)) : addDays(cur, -7 * (n - 1));
   const out = []; for (let w = from > addDays(cur, -7 * (n - 1)) ? from : addDays(cur, -7 * (n - 1)); w <= cur; w = addDays(w, 7)) out.push({...weekTotals(w), cur: iso(w) === iso(cur)});
   return out;
-}
+}); }
 function weekAvgs(){
   const hist = weekHistory(8), done = hist.filter(x => !x.cur), base = done.length ? done : hist, n = base.length || 1;
   const avg = k => base.reduce((t, x) => t + x[k], 0) / n, cats = {};
@@ -4165,10 +4172,8 @@ function enDaily(){   // kWh for every day the readings cover (the app gives "so
   }
   return out;
 }
-function enForecast(){
-  const E = EN(), sig = [JSON.stringify(E), iso(today())].join('|');
-  if (S._en && S._en.sig === sig) return S._en.v;
-  const t = today(), B = E.bills.filter(b => pd(b.from) && pd(b.to)).sort((a, b) => a.to.localeCompare(b.to)), last = B[B.length - 1] || null;
+function enForecast(){ return once('enForecast', () => {
+  const E = EN(), t = today(), B = E.bills.filter(b => pd(b.from) && pd(b.to)).sort((a, b) => a.to.localeCompare(b.to)), last = B[B.length - 1] || null;
   const days = B.length ? Math.round(B.reduce((a, b) => a + num(b.days || dayDiff(pd(b.from), pd(b.to))), 0) / B.length) : 60;
   const lags = B.filter(b => pd(b.paid) || pd(b.takeOn)).map(b => dayDiff(pd(b.to), pd(b.paid || b.takeOn))).filter(x => x > 0 && x < 40);
   const payLag = lags.length ? Math.min(...lags) : 10;   // the earliest it has been taken after a period ends: the safe side
@@ -4187,12 +4192,11 @@ function enForecast(){
   const payDate = addDays(end, payLag);
   const app = E.readings.filter(r => num(r.eur) > 0 && pd(r.upTo)).sort((a, b) => a.upTo.localeCompare(b.upTo)).pop() || null;
   const appCheck = app ? {r: app, ours: enCost(num(app.kwh), pd(app.upTo).getDate())} : null;
-  const v = {E, B, last, days, start, end, rolled, used, nCov, rate, lastRate, remaining, kwh, low, high, cost, costLow, costHigh, payDate, payLag, weekPct, appCheck,
+  return {E, B, last, days, start, end, rolled, used, nCov, rate, lastRate, remaining, kwh, low, high, cost, costLow, costHigh, payDate, payLag, weekPct, appCheck,
     pctKwh: lastRate ? rate / lastRate - 1 : null, pctCost: lastCostDay ? (cost / days) / lastCostDay - 1 : null, pctBill: last ? cost / num(last.total) - 1 : null,
     perWeek: cost / (days / 7), lastCov, target: Math.ceil(cost / 5) * 5,
     readings: E.readings.slice().sort((a, b) => (b.upTo || '').localeCompare(a.upTo || '')), staleDays: lastCov ? dayDiff(lastCov, t) : null};
-  S._en = {sig, v}; return v;
-}
+}); }
 function enMonths(F){   // the bill period month by month: what the app says so far, what's still to come, the month's own forecast
   F = F || enForecast(); const t = today(), daily = enDaily(), out = [];
   for (let m = enMonthStart(addDays(F.start, 1)); m <= F.end; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)){
@@ -4365,9 +4369,9 @@ function enUsePanel(F){   // how we use it: week by week, each bill, peak and ni
       ${pd(T.contractEnd) && dayDiff(t, pd(T.contractEnd)) <= 60 ? `<li class="warn"><span>The contract ends on ${dlong(pd(T.contractEnd))}. Compare prices (bonkers.ie, switcher.ie) before it rolls on to a standard rate.</span></li>` : `<li class="idle"><span>The contract runs to ${pd(T.contractEnd) ? dlong(pd(T.contractEnd)) : '—'}; the To do list reminds us to compare prices 6 weeks before.</span></li>`}</ul></section>`;
 }
 function enReadsPanel(F){   // every reading, with what it added
-  return F.readings.length ? `<section class="panel"><header><h2>Readings</h2><span class="mut fs85">Each new number replaces the last one for its month; only what it adds counts</span></header>${entryWeeks('reads', enReadingRows().map(x => ({id: x.r.upTo, d: pd(x.r.upTo), amt: `+${x.add.toFixed(1)} kWh`,
+  return F.readings.length ? `<section class="panel"><header><h2>Readings</h2><span class="mut fs85">Each new number replaces the last one for its month; only what it adds counts</span></header>${entryWeeks('reads', enReadingRows().map(x => ({id: x.r.upTo, d: pd(x.r.upTo), draw: () => ({amt: `+${x.add.toFixed(1)} kWh`,
     what: `${num(x.r.kwh)} kWh so far in ${esc(enMonth(pd(x.r.upTo)))}${x.final ? ' (final)' : ''}`,
-    body: `<p class="mut fs90">${x.first ? `+${x.add.toFixed(1)} kWh since 1 ${esc(enMonth(pd(x.r.upTo)).slice(0, 3))}` : `+${x.add.toFixed(1)} kWh since the last reading`}${x.perDay != null ? ` · ${x.n} day${x.n > 1 ? 's' : ''}, ${x.perDay.toFixed(1)} a day` : ''}${x.r.eur ? ` · ${money(x.r.eur)} in the app` : ''}</p>${S.canWrite ? `<button class="btn small danger" data-act="enDelRead" data-d="${esc(x.r.upTo)}">Delete</button>` : ''}`})))}</section>` : '';
+    body: `<p class="mut fs90">${x.first ? `+${x.add.toFixed(1)} kWh since 1 ${esc(enMonth(pd(x.r.upTo)).slice(0, 3))}` : `+${x.add.toFixed(1)} kWh since the last reading`}${x.perDay != null ? ` · ${x.n} day${x.n > 1 ? 's' : ''}, ${x.perDay.toFixed(1)} a day` : ''}${x.r.eur ? ` · ${money(x.r.eur)} in the app` : ''}</p>${S.canWrite ? `<button class="btn small danger" data-act="enDelRead" data-d="${esc(x.r.upTo)}">Delete</button>` : ''}`})})))}</section>` : '';
 }
 function enBillForm(){   // when the real bill arrives (Thiago only)
   return S.canWrite ? `<section class="panel"><header><h2>When the bill arrives</h2></header><p class="mut fs90">Copy it from page 2 of the bill (“Your usage details”). The real bill sets the amount and date in Pay, teaches the system our day, night and peak split, and starts the next period.</p>
@@ -4455,32 +4459,29 @@ const POCKET_FLOOR = 50;   // the Bills Pocket never planned to go below this
 function safeTransfer(opt = {}){   // the lowest weekly amount (in €5 steps, never below the weekly average of the bills) that passes the day-by-day test for 26 weeks; opt: a plan in or bills out (Compare)
   const fl = flow(); if (!fl.configured || !(fl.needBills > 0)) return null;
   const tB = num(st().transferBills), lo = Math.max(0, Math.ceil((fl.needBills + num(opt.needDelta) - .001) / 5) * 5);
+  const owed = potOwed('bills').owe;   // money owed back to the Bills Pocket (rule 1) is put back, not paid for by a higher transfer
+  const run = {days: 182, out: accOut('bills', addDays(today(), 1), addDays(today(), 182), opt)};   // the same bills whatever the transfer: only the amount changes from one try to the next
   const cut = addDays(today(), 7);   // a shortfall in the next 7 days can't be fixed by the weekly amount: it needs a one-off top-up (To do), and the weekly amount is judged after it
   for (let v = lo; v <= Math.max(lo, tB) + 300; v += 5){
-    const owed = potOwed('bills').owe;   // money owed back to the Bills Pocket (rule 1) is put back, not paid for by a higher transfer
-    const s0 = pocketSim({days: 182, tB: v, topUp: owed, extra: opt.extra, drop: opt.drop}); if (!s0) return null;
+    const s0 = pocketSim({...run, tB: v, topUp: owed}); if (!s0) return null;
     const early = Math.min(s0.s0.v + owed, ...s0.rows.filter(r => r.d <= cut).map(r => r.after)), top = early < 0 ? Math.ceil(-early) : 0;
-    const sm = top ? pocketSim({days: 182, tB: v, topUp: owed + top, extra: opt.extra, drop: opt.drop}) : s0;
+    const sm = top ? pocketSim({...run, tB: v, topUp: owed + top}) : s0;
     if (!sm.first && sm.min.v >= POCKET_FLOOR) return {v, min: sm.min, top};
   }
   return null;
 }
 const PR_GOAL = {ef: 'the emergency fund', card: 'the AIB card'};
-function pocketReview(){
-  if (S._prv && S._prv.k === S._rt && S._prv.d === iso(today())) return S._prv.v;
-  const v = (() => {
-    const fl = flow(); if (!fl.configured || !(fl.needBills > 0)) return null;
-    const s = st(), tB = num(s.transferBills), sf = safeTransfer(), complete = !s.holdBills, applied = s.pocketReview || null;
-    if (!sf) return {tB, need: fl.needBills, safe: null, complete, applied};
-    const freed = Math.max(0, tB - sf.v), raise = Math.max(0, sf.v - tB);
-    const known = essentialsKnown(), gap = known ? Math.max(0, Math.ceil(-fl.free * 100) / 100) : null;
-    const toGap = known ? Math.min(freed, gap) : freed, rest = known ? Math.floor((freed - toGap) / 5) * 5 : 0, stays = Math.round((freed - rest) * 100) / 100;
-    const P = planState(), cs = cardState(), goal = !P.done.starter ? 'ef' : cs && cs.bal > .005 ? 'card' : 'ef';
-    const minFree = applied && pd(applied.on) && dayDiff(pd(applied.on), today()) < 56 ? 20 : 5;   // just changed: only offer again for a real difference
-    return {offer: complete && freed >= minFree, minFree, tB, need: fl.needBills, safe: sf.v, min: sf.min, top: sf.top, freed, raise, complete, known, gap, toGap, stays, rest, goal, applied, P, cs};
-  })();
-  S._prv = {k: S._rt, d: iso(today()), v}; return v;
-}
+function pocketReview(){ return once('pocketReview', () => {
+  const fl = flow(); if (!fl.configured || !(fl.needBills > 0)) return null;
+  const s = st(), tB = num(s.transferBills), sf = safeTransfer(), complete = !s.holdBills, applied = s.pocketReview || null;
+  if (!sf) return {tB, need: fl.needBills, safe: null, complete, applied};
+  const freed = Math.max(0, tB - sf.v), raise = Math.max(0, sf.v - tB);
+  const known = essentialsKnown(), gap = known ? Math.max(0, Math.ceil(-fl.free * 100) / 100) : null;
+  const toGap = known ? Math.min(freed, gap) : freed, rest = known ? Math.floor((freed - toGap) / 5) * 5 : 0, stays = Math.round((freed - rest) * 100) / 100;
+  const P = planState(), cs = cardState(), goal = !P.done.starter ? 'ef' : cs && cs.bal > .005 ? 'card' : 'ef';
+  const minFree = applied && pd(applied.on) && dayDiff(pd(applied.on), today()) < 56 ? 20 : 5;   // just changed: only offer again for a real difference
+  return {offer: complete && freed >= minFree, minFree, tB, need: fl.needBills, safe: sf.v, min: sf.min, top: sf.top, freed, raise, complete, known, gap, toGap, stays, rest, goal, applied, P, cs};
+}); }
 function prGoalMove(){   // the money the review sent to a goal moves on when that goal is done
   const a = st().pocketReview; if (!a || !(num(a.rest) > 0)) return null;
   const P = planState(), cs = cardState();
@@ -4761,13 +4762,10 @@ const CMP_LABEL = {ok: 'Yes', warn: 'Tight', bad: 'No', idle: 'Price?'};
 const cmpSaved = c => ({...c, must: cmpList(c.must), replaces: (c.replaces || []).filter(id => S.bills.some(b => b.id === id)), plans: c.plans || [], users: num(c.users) || 1, leaveFee: num(c.leaveFee)});   // a saved comparison, ready to be judged with today's data
 function cmpEval(c){   // every plan through the same test a new bill gets, with the answer: green, amber or red
   if (!c || !flow().configured) return null;
-  const A = dueAdvice();
-  const sig = JSON.stringify([cmpDoc(c), S._pk && S._pk.sig, st().updatedAt, PL().updatedAt, (S.energy || {}).updatedAt, S.spending.length, S.cardlog.length, S.wishlist.length, S.answers.length, iso(today())]);   // Rory's answers live outside the comparison: a new one is judged again
-  S._cmpE ||= new Map(); if (S._cmpE.has(sig)) return S._cmpE.get(sig);
-  const X = cmpCtx(c, A), rows = c.plans.map(p => cmpPlanRow(c, p, X)), base = cmpOverBase(rows, X), {best, rec} = cmpRecommend(c, rows, X);
-  const v = {c, rows, best, rec, now: X.now, before: X.before, gap0: X.gap0, known: X.known, A, R: X.R, AD: X.AD, bal: X.bal, tB: X.tB, svc: X.svc, U: X.U, unrated: X.unrated, base};
-  if (S._cmpE.size > 30) S._cmpE.clear();
-  S._cmpE.set(sig, v); return v;
+  return once(`cmpEval|${c.id || ''}|${JSON.stringify(cmpDoc(c))}`, () => {
+    const A = dueAdvice(), X = cmpCtx(c, A), rows = c.plans.map(p => cmpPlanRow(c, p, X)), base = cmpOverBase(rows, X), {best, rec} = cmpRecommend(c, rows, X);
+    return {c, rows, best, rec, now: X.now, before: X.before, gap0: X.gap0, known: X.known, A, R: X.R, AD: X.AD, bal: X.bal, tB: X.tB, svc: X.svc, U: X.U, unrated: X.unrated, base};
+  });
 }
 function cmpCtx(c, A){   // what every plan of a comparison is judged against: today's cost, the month, the shop gap, the card, how much we use each service
   const fl = flow(), cs = cardState(), pr0 = project(0), t = today(), U = cmpUseMap(c), svc = cmpServices(c), lv = l => svc.filter(x => (U[x.key] || {}).lvl === l);
@@ -5622,9 +5620,8 @@ function cardIntPanel(){
 }
 
 /* ---------- system health: the page checks itself every time it opens; Claude runs the full check every Monday ---------- */
-const APP_VERSION = '2026.12.18-2';
-function selfCheck(){   // cheap checks on the data, run on every open: things that don't fit, and the weekly tasks that should have run
-  const key = `${S._rt}|${iso(today())}`; if (S._hc && S._hc.k === key) return S._hc.v;
+const APP_VERSION = '2026.12.18-3';
+function selfCheck(){ return once('selfCheck', () => {   // cheap checks on the data, run on every open: things that don't fit, and the weekly tasks that should have run
   const items = [], t = today(), add = (st2, area, txt) => items.push({st: st2, area, t: txt});
   const okNum = v => typeof v === 'number' ? isFinite(v) : has(v) && isFinite(Number(v));
   const dOK = v => !!pd(v);
@@ -5692,9 +5689,8 @@ function selfCheck(){   // cheap checks on the data, run on every open: things t
     yearHealth(add);   // a closed year report that can't be read
     prepHealth(add);   // Ready: official updates only from allowed sources, kit items, cash at home   // Compare: comparisons pointing at bills or a switch that aren't there any more
   } catch (e) { console.error(e); add('bad', 'System', 'The self-check itself hit an error: ' + (e && e.message || e)); }
-  const v = {items, at: new Date().toISOString(), st: items.some(x => x.st === 'bad') ? 'bad' : items.some(x => x.st === 'warn') ? 'warn' : 'ok'};
-  S._hc = {k: key, v}; return v;
-}
+  return {items, st: items.some(x => x.st === 'bad') ? 'bad' : items.some(x => x.st === 'warn') ? 'warn' : 'ok'};
+}); }
 function screenCheck(){   // draws every section, the three Today sheets and both pages of Rory's report (this week and last) off screen, and reports anything broken
   const keep = {tab: S.tab, sub: {...S.sub}, open: S.todayOpen}, bad = [];
   const list = [['today'], ['week'], ['pay'], ['money', ''], ['plan', ''], ['settings', ''], ...SUBS.money.map(([v]) => ['money', v]), ...SUBS.plan.map(([v]) => ['plan', v]), ...SUBS.settings.filter(([v]) => v !== 'health').map(([v]) => ['settings', v]), ...['plus', 'check', 'log', 'add'].map(v => ['today', null, v])];
@@ -5749,6 +5745,7 @@ function backupData(){
 }
 async function backupDownload(){
   const dl = await appUse('downloads');
+  if (!await histAll()) return;   // the whole History goes into the file
   const data = backupData(), blob = new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'});
   try {
     await dl.save({filename: `Week by Week backup ${iso(today())}.json`, data: blob});
@@ -5936,7 +5933,7 @@ function balanceSheet(){
   return {c, d, own, owe, longOwn, longOwe, ownS, oweS, shared, totOwn, totOwe, net: totOwn - totOwe, hasLong: longOwn.length + longOwe.length > 0,
     promised: sum(own.filter(x => x.promised)), safety: sum(own.filter(x => x.safety)), age: dayDiff(d, today())};
 }
-function monthResult(m0){
+function monthResult(m0){ return once(`monthResult|${iso(monthStart(m0))}`, () => {
   const s = st(), start = pd(s.startedOn), a0 = monthStart(m0), z0 = monthEnd(m0), t = today();
   if (z0 < (start || a0) || a0 > t) return null;
   const a = start && start > a0 ? start : a0, isCur = t >= a0 && t <= z0, zA = isCur ? t : z0;
@@ -5954,7 +5951,7 @@ function monthResult(m0){
     proj = sum(rows.filter(x => x.kind !== 'cash')) + sum(projRows);
   }
   return {a0, a, z: zA, z0, isCur, partial: a > a0, rows, inSum: sum(rows, 'in'), billSum: sum(rows, 'bill'), spendSum: sum(rows, 'spend'), outSum: sum(rows, 'out'), net: sum(rows.filter(x => x.kind !== 'cash')), proj, projRows, projIn: sum(projRows, 'in'), projOut: sum(projRows) - sum(projRows, 'in')};
-}
+}); }
 const monthEnding = r => !r ? null : r.isCur && r.proj != null ? r.proj : r.net;
 function sharedSeries(){ // past: money checks; future: the plan
   const past = sortedChecks().filter(c => CHK_KEYS.some(k => has(c[k]))).slice(-12).map(c => ({d: pd(c.date), v: checkNet(c)}));
@@ -6094,7 +6091,7 @@ function daysSooner(weekly){   // how much sooner the card is clear if this much
   const a = project(0), b = project(weekly); if (!a || !b || !a.payoff || !b.payoff) return null;
   return Math.max(0, dayDiff(b.payoff, a.payoff));
 }
-function patterns(){   // what the purchases and bills say: trends, leaks, impulses, and what's worth cutting
+function patterns(){ return once('patterns', () => {   // what the purchases and bills say: trends, leaks, impulses, and what's worth cutting
   const t = today(), a4 = addDays(t, -27), a8 = addDays(t, -55), now = spendIn(a4, t), prev = spendIn(a8, addDays(a4, -1));
   const s0 = pd(st().startedOn), weeksIn = s0 ? Math.max(0, dayDiff(s0, t) / 7) : 0, enough = S.spending.length >= 6 && weeksIn >= 2;
   const list = [], cuts = [], sum = l => l.reduce((a, x) => a + num(x.amount), 0), wantsOf = l => l.filter(x => x.kind !== 'need' && x.kind !== 'unknown');
@@ -6120,7 +6117,7 @@ function patterns(){   // what the purchases and bills say: trends, leaks, impul
   for (const c of cuts) c.sooner = daysSooner(c.monthly * 12 / 52);
   { const ep = energyPattern(); if (ep) list.push(ep); }
   return {list, cuts: cuts.sort((a, b) => b.monthly - a.monthly), enough, weeksIn};
-}
+}); }
 function trendLight(td, sig){   // Today's traffic light: where our money is heading (the trend of what's ours, the card and all debts)
   const debt = sig.filter(x => ['card', 'debt'].includes(x.k) && x.st !== 'idle');
   if (td.state === 'none' && !debt.length) return {st: 'idle', head: 'Not enough money checks yet to see the way', why: ''};
@@ -6140,10 +6137,8 @@ function trendLines(sig){   // what's sinking us and what's working: the two cos
       w > 0 ? [{t: `Emergency fund ${money(e.amount)}, growing ${money(w)} a week.`}] : [], sig.filter(x => x.st === 'ok' && ['card', 'debt', 'buffer', 'month'].includes(x.k)).map(x => ({t: `${x.name}: ${x.val}. ${x.text}`})));
   return {bad: sinking.sort((a, b) => (a.st === 'bad' ? 0 : 1) - (b.st === 'bad' ? 0 : 1) || b.m - a.m).slice(0, 2).map(x => ({t: x.t, cost: cost(x.m)})), good: working.slice(0, 2)};
 }
-function advisor(){
+function advisor(){ return once('advisor', () => {
   const fl = flow(); if (!fl.configured) return null;
-  const key = [S._rt, iso(today()), S.spending.length, S.wishlist.length, S.cardlog.length, S.checks.length, S.moves.length, S.bills.length, st().updatedAt, PL().updatedAt].join('|');
-  if (S._adv && S._adv.key === key) return S._adv.v;
   const t = today(), ws = weekStartOf(t), P = planState(), cs = cardState(), pr = project(0), A = dueAdvice(), R = billRoom(), dz = debts();
   const apr = cardRateY(), bal = cs ? cs.bal : 0, intMonth = bal * apr / 12;
   const m = monthResult(t), mEnd = m && !m.partial ? monthEnding(m) : null;
@@ -6197,9 +6192,8 @@ function advisor(){
   if (A && A.joint) for (const r of A.joint.rows.filter(x => x.kind === 'out' && x.amt >= 100 && x.d <= addDays(t, 35)).slice(0, 2)) ready.push({d: r.d, name: r.name, amt: r.amt, ok: r.after >= -.005, before: r.before, where: 'Joint account'});
   ready.sort((a, b) => a.d - b.d);
   const pat = patterns();
-  const v = {level, mode, head, red, amber, hasBudgets, learned, left, allowance, sweep, sweepTo, sweepName, wantsWeek, bal, intMonth, apr, dz, P, pr, A, R, m, mEnd, cardUp, order, nowIdx, donts, ready, pat, fl};
-  S._adv = {key, v}; return v;
-}
+  return {level, mode, head, red, amber, hasBudgets, learned, left, allowance, sweep, sweepTo, sweepName, wantsWeek, bal, intMonth, apr, dz, P, pr, A, R, m, mEnd, cardUp, order, nowIdx, donts, ready, pat, fl};
+}); }
 /* the wishlist: each want gets a verdict from the whole picture */
 const WPRIO = {1: 'Must have', 2: 'Would help', 3: 'Just want it'};
 const wishNeedsRory = w => w.kind !== 'need' && num(w.price) > (num(st().ruleThreshold) || 20);   // a want over the limit waits for Rory's yes, from his own account
@@ -6432,7 +6426,7 @@ function vTransfersPage(){
 }
 function checkFormPanel(ws){
   const isCur = iso(ws) === iso(weekStartOf(today()));
-  const ck = sortedChecks().filter(c => inWeek(c.date, ws)).pop(), r = ck ? recFor(ck) : null;
+  const ck = sortedChecks().filter(c => inWeek(c.date, ws)).pop(), r = ck ? recFor(ck.id) : null;
   if (!isCur) return `<section class="panel"><header><h2><span class="stepn">2</span> Money check</h2></header>${ck ? `<p>Done on ${dlong(pd(ck.date))}: net position <b class="mono">${money(checkNet(ck))}</b>.</p>${r ? recHTML(r, {rows: true}) : ''}` : '<p class="mut">No money check that week.</p>'}${checksList()}</section>`;
   const f = S.f.chk, typed = CHK_KEYS.some(k => has(f[k]));
   const form = S.canWrite ? `<p class="mut">Open Revolut and the AIB app and copy the balances. Fill every box: that’s how the system checks every euro is accounted for.</p>
@@ -6676,7 +6670,6 @@ const VIEWS = {today:vTodayIOS, week:vWeek, pay:vPay, money:vMoney, plan:vPlanTa
 let rq = 0;
 function sched(){ if (rq) return; rq = requestAnimationFrame(() => { rq = 0; render(); }); }
 function render(){
-  S._rt = (S._rt || 0) + 1;   // a new picture: the advisor works it out again
   normTab();
   const ae = document.activeElement; const fid = ae && ae.id; let s0 = null, s1 = null;
   try { if (ae && 'selectionStart' in ae) { s0 = ae.selectionStart; s1 = ae.selectionEnd; } } catch (e) {}
@@ -6686,11 +6679,11 @@ function render(){
   document.body.classList.toggle('rorymode', !S.canWrite && !S.noDb);
   const iosOn = S.canWrite || S.noDb;
   document.documentElement.dataset.look = iosOn ? 'ios' : 'classic';
-  drawn = new Map();
+  keptFresh(); drawing = true;
   { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) {} nb.innerHTML = [['today', 'Today'], ['week', 'Week'], ['pay', 'Pay'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'pay' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); }
     const nv = document.getElementById('iosnav'); if (nv) nv.textContent = IOS_TITLES[S.tab] || ''; }
   try { html += !S.canWrite && !S.noDb ? vRory() : `${iosTitle()}${VIEWS[S.tab]()}${iosSheet()}`; } catch (e) { console.error(e); html += `<div class="banner">Something went wrong drawing this tab: ${esc(e.message)}</div>`; }
-  drawn = null;
+  drawing = false;
   $('#view').innerHTML = html;
   document.body.classList.toggle('sheet-open', !!document.querySelector('.ios-sheet'));
   if (iosOn){ iosCards(); iosFolds(); }
@@ -6898,7 +6891,7 @@ async function setSave(){
     S.f.set = null; toast('Setup saved'); render();
   } catch (e) { writeErr(e); }
 }
-async function weekSet(wsI, body){ S.weeks[wsI] = {...body, id: wsI}; await S.db.doc('weeks/' + wsI).set(body); }   // show it straight away, so quick taps never overwrite each other
+async function weekSet(wsI, body){ S.weeks = {...S.weeks, [wsI]: {...body, id: wsI}}; await S.db.doc('weeks/' + wsI).set(body); }   // show it straight away, so quick taps never overwrite each other
 function stampTicks(prev, body){   // when each transfer was confirmed, and how the Vault money was split that week
   const was = prev.transfers || {}, now = body.transfers || {}, at = {...(prev.transfersAt || {})}, stamp = new Date().toISOString();
   for (const [k, v] of Object.entries(now)){ if (v && !was[k]) at[k] = stamp; if (!v) delete at[k]; }
@@ -7004,7 +6997,7 @@ document.addEventListener('input', e => {
   (S.f[form] ||= {})[k] = val;
   if (t.tagName === 'SELECT' || t.type === 'checkbox' || form === 'check' || form === 'what' || form === 'chk' || form === 'bal' || form === 'bill' || form === 'kl' || form === 'ln' || form === 'wi' || form === 'pe' || form === 'vbf' || form === 'mv' || form === 'cmp' || form === 'cmpmin' || form.startsWith('cp_') || (form === 'spend' && S.f.spend && S.f.spend.split && /^(amount|s[A-Z])/.test(k))) sched();
 });
-document.addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.fold) (S.eOpen ||= {})[e.target.dataset.fold] = e.target.open; if (e.target.id === 'wishForm') S.wishOpen = e.target.open; }, true);
+document.addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.fold) { (S.eOpen ||= {})[e.target.dataset.fold] = e.target.open; if (e.target.open && 'later' in e.target.dataset) render(); } if (e.target.id === 'wishForm') S.wishOpen = e.target.open; }, true);
 document.addEventListener('change', e => {   // controls whose action runs when their value changes (a tick, a choice from a list)
   const t = e.target, a = t.dataset && t.dataset.act;
   if (a === 'wkToggle'){ const ws = t.dataset.w || (S.tab === 'report' && S.reportWeek) || iso(weekStartOf(today())); weekUpdate(ws, {transfers: {[t.dataset.k]: t.checked}}); }
@@ -7016,7 +7009,9 @@ document.addEventListener('click', async e => {
   switch (a){
     case 'tab': go(b.dataset.to); break;
     case 'hub': S.tab = b.dataset.to; S.sub[S.tab] = ''; S.err = ''; render(); window.scrollTo({top: 0}); break;   // the tab's overview: a tile for each section
-    case 'sub': S.sub[b.dataset.k] = b.dataset.v; S.err = ''; render(); window.scrollTo({top: 0}); break;
+    case 'sub': S.sub[b.dataset.k] = b.dataset.v; S.err = ''; render(); window.scrollTo({top: 0});
+      if (b.dataset.v === 'setup' && histFrom()) histAll();   // the backup's button is there, and the iPhone only shares a file straight after the tap: the whole History is ready before it
+      break;
     case 'todayOpen': S.todayOpen = b.dataset.v || ''; if (S.todayOpen) S.tab = 'today'; S.err = ''; S.sheetEnter = !!S.todayOpen; render(); break;   // the Log a purchase and Add money sheets open from any tab, over Today
     case 'sheetBg': if (e.target === b){ S.todayOpen = ''; S.err = ''; render(); } break;
     case 'todoAll': S.todoAll = !S.todoAll; render(); break;
@@ -7100,11 +7095,12 @@ document.addEventListener('click', async e => {
       await spendSave({date: iso(today()), what: w.what, amount: String(w.price), cat: w.cat || autoCat(w.what) || 'Other', paidFrom: 'joint', who: w.who || 'both', kind: w.kind === 'need' ? 'need' : 'planned', told: 'before', note: 'From the wishlist'});
       if (!S.err){ try { await S.db.doc('wishlist/' + w.id).update({status: 'bought', decidedAt: new Date().toISOString()}); } catch (er) { writeErr(er); } } break; }
     case 'wishDrop': { if (!needDb()) break; const w = S.wishlist.find(y => y.id === b.dataset.id); try { await S.db.doc('wishlist/' + b.dataset.id).update({status: 'dropped', decidedAt: new Date().toISOString()}); if (w) await logChange('wishlist', `Said no to ${w.what} (${money(w.price)})`); toast('Dropped. Money kept.'); } catch (er) { writeErr(er); } break; }
-    case 'wkPrev': { const ws = S.reportWeek ? pd(S.reportWeek) : weekStartOf(today()); S.reportWeek = iso(addDays(ws, -7)); render(); break; }
+    case 'wkPrev': { const ws = S.reportWeek ? pd(S.reportWeek) : weekStartOf(today()); S.reportWeek = iso(addDays(ws, -7)); render(); if (histFrom() && S.reportWeek < histFrom()) histAll(); break; }
     case 'wkNext': { const ws = S.reportWeek ? pd(S.reportWeek) : weekStartOf(today()); const n = addDays(ws, 7); S.reportWeek = n > weekStartOf(today()) ? null : iso(n); render(); break; }
     case 'wkNow': S.reportWeek = null; render(); break;
     case 'wkNote': { const ws = S.reportWeek || iso(weekStartOf(today())); const v = S.f.note[ws]; if (v == null) { toast('Nothing changed'); break; } await weekUpdate(ws, {note: String(v)}); delete S.f.note[ws]; toast('Note saved'); break; }
     case 'pdf': if (!S.busy) makePdf(Number(b.dataset.v) || 0); break;
+    case 'histAll': S.busy = true; render(); await histAll(); S.busy = false; render(); break;
     case 'decSave': { if (!needDb()) break; const t = String(S.f.dec.text || '').trim(); if (!t) { toast('Write the decision first.'); break; } await logChange('decision', t); S.f.dec.text = ''; toast('Saved to history'); render(); break; }
     case 'gapLog': case 'gapNote': case 'gapUnk': await gapAction(a, b); break;
     case 'unkSave': unkSave(); break;
@@ -7196,7 +7192,7 @@ render();
   S.db = db;
   appUse('user').then(async u => { S.canWrite = await u.can('data.write'); S.canAnswer = !S.canWrite && await u.can('answer.own'); render(); });   // Rory's own account only reads, and answers Thiago's questions
   appUse('notify').then(ntfLoad);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.ntf) S.ntf.api.state().then(st => { if (S.ntf && st !== S.ntf.state){ S.ntf.state = st; render(); } }).catch(() => {}); });   // back from the iPhone's Settings
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; sched(); if (S.ntf) S.ntf.api.state().then(st => { if (S.ntf && st !== S.ntf.state){ S.ntf.state = st; render(); } }).catch(() => {}); });   // back on the screen: drawn again (the day may have changed), and the iPhone's Settings may have too
   const onErr = e => console.warn(e);
   db.doc('config/settings').onSnapshot(s => { S.settings = s.exists ? {...s.data()} : {}; S.got.settings = true; sched(); }, onErr);
   db.doc('config/plan').onSnapshot(s => { S.plan = s.exists ? {...s.data()} : {}; S.got.plan = true; sched(); }, onErr);
@@ -7208,7 +7204,7 @@ render();
   for (const name of DATA_COLLS){
     db.collection(name).onSnapshot(q => {
       const arr = q.docs.map(d => ({id: d.id, ...d.data()}));
-      if (name === 'weeks'){ S.weeks = {}; arr.forEach(w => { S.weeks[w.id] = w; }); } else S[name] = arr;
+      S[name] = name === 'weeks' ? Object.fromEntries(arr.map(w => [w.id, w])) : arr;
       S.got[name] = true; sched();
     }, onErr);
   }

@@ -11,7 +11,7 @@
   ];
   const URL0 = 'https://test.supabase.co', KEY = 'sb_publishable_test', SKEY = 'sb-test-auth-token';
   const store = {};
-  for (const [c, docs] of Object.entries(window.__SEED__ || {})) { store[c] = {}; for (const [id, d] of Object.entries(docs)) store[c][id] = {data: JSON.parse(JSON.stringify(d)), at: new Date(0).toISOString()}; }
+  for (const [c, docs] of Object.entries(window.__SEED__ || {})) { store[c] = {}; for (const [id, d] of Object.entries(docs)) store[c][id] = {data: JSON.parse(JSON.stringify(d)), at: '2026-01-01T00:00:00.000Z'}; }
   window.__store = new Proxy({}, {get: (_, c) => Object.fromEntries(Object.entries(store[c] || {}).map(([k, v]) => [k, v.data])), ownKeys: () => Object.keys(store), getOwnPropertyDescriptor: () => ({enumerable: true, configurable: true})});
   window.__writes = []; window.__saved = []; window.__calls = [];
   window.__pushDevices = {}; window.__pushPrefs = {}; window.__pushTests = [];
@@ -34,6 +34,10 @@
   const who = h => { if (window.__as) return USERS.find(u => u.role === window.__as) || null; const a = h.get('authorization') || ''; const t = a.replace(/^Bearer /, ''); if (t === KEY || !t.includes('.')) return null; try { return USERS.find(u => u.id === unb64(t.split('.')[1]).sub) || null; } catch (e) { return null; } };
   const eqs = q => Object.fromEntries([...q.entries()].filter(([, v]) => v.startsWith('eq.')).map(([k, v]) => [k, decodeURIComponent(v.slice(3))]));
   const pick = (row, sel) => sel && sel !== '*' ? Object.fromEntries(sel.split(',').map(k => [k, row[k]])) : row;
+  // the other filters the app uses: or=(a,b,…) and <column>=gte.…, on a column or a field of data (data->>date)
+  const val = (r, k) => k.startsWith('data->>') ? (r.data[k.slice(7)] ?? null) : r[k];
+  const test = (r, k, op) => op.startsWith('gte.') ? val(r, k) != null && (/_at$|^at$/.test(k) ? Date.parse(val(r, k)) >= Date.parse(op.slice(4)) : String(val(r, k)) >= op.slice(4)) : op.startsWith('neq.') ? val(r, k) != null && String(val(r, k)) !== op.slice(4) : op === 'not.is.null' ? val(r, k) != null : (() => { throw new Error('the fake doesn’t know the filter ' + k + '.' + op); })();
+  const filters = q => r => [...q.entries()].every(([k, v]) => k === 'or' ? v.slice(1, -1).split(',').some(x => { const i = x.indexOf('.'); return test(r, x.slice(0, i), x.slice(i + 1)); }) : v.startsWith('gte.') ? test(r, k, v) : true);
   const row = (c, id) => ({coll: c, id, data: store[c][id].data, updated_at: store[c][id].at});
   // the server's clock: it only moves forward, whatever the kit does to the page's clock (it jumps days ahead and back)
   let last = 0;
@@ -42,7 +46,7 @@
   async function fakeFetch(input, init = {}){
     const u = new URL(typeof input === 'string' ? input : input.url), q = u.searchParams, m = (init.method || 'GET').toUpperCase();
     const h = new Headers(init.headers || {}), body = init.body ? JSON.parse(init.body) : null, me = who(h), role = me && me.role;
-    window.__calls.push(m + ' ' + u.pathname);
+    window.__calls.push(m + ' ' + u.pathname + u.search);
     // ---- Auth ----
     if (u.pathname === '/auth/v1/token' && q.get('grant_type') === 'password'){
       const x = USERS.find(z => z.email === body.email && z.password === body.password);
@@ -59,10 +63,11 @@
     }
     if (u.pathname === '/rest/v1/docs'){
       if (!me) return denied();
-      if (m === 'GET'){
+      if (m === 'GET' || m === 'HEAD'){
         if (!role) return res(200, []);
         const f = eqs(q);
-        const all = Object.keys(store).filter(c => c !== 'answers' && (!f.coll || c === f.coll)).sort().flatMap(c => Object.keys(store[c]).filter(id => !f.id || id === f.id).sort().map(id => row(c, id)));
+        const all = Object.keys(store).filter(c => c !== 'answers' && (!f.coll || c === f.coll)).sort().flatMap(c => Object.keys(store[c]).filter(id => !f.id || id === f.id).sort().map(id => row(c, id))).filter(filters(q));
+        if (m === 'HEAD') return new Response(null, {status: 200, headers: {'content-range': `*/${all.length}`}});
         const off = +q.get('offset') || 0, lim = q.has('limit') ? +q.get('limit') : 1000;
         return res(200, all.slice(off, off + lim).map(r => pick(r, q.get('select'))));
       }
@@ -92,7 +97,7 @@
       const A = store.answers ||= {};
       if (m === 'GET'){
         if (!role) return res(200, []);
-        const all = Object.keys(A).sort().map(id => ({id, data: A[id].data, at: A[id].at}));
+        const all = Object.keys(A).sort().map(id => ({id, data: A[id].data, at: A[id].at})).filter(filters(q));
         const off = +q.get('offset') || 0, lim = q.has('limit') ? +q.get('limit') : 1000;
         return res(200, all.slice(off, off + lim).map(r => pick(r, q.get('select'))));
       }
@@ -159,6 +164,10 @@
     return res(404, {message: 'not in the fake: ' + m + ' ' + u.pathname});
   }
 
+  window.__other = {   // what the other phone (or Claude) writes meanwhile: straight to the server, with no word to this page
+    set: (c, id, data) => { (store[c] ||= {})[id] = {data: JSON.parse(JSON.stringify(data)), at: now()}; },
+    del: (c, id) => { delete store[c][id]; }
+  };
   window.__USERS = USERS;
   window.WBW_CONFIG = {url: URL0, key: KEY, live: false, client: {global: {fetch: fakeFetch}}};
 })();

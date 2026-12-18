@@ -9,6 +9,8 @@
   const store = {};                                    // coll -> {id: {data, at}}
   const subs = [];                                     // {coll, id (null: the whole collection), cb}
   let sb = null, me = null, ready = null, hiddenAt = 0;
+  let histFrom = null;                                 // History is loaded from this day on, plus every decision; null: all of it
+  let seen = '', edits = 0;                            // the newest server stamp of the last full read or catch-up; how many times the copy changed since the start
 
   const copy = x => JSON.parse(JSON.stringify(x));     // what the page sends is stored as JSON, like the mock
   const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -23,46 +25,80 @@
 
   /* ---------- the local copy and who is watching it ---------- */
   const stamp = at => at ? Date.parse(at) || 0 : 0;
-  const put = (c, id, data, at) => {
+  const same = (a, b) => a === b || !!(a && b && typeof a === 'object' && typeof b === 'object') && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => same(a[k], b[k]));
+  const put = (c, id, data, at) => {                   // true when it's news
     const s = store[c] ||= {}, old = s[id];
-    if (old && stamp(at) && stamp(at) < old.at) return false;   // an older echo never wins over a newer write
-    s[id] = {data, at: stamp(at) || (old ? old.at : 0)};
+    if (old && stamp(at) && (stamp(at) < old.at || (stamp(at) === old.at && same(old.data, data)))) return false;   // an older echo never wins over a newer write, and the echo of our own write isn't news
+    s[id] = {data, at: stamp(at) || (old ? old.at : 0)}; edits++;
     return true;
   };
-  const drop = (c, id) => { if (store[c]) delete store[c][id]; };
-  const snap = (c, id) => {
-    if (id == null) return {docs: Object.entries(store[c] || {}).map(([k, v]) => ({id: k, data: () => copy(v.data)}))};
+  const drop = (c, id) => { if (!(store[c] || {})[id]) return false; delete store[c][id]; edits++; return true; };
+  const snap = (c, id) => {                            // the page only reads what it's given: it never changes a document in place
+    if (id == null) return {docs: Object.entries(store[c] || {}).map(([k, v]) => ({id: k, data: () => v.data}))};
     const v = (store[c] || {})[id];
-    return {exists: !!v, data: () => copy(v ? v.data : {})};
+    return {exists: !!v, data: () => v ? v.data : {}};
   };
   const fire = (c, id) => setTimeout(() => {
     for (const s of subs) if (c == null || (s.coll === c && (s.id == null || s.id === id))) s.cb(snap(s.coll, s.id));
   }, 0);
   const watch = (coll, id, cb) => { const s = {coll, id, cb}; subs.push(s); setTimeout(() => cb(snap(coll, id)), 0); return () => { const i = subs.indexOf(s); if (i >= 0) subs.splice(i, 1); }; };
 
+  async function rows(table, cols, order, pick = q => q){   // every row that matches, 1,000 at a time
+    const out = [];
+    for (let a = 0; ; a += 1000){
+      let q = pick(client().from(table).select(cols));
+      for (const o of order) q = q.order(o);
+      const {data, error} = await q.range(a, a + 999);
+      if (error) throw fail(error);
+      out.push(...data);
+      if (data.length < 1000) return out;
+    }
+  }
+  const DOC = 'coll,id,data,updated_at', BY = ['coll', 'id'];
+  const wanted = q => histFrom ? q.or(`coll.neq.changelog,data->>date.gte.${histFrom},data->>rory.not.is.null`) : q;   // History only grows: this month's and last month's lines, and every decision (the year report counts them)
+  const newest = list => { for (const r of list){ const at = r.updated_at || r.at; if (stamp(at) > stamp(seen)) seen = at; } };
   async function loadAll(){
-    const all = async (table, cols, order) => {
-      const rows = [];
-      for (let a = 0; ; a += 1000){
-        let q = client().from(table).select(cols);
-        for (const o of order) q = q.order(o);
-        const {data, error} = await q.range(a, a + 999);
-        if (error) throw fail(error);
-        rows.push(...data);
-        if (data.length < 1000) break;
-      }
-      return rows;
-    };
-    const docs = await all('docs', 'coll,id,data,updated_at', ['coll', 'id']), answers = await all('answers', 'id,data,at', ['id']);
+    const docs = await rows('docs', DOC, BY, wanted), answers = await rows('answers', 'id,data,at', ['id']);
     for (const k of Object.keys(store)) delete store[k];
     for (const r of docs) put(r.coll, r.id, r.data, r.updated_at);
     store.answers = {};
     for (const r of answers) put('answers', r.id, r.data, r.at);
+    seen = ''; newest(docs); newest(answers);
   }
+  /* after the phone slept: only what changed since the last read (two minutes earlier, for a write that was still on its way), and what was deleted when the count says something was.
+     Gives back the collections that changed. */
+  async function catchUp(){
+    const since = new Date(Math.max(0, stamp(seen) - 120000)).toISOString(), changed = new Set(), before = edits;
+    const [docs, answers, left] = await Promise.all([rows('docs', DOC, BY, q => wanted(q).gte('updated_at', since)), rows('answers', 'id,data,at', ['id'], q => q.gte('at', since)),
+      wanted(client().from('docs').select('id', {count: 'exact', head: true}))]);
+    if (left.error) throw fail(left.error);
+    if (edits !== before) return catchUp();            // something was saved or arrived meanwhile: read again, so a deleted entry never comes back
+    for (const r of docs) if (put(r.coll, r.id, r.data, r.updated_at)) changed.add(r.coll);
+    for (const r of answers) if (put('answers', r.id, r.data, r.at)) changed.add('answers');
+    const mine = Object.entries(store).filter(([c]) => c !== 'answers');
+    if (mine.reduce((n, [, s]) => n + Object.keys(s).length, 0) !== left.count){
+      const there = new Set((await rows('docs', 'coll,id', BY, wanted)).map(r => r.coll + '/' + r.id));
+      for (const [c, s] of mine) for (const id of Object.keys(s)) if (!there.delete(c + '/' + id)){ drop(c, id); changed.add(c); }
+      if (there.size){ await loadAll(); return null; }   // something here is missing: read everything again
+    }
+    newest(docs); newest(answers);
+    return changed;
+  }
+  const hist = {
+    from: () => histFrom,
+    all: async () => {                                 // the older lines, when a screen or the backup needs them
+      if (!histFrom) return;
+      const list = await rows('docs', DOC, BY, q => q.eq('coll', 'changelog'));
+      histFrom = null;
+      for (const r of list) put(r.coll, r.id, r.data, r.updated_at);
+      fire('changelog');
+    }
+  };
 
   /* ---------- the database, as the page knows it ---------- */
   const readOnly = async () => { throw fail({code: '42501', message: 'read only'}); };
   const db = {
+    history: hist,
     collection: coll => ({
       onSnapshot: cb => watch(coll, null, cb),
       add: async doc => {
@@ -111,14 +147,16 @@
   function live(){
     if (CFG.live === false) return;
     client().channel('docs').on('postgres_changes', {event: '*', schema: 'public', table: 'docs'}, p => {
-      if (p.eventType === 'DELETE'){ const o = p.old || {}; if (o.coll && o.id){ drop(o.coll, o.id); fire(o.coll, o.id); } return; }
+      if (p.eventType === 'DELETE'){ const o = p.old || {}; if (o.coll && o.id && drop(o.coll, o.id)) fire(o.coll, o.id); return; }
       const n = p.new || {};
       if (n.coll && n.id && put(n.coll, n.id, n.data, n.updated_at)) fire(n.coll, n.id);
     }).on('postgres_changes', {event: 'INSERT', schema: 'public', table: 'answers'}, p => {
       const n = p.new || {};
       if (n.id && put('answers', n.id, n.data, n.at)) fire('answers', n.id);
     }).subscribe();
-    const refresh = async () => { try { await loadAll(); fire(null); } catch (e) {} };   // after the phone slept, read everything again
+  }
+  function wake(){                                     // back from sleep or from no internet
+    const refresh = async () => { try { const changed = await catchUp(); if (!changed) fire(null); else for (const c of changed) fire(c); } catch (e) {} };
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) hiddenAt = Date.now();
       else if (hiddenAt && Date.now() - hiddenAt > 30000) refresh();
@@ -203,6 +241,7 @@
           continue;
         }
         gate('Opening', '<section class="panel"><p class="app-note">Getting our numbers…</p></section>');
+        { const t = new Date(); histFrom = new Date(Date.UTC(t.getFullYear(), t.getMonth() - 1, 1)).toISOString().slice(0, 10); }
         await loadAll();
         break;
       } catch (e) {
@@ -213,7 +252,7 @@
       }
     }
     ungate();
-    live();
+    live(); wake();
     return me;
   }
 
@@ -290,6 +329,7 @@
     if (name === 'downloads') return downloads;
     if (name !== 'db' && name !== 'user' && name !== 'account' && name !== 'notify') return null;
     await (ready ||= start());
+    if (name === 'account') await hist.all();         // the account page counts everything there is
     return name === 'db' ? db : name === 'account' ? account : name === 'notify' ? notify : {can: async cap => cap === 'data.write' ? me.role === 'editor' : cap === 'answer.own' ? me.role === 'viewer' : false};
   }};
 })();
