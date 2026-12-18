@@ -33,8 +33,8 @@ results, notes = [], {}
 def check(name, ok, info=''):
     results.append({'name': name, 'ok': bool(ok), 'info': str(info)[:400]}); print(('PASS ' if ok else 'FAIL ') + name + (f'  [{str(info)[:200]}]' if info != '' else ''), flush=True)
 
-TABS = [('today', None), ('week', None), ('pay', None)] + [('money', x) for x in ['balance', 'bills', 'energy', 'debts', 'spending', 'transfers', 'year']] + \
-       [('plan', x) for x in ['plan', 'advisor', 'budget', 'compare', 'ready']] + [('settings', x) for x in ['setup', 'rules', 'health', 'history']]
+TABS = [('today', None), ('week', None), ('pay', None)] + [('money', x) for x in ['', 'balance', 'bills', 'energy', 'debts', 'spending', 'transfers', 'year']] + \
+       [('plan', x) for x in ['', 'plan', 'advisor', 'budget', 'compare', 'ready']] + [('settings', x) for x in ['', 'setup', 'rules', 'health', 'history']]
 # phone fit: nothing past the edge, squeezed into a narrow column, or drawn on top of other text
 PROBE = r"""() => {
   const W = document.documentElement.clientWidth, out = [];
@@ -48,10 +48,10 @@ PROBE = r"""() => {
     const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') continue;
     const sc = scrollerOf(el);
     if (r.right > W + 1 && !sc) { const k = 'EDGE ' + desc(el); if (!seen.has(k)) { seen.add(k); out.push(k + ' right=' + Math.round(r.right)); } }
-    if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 2 && !el.matches('.subnav,.iostabs,.seg,.chips')) out.push('SCROLLS ' + desc(el) + ' ' + el.scrollWidth + '>' + el.clientWidth);
+    if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 2 && !el.matches('.iostabs,.seg,.chips')) out.push('SCROLLS ' + desc(el) + ' ' + el.scrollWidth + '>' + el.clientWidth);
     // squeezed text: a box with its own text, narrow, many lines
     const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 2);
-    if (own && r.width < 150 && !el.matches('svg *,button,.iostabs *,.subnav *')) {
+    if (own && r.width < 150 && !el.matches('svg *,button,.iostabs *')) {
       const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3, lines = Math.round(r.height / lh);
       const words = (el.innerText || '').trim().split(/\s+/).length;
       if ((lines >= 3 && r.width < 120 && words >= 3) || (lines >= 4 && words / lines < 3)) out.push('SQUEEZED ' + desc(el) + ' w=' + Math.round(r.width) + ' lines=' + lines);
@@ -75,6 +75,9 @@ PROBE = r"""() => {
   }
   return out;
 }"""
+# since 18 Dec 2026 most cards are one line that opens with a tap: the kit reads them open (f_layout checks them closed, as they really start)
+OPEN = r"""() => { let o = {}; Object.defineProperty(S, 'eOpen', {configurable: true, set: v => { o = v || {}; },
+  get: () => new Proxy(o, {get: (t, k) => k in t ? t[k] : window.__closed ? undefined : /^(fold|today):/.test(String(k)) || undefined})}); render(); }"""
 BAD = ['Something went wrong', 'NaN', 'undefined', 'Invalid Date']
 
 def lib_route(r):
@@ -92,7 +95,7 @@ with sync_playwright() as p:
     view = lambda: ev("() => document.getElementById('view').innerText")
     rview = lambda: ev("() => { document.querySelectorAll('#view details').forEach(d => d.open = true); return document.getElementById('view').innerText; }")   # Rory's report: each part of the details is one line that opens; read it all open
     def load(t):
-        pg.clock.set_fixed_time(iso(t)); pg.goto('file://' + TEST); pg.wait_for_timeout(1000)
+        pg.clock.set_fixed_time(iso(t)); pg.goto('file://' + TEST); pg.wait_for_timeout(1000); ev(OPEN)
     def at(t): pg.clock.set_fixed_time(iso(t)); ev("() => render()"); w(150)
     def pick(a, v):   # choose from a list that acts on change (the country in Ready)
         ev(f"""() => {{ const x = document.querySelector('select[data-act={a}]'); x.value = {json.dumps(v)}; x.dispatchEvent(new Event('change', {{bubbles: true}})); }}"""); w(500)
@@ -108,7 +111,7 @@ with sync_playwright() as p:
     def sweep(label):
         bad = []
         for tab, sub in TABS:
-            ev(f"() => {{ S.tab = '{tab}'; S.todayOpen = ''; {f'S.sub.{tab} = {json.dumps(sub)};' if sub else ''} render(); }}")
+            ev(f"() => {{ S.tab = '{tab}'; S.todayOpen = ''; {f'S.sub.{tab} = {json.dumps(sub)};' if sub is not None else ''} render(); }}")
             v = view()
             for s in BAD:
                 if s in v: bad.append(f'{tab}/{sub}: {s}')
@@ -256,7 +259,7 @@ with sync_playwright() as p:
         const r = {listed: !!it, shown: document.getElementById('view').innerText.includes('Kit card bill')}; if (it){ S.f.chk['p_' + it.id] = true; r.owed = cardOwedFrom('chk', 'card').owed; }
         S.bills = bl; S.f.chk = {date: iso(today())}; render(); return r; }""")
     check('Money check: a bill charged to the card in the last 7 days (Claude) can be ticked as still pending, and counts in what we really owe', cb.get('listed') and cb.get('shown') and abs(cb.get('owed', 0) - 1022.14) < .005, cb)
-    jt = ev("""() => { S.tab = 'today'; S.todayOpen = ''; render(); const J = jointShow(weekStartOf(today())), w = jointWait(J), tileT = [...document.querySelectorAll('.ios-tile')][0].innerText;
+    jt = ev("""() => { S.tab = 'today'; S.todayOpen = ''; render(); const J = jointShow(weekStartOf(today())), w = jointWait(J), tileT = document.querySelector('#view .ios-hero .hn').innerText;
         const r = {wait: w, tile: tileT.replace(/\s+/g, ' '), now: J.now, still: J.still, v: J.v}, real = J.now != null, free = v => v < -.005 ? money(-v) + ' short' : money(v) + ' free';
         r.ok = !real ? !tileT.includes('In the Joint now') : tileT.includes('In the Joint now') && tileT.includes(money(J.now)) && (w ? tileT.includes(money(J.after)) && /after payday/.test(tileT) : J.still > .005 ? tileT.includes(free(J.v) + ' after ' + money(J.still) + ' for the shop') : tileT.includes(free(J.v)));
         S.canWrite = false; S.tab = 'week'; render(); const rv = document.getElementById('view').innerText; r.rory = !real || (/in the joint now/i.test(rv) && rv.includes(m0(J.now)) && (w ? /after payday/i.test(rv) : J.still > .005 ? /for the shop/.test(rv) : true)); S.canWrite = true; render(); return r; }""")
@@ -480,15 +483,45 @@ with sync_playwright() as p:
             const debt = sig.filter(x => ['card', 'debt'].includes(x.k) && x.st !== 'idle');
             const want = td.state === 'none' && !debt.length ? 'idle' : td.state === 'down' || debt.some(x => x.st === 'bad') ? 'bad' : td.state === 'up' && !debt.some(x => x.st === 'warn') ? 'ok' : 'warn';
             S.tab = 'today'; S.todayOpen = ''; render();
-            const st = [...document.querySelector('#view .stack').children], card = document.querySelector('#view .ios-adv');
+            const st = [...document.querySelector('#view .stack').children], card = document.querySelector('#view details[data-fold="today:head"]');
             return {last: td.src === 'net' && td.pts.length ? Math.round(td.pts[td.pts.length - 1].v * 100) / 100 : null, ours: ours == null ? null : Math.round(ours * 100) / 100, src: td.src,
-              light: L.st, want, lit: card ? [...card.querySelectorAll('.tlight')].map(x => x.className) : [], second: st[1] === card,
+              light: L.st, want, lit: card ? [...card.querySelectorAll('.tlight')].map(x => x.className) : [], second: !!card && st[0].matches('.ios-hero') && st[1].matches('.ios-go') && st[2].contains(card) && st[2].firstElementChild === card,
               bad: card ? card.querySelectorAll('.tline.bad').length : -1, good: card ? card.querySelectorAll('.tline.ok').length : -1,
               costs: card ? [...card.querySelectorAll('.tline.bad')].every(x => /a month/.test(x.innerText)) : false}; }""")
         if r['src'] == 'net': check("the trend counts only what's ours (the Bills Pocket and the Vault are left out)", r['last'] is not None and abs(r['last'] - r['ours']) < .02, r)
         check("Today: the traffic light is red when we're worse off or a debt is going up, green only when both go the right way", r['light'] == r['want'] and r['lit'] == [f"tlight {r['want']}"], r)
-        check("Today: where we're heading sits right under what needs us now, with at most 2 lines sinking us (each with its cost) and 2 working", r['second'] and 0 <= r['bad'] <= 2 and 0 <= r['good'] <= 2 and r['costs'], r)
+        check("Today: where we're heading is the first line under what needs us now, with at most 2 lines sinking us (each with its cost) and 2 working", r['second'] and 0 <= r['bad'] <= 2 and 0 <= r['good'] <= 2 and r['costs'], r)
     step('trend', f_trend)
+
+    # ---- 5c-2. the layout (18 Dec 2026, from Bite by Bite): one number first, one solid button, everything else one tap away and nothing lost ----
+    def f_layout():
+        load(NOW)
+        ev("() => { window.__closed = true; S.eOpen = {}; }")   # as the app really starts: closed
+        r = ev("""() => { const V = document.getElementById('view'), out = {}, J = jointShow(weekStartOf(today())), vis = e => e.getClientRects().length > 0;
+          S.tab = 'today'; S.todayOpen = ''; render();
+          out.hero = document.querySelector('.ios-hero .hn b').textContent === money(J.now != null ? J.now : J.v); out.solid = V.querySelectorAll('.ios-go').length;
+          out.todayClosed = [...V.querySelectorAll('.ios-list.folds > details')].length >= 3 && [...V.querySelectorAll('.ios-list.folds > details')].every(d => !d.open); out.h = Math.round(V.getBoundingClientRect().height);
+          const todos = todoList(), used = iosNext(todos).used; S.todoAll = true; render(); const txt = V.textContent; out.lost = todos.slice(used).filter(x => !txt.includes(x.txt)).length; S.todoAll = false;
+          out.hubs = {}; for (const k of ['money', 'plan', 'settings']){ S.tab = k; S.sub[k] = ''; render(); const b = [...V.querySelectorAll('[data-act=sub]')]; out.hubs[k] = b.length === SUBS[k].length && b.every(x => vis(x) && !/—|NaN|undefined/.test(x.innerText)) && !V.querySelector('.ios-back'); }
+          out.bad = []; for (const [tab, sub] of [['week'], ['pay'], ...['money', 'plan', 'settings'].flatMap(k => SUBS[k].map(x => [k, x[0]]))]){
+            S.tab = tab; if (sub) S.sub[tab] = sub; S.eOpen = {}; render();
+            const f = [...V.querySelectorAll('.fold')], root = V.querySelector('.stack'), direct = [...root.children].filter(x => x.matches('section.panel') && x.querySelector(':scope > header > h2'));
+            if (f.some(d => d.open) || direct.length > 1 || f.some(d => !d.querySelector('summary b').textContent.trim()) || (sub && !V.querySelector('.ios-back'))) out.bad.push(`${tab}/${sub || ''}`); }
+          return out; }""")
+        check('Layout: Today shows the real money first, then one solid button, then the rest folded; no To do line is lost', r['hero'] and r['solid'] == 1 and r['todayClosed'] and r['lost'] == 0 and r['h'] < 1000, r)
+        check('Layout: Money, Plan and Settings open on an overview with every section in it, each with its number', all(r['hubs'].values()), r['hubs'])
+        check('Layout: in every section the first card is open and each other card is one line that opens, with the way back on top', not r['bad'], r['bad'])
+        f = ev("""() => { S.tab = 'money'; S.sub.money = ''; S.eOpen = {}; render(); document.querySelector('#view [data-v=debts]').click(); const a = S.sub.money === 'debts';
+          const d = document.querySelector('#view .fold'); d.querySelector('summary').click(); return a; }"""); w(200)
+        g = ev("() => { render(); const d = document.querySelector('#view .fold'), open = d.open; document.querySelector('#view .ios-back').click(); return {open, back: S.sub.money === '' && !!document.querySelector('#view .ios-tile.hub')}; }")
+        check('Layout: a tile opens its section, an opened line stays open after the screen is drawn again, and the way back returns to the overview', f and g['open'] and g['back'], g)
+        ev("() => document.querySelector('.iostabs .fab').click()"); w(200)
+        p = ev("() => { const s = document.querySelector('.ios-sheet'); return s ? [...s.querySelectorAll('.ios-row')].map(x => (x.dataset.v || x.dataset.to)) : null; }")
+        check('Layout: the + opens Log a purchase, Check a purchase, Add money, Pay and Money check', p == ['log', 'check', 'add', 'pay', 'week'], p)
+        o = ev("() => { const out = []; for (const v of ['log', 'check', 'add']){ S.tab = 'today'; S.todayOpen = 'plus'; render(); document.querySelector(`.ios-sheet [data-v=${v}]`).click(); out.push(S.todayOpen === v && !!document.querySelector('.ios-sheet input')); } S.todayOpen = ''; render(); return out; }")
+        check('Layout: each of them opens its form', all(o), o)
+        ev("() => { window.__closed = false; S.eOpen = {}; }")
+    step('layout', f_layout)
 
     # ---- 5b. two money checks on the same day: the later one is the one that counts ----
     def f_sameday():
@@ -1027,7 +1060,7 @@ with sync_playwright() as p:
         else: check('Bills Pocket: a purchase after the last money check, logged later, comes off once', abs((v0 - v1) - 9.99) < .01, {'before': v0, 'after': v1, **c5})
         load(NOW)
         sc = ev("() => screenCheck()")
-        check('"Check every screen now" draws the iPhone Today, the three Today sheets and both pages of Rory’s report', ev("() => VIEWS.today === vTodayIOS") and sc['n'] == len(TABS) - 1 + 3 + 2 and not sc['bad'], sc)
+        check('"Check every screen now" draws the iPhone Today, the overviews, the four sheets and both pages of Rory’s report', ev("() => VIEWS.today === vTodayIOS") and sc['n'] == len(TABS) - 1 + 4 + 2 and not sc['bad'], sc)
         vs = ev("""() => Object.entries(S.weeks).filter(([k, w]) => (w.transfers || {}).vaults && w.vaultSplit && !((w.amounts || {}).vaults || {}).a).map(([k, w]) => ({k, split: Object.values(w.vaultSplit).reduce((t, y) => t + num(y), 0), row: (weekMoves(pd(k)).find(x => /Vault/.test(x.n) && !x.extra) || {}).real}))""")
         if vs: check('Rory’s report: a ticked Vault transfer shows what was really sent that week (its Vault split), not today’s plan', all(x['row'] is not None and abs(x['row'] - x['split']) < .01 for x in vs), vs[:4])
         ows = ev("""() => { const ws = weekStartOf(today()), D = reportData(ws), o = potOwed('bills').owe, used = pocketBuys().some(x => inWeek(x.date, ws)) || movesIn(ws, addDays(ws, 6)).some(m => mvBreak(m) === 1); return {o, used, hu: headsUp(ws, D, true).map(x => x.t).filter(t => /Bills Pocket used/.test(t))}; }""")

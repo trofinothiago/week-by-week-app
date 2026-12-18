@@ -460,9 +460,6 @@ tfoot td{font-weight:600;background:var(--rule2)}
 .paper .gtiles.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .preview + .preview{margin-top:12px}
 /* navigation */
-.subnav{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
-.subnav button{border:1px solid var(--rule);background:var(--sheet);border-radius:999px;padding:7px 16px;font:700 .92rem var(--f-display);color:var(--muted);cursor:pointer}
-.subnav button[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:var(--sheet)}
 
 .todo{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .todo li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;border:1px solid var(--rule);border-left:5px solid var(--muted);border-radius:10px;padding:10px 12px;background:var(--sheet)}
@@ -562,9 +559,6 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] .seg button{border:0;border-radius:7px;background:transparent;color:var(--ink);font:500 .9rem var(--f-body);min-height:32px}
 
 [data-look="ios"] input[type=checkbox]{accent-color:var(--okf);width:22px;height:22px}
-[data-look="ios"] .subnav{background:var(--fill);border-radius:9px;padding:2px;gap:2px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-[data-look="ios"] .subnav::-webkit-scrollbar{display:none}
-[data-look="ios"] .subnav button{flex:1 0 auto;border:0;border-radius:7px;background:transparent;color:var(--ink);font:500 .88rem var(--f-body);padding:7px 12px}
 
 /* large title and the small bar that appears when scrolling */
 .ios-title{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top,0px)) 2px 14px}
@@ -583,14 +577,6 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 
 .iostabs .badge{position:absolute;top:-2px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--badf);color:#fff;font:600 .7rem/18px var(--f-body);padding:0 5px}
 /* Today */
-.ios-next{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 14px;align-items:center;background:var(--sheet);border-radius:18px;padding:16px}
-.ios-next .ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;background:var(--accent)}
-.ios-next .ico.bad{background:var(--badf)} .ios-next .ico.warn{background:var(--warnf)} .ios-next .ico.ok{background:var(--okf)}
-.ios-next .ico svg{width:24px;height:24px}
-.ios-next small{display:block;color:var(--muted);font:600 .78rem var(--f-body);text-transform:uppercase;letter-spacing:.04em}
-.ios-next b{display:block;font:600 1.05rem/1.3 var(--f-body);margin-top:2px}
-.ios-next .actions{grid-column:1/-1;margin:0}
-.ios-next .actions .btn{width:100%}
 .ios-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .ios-tile{background:var(--sheet);border:0;border-radius:18px;padding:14px;text-align:left;display:grid;gap:4px;cursor:pointer;min-width:0;color:var(--ink)}
 .ios-tile .t{display:flex;align-items:center;gap:6px;font:600 .82rem var(--f-body);color:var(--muted)}
@@ -598,12 +584,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .ios-tile > b{font:700 1.6rem/1.15 var(--f-display);font-variant-numeric:tabular-nums;letter-spacing:-.02em;overflow-wrap:anywhere}
 .ios-tile small{color:var(--muted);font-size:.8rem;line-height:1.3}
 .ios-tile .bar{height:6px;border-radius:3px;background:var(--fill);overflow:hidden}.ios-tile .bar i{display:block;height:100%;background:var(--okf);border-radius:3px}
-.ios-acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .bigline{font-size:1.05rem;margin:0 0 8px}ul.plain{margin:4px 0 10px;padding-left:18px;display:grid;gap:4px}ul.plain li{font-size:.9rem;line-height:1.4}
-.ios-act{border:0;background:var(--sheet);border-radius:16px;padding:12px 6px;display:grid;justify-items:center;gap:6px;cursor:pointer;color:var(--ink);font:500 .82rem var(--f-body);position:relative}
-.ios-act span.c{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--accent-t);color:var(--accent)}
-.ios-act span.c svg{width:24px;height:24px}
-.ios-act .badge{position:absolute;top:8px;right:calc(50% - 30px);min-width:20px;height:20px;border-radius:10px;background:var(--badf);color:#fff;font:600 .72rem/20px var(--f-body);padding:0 6px}
 .ios-sec{display:grid;gap:8px}
 .ios-sec > h2{font:700 1.3rem var(--f-display);padding:0 4px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .ios-sec > h2 small{font:500 .9rem var(--f-body);color:var(--muted)}
@@ -616,6 +597,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .ios-row .txt small{display:block;color:var(--muted);font-size:.82rem}
 .ios-row .end{display:flex;align-items:center;gap:6px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ios-row .end svg{width:14px;height:14px;opacity:.5}
+.ios-row:has(.billamt){gap:9px;padding-left:12px;padding-right:10px}.ios-row:has(.billamt) .end{gap:3px}
 .ios-list > details > summary.ios-row{list-style:none}.ios-list > details > summary.ios-row::-webkit-details-marker{display:none}
 .ios-list > * + * > summary.ios-row::before, .ios-list > details + .ios-row::before{content:"";position:absolute;top:0;left:50px;right:0;border-top:.5px solid var(--rule)}
 .ios-list > details[open] > summary.ios-row .end svg{transform:rotate(90deg)}
@@ -629,10 +611,6 @@ a.ios-row{text-decoration:none}
 .ios-day{width:38px;text-align:center;line-height:1.1}
 .ios-day small{display:block;font:600 .66rem var(--f-body);color:var(--badf);text-transform:uppercase}
 .ios-day b{font:500 1.2rem var(--f-display)}
-.ios-adv{display:grid;gap:6px;background:var(--sheet);border-radius:18px;padding:16px;border:0;text-align:left;cursor:pointer;color:var(--ink);width:100%}
-.ios-adv .top2{display:flex;justify-content:space-between;align-items:center;gap:8px;font:600 .82rem var(--f-body);color:var(--muted)}
-.ios-adv b{font:600 1.05rem/1.3 var(--f-body)}
-.ios-adv p{color:var(--muted);font-size:.9rem}
 .ios-pill{display:inline-block;border-radius:999px;padding:3px 10px;font:600 .78rem var(--f-body)}
 .ios-pill.bad{background:var(--bad-t);color:var(--bad)} .ios-pill.warn{background:var(--warn-t);color:var(--warn)} .ios-pill.ok{background:var(--ok-t);color:var(--ok)}
 .ios-quote{color:var(--muted);font-size:.92rem;font-style:italic;padding:0 6px;text-align:center}
@@ -668,7 +646,7 @@ a.ios-row{text-decoration:none}
 .fold > summary::-webkit-details-marker{display:none}
 .fold > summary .txt{flex:1;min-width:0}.fold > summary b{font-weight:600;font-size:1.02rem}.fold > summary small{display:block;color:var(--muted);font-weight:400}
 .fold > summary > svg{flex:none;width:14px;height:14px;color:var(--muted);opacity:.6}.fold[open] > summary > svg{transform:rotate(90deg)}
-.fold > .panel{padding-top:4px}
+.fold > .panel{padding-top:4px}.said{display:none!important}
 .stack > .fold + .fold{margin-top:-19px;border-top-left-radius:0;border-top-right-radius:0}
 .stack > .fold:has(+ .fold){border-bottom-left-radius:0;border-bottom-right-radius:0}
 /* sheets */
@@ -689,7 +667,6 @@ body.sheet-open{overflow:hidden}
 .iostabs button[aria-selected="true"]{color:var(--accent);font-weight:700}
 .iostabs button[aria-selected="true"]::before{background:var(--accent-t);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--accent) 30%,transparent)}
 .iostabs button[aria-selected="true"] svg{stroke-width:2.3}
-[data-look="ios"] .subnav button[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 14%,var(--sheet));color:var(--accent);font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.14),0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
 [data-look="ios"] .seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 14%,var(--sheet));color:var(--accent);font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.14),0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
 .iostabs .fab{position:absolute;right:-72px;top:50%;margin-top:-30px;width:60px;height:60px;max-width:none;border-radius:50%;background:var(--accent);color:#fff;place-items:center;padding:0;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 .ios-sheet .panel > header{display:none}
@@ -756,7 +733,6 @@ body.sheet-open{overflow:hidden}
 .cmpuse{display:grid;gap:6px;padding:10px 0 4px;border-top:.5px solid var(--rule)}
 .cmpans{display:grid;gap:8px}
 .bask{border:2px solid var(--warn)}
-@media (max-width:430px){[data-look="ios"] .subnav button{padding:7px 7px;font-size:.8rem}}
 /* phone fit: every line fits the phone screen, nothing squeezed into a narrow column */
 .cycleg{display:none}
 .dleg{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px 12px;font-size:.9rem;align-items:center;min-width:0;flex:1 1 240px}
@@ -818,11 +794,9 @@ body.sheet-open{overflow:hidden}
 .weeknav.mid{justify-content:center}
 .stack.g10{gap:10px}
 .chk.multi{gap:10px;align-items:flex-start}
-.ios-adv b.inl{display:inline;font-size:inherit}
 .tint{color:var(--accent)}
 .sw.sq{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
 /* Today: where we're heading, a traffic light and the lines behind it */
-.tlhead{display:flex;align-items:center;gap:10px}
 .tlight{display:inline-flex;flex:none;gap:5px;padding:5px 7px;border-radius:14px;background:var(--rule2)}
 .tlight i{width:16px;height:16px;border-radius:50%;opacity:.18}
 .tlight .r{background:var(--bad)} .tlight .a{background:var(--warn)} .tlight .g{background:var(--ok)}
@@ -5648,7 +5622,7 @@ function cardIntPanel(){
 }
 
 /* ---------- system health: the page checks itself every time it opens; Claude runs the full check every Monday ---------- */
-const APP_VERSION = '2026.12.18';
+const APP_VERSION = '2026.12.18-2';
 function selfCheck(){   // cheap checks on the data, run on every open: things that don't fit, and the weekly tasks that should have run
   const key = `${S._rt}|${iso(today())}`; if (S._hc && S._hc.k === key) return S._hc.v;
   const items = [], t = today(), add = (st2, area, txt) => items.push({st: st2, area, t: txt});
@@ -5703,7 +5677,7 @@ function selfCheck(){   // cheap checks on the data, run on every open: things t
     if (!(num(s.incomeThiago) > 0) || !(num(s.incomeRory) > 0)) add('warn', 'Setup', 'An income is missing in Setup.');
     if (cardState() && !(num(s.cardApr) > 0)) add('warn', 'Setup', 'The card APR is missing, so interest can’t be worked out.');
     // money that should add up
-    const r = latestRec(); if (r && !r.ok) add('warn', 'Money check', recHeadline(r));
+    const r = latestRec(); if (r && !r.ok && !r.note) add('warn', 'Money check', recHeadline(r));
     { const o = potOwed('bills').owe; if (o > .5) add('idle', 'Bills Pocket', `${money(o)} still to put back in the Bills Pocket (rule 1).`); }
     // the weekly helpers ran
     const old = (d, n) => !pd(d) || dayDiff(pd(d), t) > n;
@@ -5723,11 +5697,11 @@ function selfCheck(){   // cheap checks on the data, run on every open: things t
 }
 function screenCheck(){   // draws every section, the three Today sheets and both pages of Rory's report (this week and last) off screen, and reports anything broken
   const keep = {tab: S.tab, sub: {...S.sub}, open: S.todayOpen}, bad = [];
-  const list = [['today'], ['week'], ['pay'], ...SUBS.money.map(([v]) => ['money', v]), ...SUBS.plan.map(([v]) => ['plan', v]), ...SUBS.settings.filter(([v]) => v !== 'health').map(([v]) => ['settings', v]), ...['check', 'log', 'add'].map(v => ['today', null, v])];
+  const list = [['today'], ['week'], ['pay'], ['money', ''], ['plan', ''], ['settings', ''], ...SUBS.money.map(([v]) => ['money', v]), ...SUBS.plan.map(([v]) => ['plan', v]), ...SUBS.settings.filter(([v]) => v !== 'health').map(([v]) => ['settings', v]), ...['plus', 'check', 'log', 'add'].map(v => ['today', null, v])];
   const look = (nm, fn) => { let h = ''; try { h = fn(); } catch (e) { bad.push(`${nm}: ${e.message || e}`); return; }
     const txt = h.replace(/<[^>]+>/g, ' '); for (const w of ['NaN', 'undefined', 'Invalid Date']) if (txt.includes(w)) bad.push(`${nm}: shows “${w}”`); };
   try {
-    for (const [tab, sub, sheet] of list){ S.tab = tab; if (sub) S.sub[tab] = sub; S.todayOpen = sheet || ''; look(`${tab}${sub ? ' → ' + sub : ''}${sheet ? ' → ' + sheet : ''}`, () => sheet ? iosSheet() : VIEWS[tab]()); }
+    for (const [tab, sub, sheet] of list){ S.tab = tab; if (sub != null && SUBS[tab]) S.sub[tab] = sub; S.todayOpen = sheet || ''; look(`${tab}${sub ? ' → ' + sub : ''}${sheet ? ' → ' + sheet : ''}`, () => sheet ? iosSheet() : VIEWS[tab]()); }
     const ws = weekStartOf(today());
     look('Rory’s report', () => reportFull(ws, reportData(ws)));
     look('Rory’s report (last week)', () => reportFull(addDays(ws, -7), reportData(addDays(ws, -7))));
@@ -5743,7 +5717,7 @@ function vHealth(){
   const news = S.changelog.filter(c => ['system', 'update'].includes(c.kind) && c.date).sort((a, b) => (b.at || b.date).localeCompare(a.at || a.date)).slice(0, 12);
   const byDay = []; for (const c of news){ const g = byDay.find(x => x.d === c.date); if (g) g.l.push(c); else byDay.push({d: c.date, l: [c]}); }
   return `<div class="stack">
-    <section class="panel"><header><h2>System health</h2><span class="mut fs85">Version ${esc(C.version || APP_VERSION)}</span></header>
+    <section class="panel"><header><h2>System health</h2><span class="mut fs85">Version ${APP_VERSION}</span></header>
       <p class="bigline"><b>${H.st === 'ok' ? 'Everything fits' : stLabel[H.st]}</b> <span class="mut">· live check, every time the page opens</span></p>
       ${H.items.length ? `<div class="ledger">${H.items.map(row).join('')}</div>` : '<p class="mut">Bills, purchases, transfers, money checks, the card, the Vault, electricity and Setup all fit together. The weekly tasks ran on time.</p>'}
       <div class="actions"><button class="btn" data-act="screenCheck">Check every screen now</button>${sc ? `<span class="mut fs85">${sc.bad.length ? `${sc.bad.length} problem${sc.bad.length > 1 ? 's' : ''}` : `All ${sc.n} sections draw cleanly`}</span>` : ''}</div>
@@ -5931,7 +5905,7 @@ function iosFolds(){   // in Week, Pay and every section: the first card stays o
     const key = `fold:${where}:${t.textContent.trim().slice(0, 40)}`, busy = !!p.querySelector('.err'), out = q => [...h.querySelectorAll(q)].find(x => !t.contains(x)), chip = out('.chip'), small = out('.mut'), open = (S.eOpen || {})[key] ?? busy;
     const d = document.createElement('details'), sm = document.createElement('summary'); d.className = 'fold'; d.dataset.fold = key; d.open = open;
     t.querySelector('.stepn')?.remove(); sm.innerHTML = `<span class="txt"><b>${t.innerHTML}</b>${small && small.textContent.length < 60 ? `<small>${small.innerHTML}</small>` : ''}</span>${chip ? chip.outerHTML : ''}${ico('chev')}`;
-    for (const x of [t, chip, small]) if (x) x.remove(); if (!h.textContent.trim() && !h.querySelector('button')) h.remove();
+    for (const x of [t, chip, small]) if (x) x.classList.add('said'); if ([...h.children].every(x => x.matches('.said'))) h.classList.add('said');   // the line already says it
     p.replaceWith(d); d.append(sm, p);
   });
 }
