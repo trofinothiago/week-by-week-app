@@ -269,7 +269,7 @@ with sync_playwright() as p:
     if A.shots: pg.screenshot(path=os.path.join(A.shots, 'rory.png'), full_page=True)
     ev("() => { S.canWrite = true; S.tab = 'week'; render(); }")
     # Rory's report, friendly (asked by Rory, 14 Nov 2026): the answer first, only what matters on page 1, every part of the details one line that opens with a tap; the PDF keeps it all open
-    rr = ev("""() => { S.canWrite = false; S.tab = 'week'; S.eOpen = {}; render(); const V = document.getElementById('view'), B = V.querySelector('.board'), tx = B.innerText;
+    rr = ev("""() => { S.canWrite = false; S.tab = 'week'; S.eOpen = {}; render(); const V = document.getElementById('view'), B = [...V.querySelectorAll('.board')].find(x => x.querySelector('.bk')), tx = B.innerText;   // the report, not the card with a question waiting for his answer above it
         const folds = [...V.querySelectorAll('.bdetail details.bfold')], ws = weekStartOf(today()), D = reportData(ws), owe = potOwed('bills').owe;
         const pdf1 = reportBoard(ws, true, D), pdf2 = reportDetails(ws, true, D), tmp = document.createElement('div'); tmp.innerHTML = pdf1 + pdf2;
         const r = {why: !!B.querySelector('.bwhy') === (trendLight(D.td, D.sig).st !== 'idle'), kpis: B.querySelectorAll('.bk').length, heads: B.querySelectorAll('.bheads li').length - B.querySelectorAll('.bcard:not(:has(.bnext)) h3 + .bheads li').length + B.querySelectorAll('.bgrid .bheads li').length,
@@ -385,6 +385,9 @@ with sync_playwright() as p:
         off = round(c['tol'] + 50, 2)   # money missing from the Joint account, more than the check allows for
         r = save_check(round(c['joint'] - off, 2))
         check(f"Sunday money check: €{off:.2f} missing from the Joint account doesn't add up", r and not r['ok'] and abs(r['diff'] + off) < .02, r)
+        act('gapLog', id=ev("() => latestRec().c1.id"))
+        check('a money check with money missing: "It was a purchase" opens Log a purchase, filled in with the amount', ev(f"() => S.tab === 'today' && S.todayOpen === 'log' && !!document.querySelector('.ios-sheet [data-act=spendSave]') && Math.abs(num(S.f.spend.amount) - {off}) < .02"))
+        ev("() => { S.todayOpen = ''; S.f.spend = {}; }")
         del_check()
         ev("() => { S.tab = 'week'; render(); }")
         check("the week's report draws after the whole week", not any(s in view() for s in BAD))
