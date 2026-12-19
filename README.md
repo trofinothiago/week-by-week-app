@@ -2,9 +2,18 @@
 
 Thiago and Rory's household money system, as an app of our own. Not for sale.
 
-- `src/week-by-week.html` is the page, with what only the app has (Rory's answers from his own
-  account, step 2a; notifications, step 2b). Every change is tested with the app's kit before it's published.
-- `python3 tools/build.py` makes `index.html` (the page + its data connection) and `import.html` (the account page).
+- The page is in `src/`, one file per area: `page.html` (the frame), `styles/` (base, report, iphone, helpers: a later file
+  wins) and `app/` (its code). To change something, open its area:
+  - the ground: `base.js` (money, dates, words, the page's state), `facts.js` (Irish rules, bank holidays, paydays);
+  - the money: `bills.js`, `debts.js`, `card.js`, `spending.js`, `pocket.js` (will the money be there, the review), `budget.js`,
+    `transfers.js` (the week's, by hand, Brazil), `pay.js`, `check.js` (the money check), `plan.js` (the stages, the emergency
+    fund, the first million), `energy.js`, `compare.js`, `ready.js`, `balance.js`, `advisor.js` (and the wishlist);
+  - for Rory and for the year: `report.js` (the weekly report and the PDF), `year.js` (tax and the year report);
+  - the rest: `today.js`, `week.js`, `settings.js` (setup, rules, system health, backup, notifications, History) and
+    `app.js` (titles, tabs, drawing, writing, every tap, the start).
+- `python3 tools/build.py` joins them, in the order listed in it, into `index.html` (the page + its data connection) and
+  `import.html` (the account page); both are committed. `--page OUT` writes only the joined page, for the kit. A new file goes
+  in that list, or the build stops.
 - `app/bridge.js` gives the page what it asks for (`window.wbw.use('db' | 'user' | 'downloads' | 'account' | 'notify')`) from Supabase:
   sign-in, the `docs` table, live updates, and notifications on this phone. `sw.js` only shows pushed notifications and
   opens the app on a tap (it caches nothing). The sender is the Edge Function in `supabase/functions/push`. `app/config.js` holds the project URL and the publishable key (public by design).

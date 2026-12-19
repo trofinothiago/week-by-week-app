@@ -119,7 +119,7 @@ function sched(){ if (rq) return; rq = requestAnimationFrame(() => { rq = 0; ren
 function render(){
   normTab();
   const ae = document.activeElement; const fid = ae && ae.id; let s0 = null, s1 = null;
-  try { if (ae && 'selectionStart' in ae) { s0 = ae.selectionStart; s1 = ae.selectionEnd; } } catch (e) {}
+  if (ae && 'selectionStart' in ae){ s0 = ae.selectionStart; s1 = ae.selectionEnd; }
   $('#weekpill').textContent = `Week of ${weekLabel(weekStartOf(today()))}`;
   let html = '';
   if (S.noDb) html += `<div class="banner mb16">The app couldn’t reach its data, so nothing can be saved or loaded. Close the app and open it again; if it keeps happening, check the internet.</div>`;
@@ -127,14 +127,14 @@ function render(){
   const iosOn = S.canWrite || S.noDb;
   document.documentElement.dataset.look = iosOn ? 'ios' : 'classic';
   keptFresh(); drawing = true;
-  { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) {} nb.innerHTML = [['today', 'Today'], ['week', 'Week'], ['pay', 'Pay'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'pay' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); }
+  { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) { console.error(e); } nb.innerHTML = [['today', 'Today'], ['week', 'Week'], ['pay', 'Pay'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'pay' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); }
     const nv = document.getElementById('iosnav'); if (nv) nv.textContent = IOS_TITLES[S.tab] || ''; }
   try { html += !S.canWrite && !S.noDb ? vRory() : `${iosTitle()}${VIEWS[S.tab]()}${iosSheet()}`; } catch (e) { console.error(e); html += `<div class="banner">Something went wrong drawing this tab: ${esc(e.message)}</div>`; }
   drawing = false;
   $('#view').innerHTML = html;
   document.body.classList.toggle('sheet-open', !!document.querySelector('.ios-sheet'));
   if (iosOn){ iosCards(); iosFolds(); }
-  if (fid){ const el = document.getElementById(fid); if (el && el !== document.activeElement){ el.focus({preventScroll:true}); try { if (s0 != null) el.setSelectionRange(s0, s1); } catch (e) {} } }
+  if (fid){ const el = document.getElementById(fid); if (el && el !== document.activeElement){ el.focus({preventScroll:true}); if (s0 != null) el.setSelectionRange(s0, s1); } }
   const loaded = ['settings','plan','facts','bills','cardlog','spending','wishlist','changelog','weeks','wise','checks','klarna','loans','assets','moves'].every(k => S.got[k]);
   $('#sync').textContent = S.noDb ? 'Not connected.' : loaded ? `Saved · ${S.bills.length} bills · ${S.spending.length} purchases logged` : 'Loading…';
 }

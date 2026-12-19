@@ -87,6 +87,35 @@ function incomeSegs(c, C){
     {label: essentialsKnown() ? 'Free' : 'Left, before the shop, cigarettes and drinks (still being learned)', v: Math.max(0, c.free), c: C.free}];
 }
 function catRows(cats, limit){ const e = Object.entries(cats).sort((a, b) => b[1] - a[1]); const top = e.slice(0, limit), rest = e.slice(limit).reduce((a, x) => a + x[1], 0); return top.map(([k, v]) => ({label: k, v})).concat(rest > 0 ? [{label: 'Other', v: rest}] : []); }
+function backPlan(D, forPdf){
+  const P = D.plan, ms = planMilestones(P).slice(0, 6), C = forPdf ? PLAN_PAPER : PLAN_C; return `<section class="panel"><h3>Our plan: stage ${P.cur + 1} of 6 · ${esc(STAGES[P.cur].t)}</h3><p>${esc(planNextLine(P))}</p><h3 class="mt6">Our moves now</h3>${movesHTML(planMoves(P).slice(0, 4), {pdf: true})}<h3 class="mt6">Emergency fund</h3>${efBars(P)}</section>${ms.length ? `<section class="panel"><h3>Plan milestones</h3><div class="chartwrap">${planSVG(P.sim, C)}</div>${planKey(C)}<div class="ledger">${ms.map(m => `<div class="lrow"><span class="d">${esc(fMYL.format(m.d))}</span><span class="n">${esc(m.t)}${m.sub ? ` <small>${esc(m.sub)}</small>` : ''}</span><span class="a">${dshort(m.d)}</span></div>`).join('')}</div></section>` : ''}`;
+}
+function backCard(ws){
+  const cl = sortedCardlog().filter(e => inWeek(e.date || '', ws)); const T = {balance:'Balance from AIB', payment:'Extra payment', refund:'Refund', scheduled:'Upcoming charge added'}; return cl.length ? `<section class="panel"><h3>Card activity</h3><div class="ledger">${cl.map(e => `<div class="lrow"><span class="d">${dshort(pd(e.date))}</span><span class="n">${T[e.type] || e.type}${e.note ? ` <small>${esc(e.note)}</small>` : ''}</span><span class="a">${e.type === 'payment' || e.type === 'refund' ? '−' : ''}${money(e.amount)}</span></div>`).join('')}</div></section>` : '';
+}
+function backWishes(ws){
+  const added = S.wishlist.filter(w => inWeek(String(w.addedAt || '').slice(0, 10), ws)), dropped = S.wishlist.filter(w => w.status === 'dropped' && inWeek(String(w.decidedAt || '').slice(0, 10), ws)); return added.length || dropped.length ? `<section class="panel"><h3>Wishlist</h3>${added.length ? `<p>Put on hold this week: ${added.map(w => `${esc(w.what)} ${money(w.price)}`).join(', ')}.</p>` : ''}${dropped.length ? `<p class="pos">Said no to: ${dropped.map(w => `${esc(w.what)} ${money(w.price)}`).join(', ')}. Money kept: <b>${money(dropped.reduce((a, w) => a + num(w.price), 0))}</b>.</p>` : ''}</section>` : '';
+}
+function backCheck(ws){
+  const ck = sortedChecks().filter(c => inWeek(c.date, ws)).pop(); return ck ? `<section class="panel"><h3>Money check · ${dshort(pd(ck.date))}</h3><div class="kv"><span>Joint</span><span>${money(ck.joint)}</span><span>Bills Pocket</span><span>${money(ck.bills)}</span><span>Vaults</span><span>${money(ck.vaults)}</span>${has(ck.ef) ? `<span>Emergency fund</span><span>${money(ck.ef)}</span>` : ''}<span>AIB savings</span><span>${money(ck.aib)}</span><span>AIB card owes</span><span>${money(ck.card)}</span><span><b>Net position</b></span><span><b>${money(checkNet(ck))}</b></span></div>${(() => { const r = recFor(ck.id); return r ? `<h3 class="mt6">Does the money add up?</h3>${recHTML(r)}` : ''; })()}</section>` : '';
+}
+function backWise(ws){
+  const wl = S.wise.filter(w => inWeek(w.date || '', ws)); return wl.length ? `<section class="panel"><h3>Sent to Brazil this week</h3><div class="ledger">${wl.map(w => `<div class="lrow"><span class="d">${dshort(pd(w.date))}</span><span class="n">${esc(w.purpose || 'Transfer')} <small>via Wise to Nubank${w.brl ? ` · ${reais(w.brl)} received` : ''}${w.fee ? ` · fee ${money(w.fee)}` : ''}</small></span><span class="a">${money(w.eur)}</span></div>`).join('')}</div></section>` : '';
+}
+function backTransfers(forPdf, D, tr){
+  return forPdf
+    ? `<div class="tchk">${D.steps.map(x => `<div><span class="chip ${tr[x.id] ? 'ok' : 'idle'}">${tr[x.id] ? 'Done' : 'Not yet'}</span> ${esc(x.label)}${x.amount ? ` <span class="mono mut">${money(x.amount)}</span>` : ''}</div>`).join('')}</div>`
+    : `<div class="tchk">${D.steps.map(x => `<label><input type="checkbox" data-act="wkToggle" data-k="${esc(x.id)}"${tr[x.id] ? ' checked' : ''}${S.canWrite ? '' : ' disabled'}> ${esc(x.label)}${x.amount ? ` <span class="mono mut">${money(x.amount)}</span>` : ''}</label>`).join('')}</div>`;
+}
+function backTrend(isCurrent, D, forPdf){
+  return isCurrent ? (() => { const td = D.td, ts = TSTATE[td.state]; return `<section class="panel"><h3>Trend</h3>
+      <div class="meter">${gaugeSVG(td, forPdf ? RC_PAPER : RC_LIVE)}<div class="meterinfo"><span class="chip ${ts.cls} fs85">${ts.icon} ${ts.label}</span><b class="mono">${td.s == null ? '—' : `${td.s >= 0 ? '+' : '−'}${money(Math.abs(td.s))} a week`}</b><p>${trendSummary(td)}</p></div></div>
+      <div class="advice"><span class="label">What to do this week</span><p>${esc(advice(td, D.sig))}</p></div>
+      ${sigRows(D.sig)}</section>`; })() : '';
+}
+function backSpending(sp){
+  return `<section class="panel"><h3>Spending this week</h3>${sp.length ? `<div class="ledger">${sp.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => `<div class="lrow"><span class="d">${fWD.format(pd(x.date))} ${pd(x.date).getDate()}</span><span class="n">${esc(x.what)} <small><span class="who ${WHO_C[WHO[x.who] ? x.who : 'unset']}">${esc(WHO[x.who] || 'Who?')}</span> · ${accChip(x.paidFrom)} ${esc(x.cat || '')}${isSlip(x) ? ` · <b class="neg">${x.kind === 'impulse' ? 'impulse' : ''}${x.kind === 'impulse' && x.told !== 'before' ? ', ' : ''}${x.told !== 'before' ? 'Rory told ' + (x.told === 'after' ? 'after' : 'not yet') : ''}</b>` : ''}</small></span><span class="a">${money(x.amount)}</span></div>`).join('')}</div>` : '<p class="mut">No purchases logged.</p>'}</section>`;
+}
 function reportBackstage(ws, forPdf, D, preview){
   const {we, wsI, weI, fl, wk, tr, sp, isCurrent, cs, pr} = D;
   const due = billsInRange(ws, we);
@@ -94,18 +123,13 @@ function reportBackstage(ws, forPdf, D, preview){
   const klShow = S.klarna.filter(p => { const ks = klarnaInst(p); return ks.some(k => k.d >= ws) && ks.some(k => k.d <= we); });
   const lnShow = S.loans.filter(l => { const ks = loanInst(l); return ks.some(k => k.d >= ws) && ks.some(k => k.d <= we); });
   const vRows = vaultBills().map(b => ({b, vs: vaultStatus(b)})).filter(r => r.vs.behind || (r.vs.next && dayDiff(ws, r.vs.next) <= 35));
-  const transfersHtml = forPdf
-    ? `<div class="tchk">${D.steps.map(x => `<div><span class="chip ${tr[x.id] ? 'ok' : 'idle'}">${tr[x.id] ? 'Done' : 'Not yet'}</span> ${esc(x.label)}${x.amount ? ` <span class="mono mut">${money(x.amount)}</span>` : ''}</div>`).join('')}</div>`
-    : `<div class="tchk">${D.steps.map(x => `<label><input type="checkbox" data-act="wkToggle" data-k="${esc(x.id)}"${tr[x.id] ? ' checked' : ''}${S.canWrite ? '' : ' disabled'}> ${esc(x.label)}${x.amount ? ` <span class="mono mut">${money(x.amount)}</span>` : ''}</label>`).join('')}</div>`;
+  const transfersHtml = backTransfers(forPdf, D, tr);
   const noteHtml = forPdf || preview ? '' : `<section class="panel"><h3>Note for Rory</h3><p class="mut fs88">Shown on page 1 as a quote. Keep it short.</p>${S.canWrite ? `<div class="fld"><textarea id="f_note_${wsI}" data-f="note.${wsI}" placeholder="Anything Rory should know this week, in your own words.">${esc(S.f.note[wsI] ?? wk.note ?? '')}</textarea></div><div class="actions"><button class="btn" data-act="wkNote">Save note</button></div>` : (wk.note ? `<p class="prewrap">${esc(wk.note)}</p>` : '<p class="mut">No note this week.</p>')}</section>`;
-  const tdHtml = isCurrent ? (() => { const td = D.td, ts = TSTATE[td.state]; return `<section class="panel"><h3>Trend</h3>
-      <div class="meter">${gaugeSVG(td, forPdf ? RC_PAPER : RC_LIVE)}<div class="meterinfo"><span class="chip ${ts.cls} fs85">${ts.icon} ${ts.label}</span><b class="mono">${td.s == null ? '—' : `${td.s >= 0 ? '+' : '−'}${money(Math.abs(td.s))} a week`}</b><p>${trendSummary(td)}</p></div></div>
-      <div class="advice"><span class="label">What to do this week</span><p>${esc(advice(td, D.sig))}</p></div>
-      ${sigRows(D.sig)}</section>`; })() : '';
+  const tdHtml = backTrend(isCurrent, D, forPdf);
   const budget = isCurrent && D.commit.income > 0 ? `<section class="panel"><h3>Budget: ${pctTxt(D.commit.pct)} of income committed ${sigChip(commitState(D.commit.pct))}</h3><p>Free each month: <b class="mono">${money(D.commit.free)}</b> (${money(D.commit.free * 12 / 52)} a week).</p>${commitBar(D.commit)}${D.fr[0] ? `<p class="mut">Next to end: ${esc(D.fr[0].name)} in ${esc(fMY.format(D.fr[0].d))}, freeing ${money(D.fr[0].amt)} a month.</p>` : ''}</section>` : '';
   return `<div class="rep">
     <div class="rephead"><div><span class="label">Week by Week · the details</span><h2>${weekLabel(ws)}</h2></div></div>
-    ${D.plan ? (() => { const P = D.plan, ms = planMilestones(P).slice(0, 6), C = forPdf ? PLAN_PAPER : PLAN_C; return `<section class="panel"><h3>Our plan: stage ${P.cur + 1} of 6 · ${esc(STAGES[P.cur].t)}</h3><p>${esc(planNextLine(P))}</p><h3 class="mt6">Our moves now</h3>${movesHTML(planMoves(P).slice(0, 4), {pdf: true})}<h3 class="mt6">Emergency fund</h3>${efBars(P)}</section>${ms.length ? `<section class="panel"><h3>Plan milestones</h3><div class="chartwrap">${planSVG(P.sim, C)}</div>${planKey(C)}<div class="ledger">${ms.map(m => `<div class="lrow"><span class="d">${esc(fMYL.format(m.d))}</span><span class="n">${esc(m.t)}${m.sub ? ` <small>${esc(m.sub)}</small>` : ''}</span><span class="a">${dshort(m.d)}</span></div>`).join('')}</div></section>` : ''}`; })() : ''}
+    ${D.plan ? backPlan(D, forPdf) : ''}
     ${D.bal || D.month ? `<section class="panel"><h3>Our balance${D.bal ? ` · ${D.bal.shared < 0 ? '−' : ''}${money(Math.abs(D.bal.shared))}` : ''}</h3>${D.bal ? `${balanceBars(D.bal, forPdf ? RC_PAPER : RC_LIVE)}<div class="two"><div>${ledgerList(D.bal.own, D.bal.ownS, 'Total in our accounts')}</div><div>${D.bal.owe.length ? ledgerList(D.bal.owe, D.bal.oweS, 'Total we owe') : '<p class="pos"><b>We owe nothing.</b></p>'}</div></div>${D.bal.hasLong ? `<p class="mut">Long-term included (pensions, home): ${money(D.bal.net)}.</p>` : ''}` : ''}${D.month ? `<h3 class="mt6">The month</h3>${monthStatement(D.month)}` : ''}</section>` : ''}
     ${tdHtml}
     ${isCurrent && D.dz.rows.length ? `<section class="panel"><h3>All debts · ${money(D.dz.total)}</h3>${debtsTable(D.dz)}${cs ? `<h3 class="mt6">Card limit used</h3>${utilBar({compact: true})}<h3 class="mt6">Card payoff</h3>${progressBar(cs)}` : ''}</section>` : ''}
@@ -117,17 +141,47 @@ function reportBackstage(ws, forPdf, D, preview){
       <section class="panel"><h3>Coming next week</h3>${D.nextList.length ? `<div class="ledger">${D.nextList.map(it => ledgerRow(it)).join('')}</div>` : '<p class="mut">No bills due.</p>'}</section>
     </div>
     ${vRows.length ? `<section class="panel"><h3>Vaults to watch</h3><div class="ledger">${vRows.map(({b, vs}) => `<div class="lrow"><span class="d">${vs.next ? dshort(vs.next) : '—'}</span><span class="n">${esc(b.name)} <small>${vs.known ? `${money(vs.est)} of ${money(b.amount)} saved` : 'balance not entered'}${vs.behind ? ` · catching up at ${money(vs.weekly)} a week` : ''}</small></span><span class="a">${money(b.amount)}</span></div>`).join('')}</div></section>` : ''}
-    ${(() => { const cl = sortedCardlog().filter(e => inWeek(e.date || '', ws)); const T = {balance:'Balance from AIB', payment:'Extra payment', refund:'Refund', scheduled:'Upcoming charge added'}; return cl.length ? `<section class="panel"><h3>Card activity</h3><div class="ledger">${cl.map(e => `<div class="lrow"><span class="d">${dshort(pd(e.date))}</span><span class="n">${T[e.type] || e.type}${e.note ? ` <small>${esc(e.note)}</small>` : ''}</span><span class="a">${e.type === 'payment' || e.type === 'refund' ? '−' : ''}${money(e.amount)}</span></div>`).join('')}</div></section>` : ''; })()}
-    ${(() => { const added = S.wishlist.filter(w => inWeek(String(w.addedAt || '').slice(0, 10), ws)), dropped = S.wishlist.filter(w => w.status === 'dropped' && inWeek(String(w.decidedAt || '').slice(0, 10), ws)); return added.length || dropped.length ? `<section class="panel"><h3>Wishlist</h3>${added.length ? `<p>Put on hold this week: ${added.map(w => `${esc(w.what)} ${money(w.price)}`).join(', ')}.</p>` : ''}${dropped.length ? `<p class="pos">Said no to: ${dropped.map(w => `${esc(w.what)} ${money(w.price)}`).join(', ')}. Money kept: <b>${money(dropped.reduce((a, w) => a + num(w.price), 0))}</b>.</p>` : ''}</section>` : ''; })()}
-    ${(() => { const ck = sortedChecks().filter(c => inWeek(c.date, ws)).pop(); return ck ? `<section class="panel"><h3>Money check · ${dshort(pd(ck.date))}</h3><div class="kv"><span>Joint</span><span>${money(ck.joint)}</span><span>Bills Pocket</span><span>${money(ck.bills)}</span><span>Vaults</span><span>${money(ck.vaults)}</span>${has(ck.ef) ? `<span>Emergency fund</span><span>${money(ck.ef)}</span>` : ''}<span>AIB savings</span><span>${money(ck.aib)}</span><span>AIB card owes</span><span>${money(ck.card)}</span><span><b>Net position</b></span><span><b>${money(checkNet(ck))}</b></span></div>${(() => { const r = recFor(ck.id); return r ? `<h3 class="mt6">Does the money add up?</h3>${recHTML(r)}` : ''; })()}</section>` : ''; })()}
-    <section class="panel"><h3>Spending this week</h3>${sp.length ? `<div class="ledger">${sp.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => `<div class="lrow"><span class="d">${fWD.format(pd(x.date))} ${pd(x.date).getDate()}</span><span class="n">${esc(x.what)} <small><span class="who ${WHO_C[WHO[x.who] ? x.who : 'unset']}">${esc(WHO[x.who] || 'Who?')}</span> · ${accChip(x.paidFrom)} ${esc(x.cat || '')}${isSlip(x) ? ` · <b class="neg">${x.kind === 'impulse' ? 'impulse' : ''}${x.kind === 'impulse' && x.told !== 'before' ? ', ' : ''}${x.told !== 'before' ? 'Rory told ' + (x.told === 'after' ? 'after' : 'not yet') : ''}</b>` : ''}</small></span><span class="a">${money(x.amount)}</span></div>`).join('')}</div>` : '<p class="mut">No purchases logged.</p>'}</section>
-    ${(() => { const wl = S.wise.filter(w => inWeek(w.date || '', ws)); return wl.length ? `<section class="panel"><h3>Sent to Brazil this week</h3><div class="ledger">${wl.map(w => `<div class="lrow"><span class="d">${dshort(pd(w.date))}</span><span class="n">${esc(w.purpose || 'Transfer')} <small>via Wise to Nubank${w.brl ? ` · ${reais(w.brl)} received` : ''}${w.fee ? ` · fee ${money(w.fee)}` : ''}</small></span><span class="a">${money(w.eur)}</span></div>`).join('')}</div></section>` : ''; })()}
+    ${backCard(ws)}
+    ${backWishes(ws)}
+    ${backCheck(ws)}
+    ${backSpending(sp)}
+    ${backWise(ws)}
     ${changes.length ? `<section class="panel"><h3>Changes to the system</h3><div class="ledger">${changes.slice(-15).map(c => `<div class="lrow"><span class="d">${dshort(pd(c.date))}</span><span class="n">${esc(c.text)}</span><span class="a"></span></div>`).join('')}</div>${changes.length > 15 ? `<p class="mut fs85">The latest 15 of ${changes.length} changes this week. The full list is in History.</p>` : ''}</section>` : ''}
     ${noteHtml}
   </div>`;
 }
 /* ---------- Rory's dashboard: one page, charts first, very few words ---------- */
 const m0 = v => money(Math.round(v)).replace('.00', '');
+function headsMoves(ws, D, out){
+  { const mv = movesIn(ws, addDays(ws, 6)), tot = l => m0(l.reduce((t, m) => t + num(m.amount), 0));
+    const r1 = mv.filter(m => mvBreak(m) === 1), r2 = mv.filter(m => mvBreak(m) === 2), ef = mv.filter(m => m.from === 'ef' && m.to !== 'cash'), outs = mv.filter(mvOut), inn = mv.filter(mvIn);
+    { const buys = pocketBuys().filter(x => pd(x.date) >= ws && pd(x.date) <= addDays(ws, 6)), used = r1.reduce((t, m) => t + num(m.amount), 0) + sumAmt(buys);
+      if (used > 0.005){ const back = mv.filter(m => m.to === 'bills' && m.from !== 'vaults').reduce((t, m) => t + num(m.amount), 0);
+        const owe = potOwed('bills', D.isCurrent ? today() : addDays(ws, 6)).owe;   // what is still owed overall, not only this week's in and out
+        out.push({st: 'bad', i: '✕', t: `Bills Pocket used ${buys.length && !r1.length ? 'for a purchase' : 'by hand'}: ${m0(used)} (rule 1)${owe > .005 ? `, ${m0(owe)} still to put back` : back > .005 ? ', put back' : ''}`}); } }
+    if (r2.length) out.push({st: 'bad', i: '✕', t: `Vault money used: ${tot(r2)} (rule 2)`});
+    if (ef.length) out.push({st: 'warn', i: '!', t: `Emergency fund used: ${tot(ef)}. Refill first`});
+    if (outs.length) out.push({st: 'warn', i: '→', t: `Moved to ${[...new Set(outs.map(m => mvShort(m.to)))].join(' and ')}: ${tot(outs)}`});
+    if (inn.length){ const ad = inn.filter(isAdd), other = inn.filter(m => !isAdd(m));
+      if (ad.length) out.push({st: 'ok', i: '+', t: `Money added: ${tot(ad)} (${addsWhoText(ad, m0)})`});
+      if (other.length) out.push({st: 'ok', i: '+', t: `Extra money in: ${tot(other)}${other.length === 1 && other[0].note ? ` (${String(other[0].note).slice(0, 20)})` : ''}`}); } }
+}
+function headsPots(D, out){
+  if (D.isCurrent){ const A = dueAdvice(), R = billRoom();   // the Bills Pocket in the next 2 weeks, and whether a new bill is OK
+    if (A && A.base.first && dayDiff(today(), A.base.first.d) <= 14) out.push({st: 'bad', i: '✕', t: `Bills Pocket ${m0(A.base.first.short)} short on ${dshort(A.base.first.d)} (${String(A.base.first.name).slice(0, 18)})`});
+    if (A && A.joint && A.joint.first && dayDiff(today(), A.joint.first.d) <= 14) out.push({st: 'bad', i: '✕', t: `Joint ${m0(A.joint.first.short)} short on ${dshort(A.joint.first.d)}, before payday`});
+    if (R && R.st === 'bad') out.push({st: 'warn', i: '!', t: 'No new bills or payment plans for now'});
+    out.push(...energyHeads()); }
+}
+function headsPlans(ws, out){
+  for (const b of activeBills().filter(x => x.freq === 'instal')){   // payment plans: the first and the last payment, and a missing next year
+    for (const x of instList(b).filter(y => y.d >= ws && y.d <= addDays(ws, 6))){
+      if (x.k === x.n && x.n > 1) out.push({st: 'ok', i: '✓', t: `${b.name}: last payment (${x.k}/${x.n})`});
+      else if (x.k === 1 && x.n > 1) out.push({st: 'warn', i: '!', t: `${b.name} starts: ${m0(x.amount)} a month × ${x.n}`});
+    }
+    const st2 = instStatus(b); if (b.renews !== false && st2 && !st2.later && st2.last.d < ws) out.push({st: 'warn', i: '!', t: `${b.name}: next year’s amount not in yet`});
+  }
+}
 function headsUp(ws, D, all){
   const out = [], name = x => String(x.what || 'purchase').slice(0, 22);
   const told = D.slipsW.filter(x => x.told !== 'before');
@@ -143,34 +197,13 @@ function headsUp(ws, D, all){
     if (pw.over > .5) out.push({st: 'warn', i: '▲', t: `Bills cost ${m0(pw.over)} more than planned`});
     else if (pw.over < -.5) out.push({st: 'ok', i: '▼', t: `Bills cost ${m0(-pw.over)} less than planned`}); }
   { const cp = weekCardPay(D.wsI), plan = num(st().cardWeekly); if (cp && plan && num(cp.amount) < plan - .005) out.push({st: 'warn', i: '!', t: `Card: ${m0(cp.amount)} paid (plan ${m0(plan)})`}); else if (cp && plan && num(cp.amount) > plan + .005) out.push({st: 'ok', i: '✓', t: `Card: ${m0(cp.amount)} paid, more than the plan`}); }
-  { const mv = movesIn(ws, addDays(ws, 6)), tot = l => m0(l.reduce((t, m) => t + num(m.amount), 0));
-    const r1 = mv.filter(m => mvBreak(m) === 1), r2 = mv.filter(m => mvBreak(m) === 2), ef = mv.filter(m => m.from === 'ef' && m.to !== 'cash'), outs = mv.filter(mvOut), inn = mv.filter(mvIn);
-    { const buys = pocketBuys().filter(x => pd(x.date) >= ws && pd(x.date) <= addDays(ws, 6)), used = r1.reduce((t, m) => t + num(m.amount), 0) + sumAmt(buys);
-      if (used > 0.005){ const back = mv.filter(m => m.to === 'bills' && m.from !== 'vaults').reduce((t, m) => t + num(m.amount), 0);
-        const owe = potOwed('bills', D.isCurrent ? today() : addDays(ws, 6)).owe;   // what is still owed overall, not only this week's in and out
-        out.push({st: 'bad', i: '✕', t: `Bills Pocket used ${buys.length && !r1.length ? 'for a purchase' : 'by hand'}: ${m0(used)} (rule 1)${owe > .005 ? `, ${m0(owe)} still to put back` : back > .005 ? ', put back' : ''}`}); } }
-    if (r2.length) out.push({st: 'bad', i: '✕', t: `Vault money used: ${tot(r2)} (rule 2)`});
-    if (ef.length) out.push({st: 'warn', i: '!', t: `Emergency fund used: ${tot(ef)}. Refill first`});
-    if (outs.length) out.push({st: 'warn', i: '→', t: `Moved to ${[...new Set(outs.map(m => mvShort(m.to)))].join(' and ')}: ${tot(outs)}`});
-    if (inn.length){ const ad = inn.filter(isAdd), other = inn.filter(m => !isAdd(m));
-      if (ad.length) out.push({st: 'ok', i: '+', t: `Money added: ${tot(ad)} (${addsWhoText(ad, m0)})`});
-      if (other.length) out.push({st: 'ok', i: '+', t: `Extra money in: ${tot(other)}${other.length === 1 && other[0].note ? ` (${String(other[0].note).slice(0, 20)})` : ''}`}); } }
+  headsMoves(ws, D, out);
   if (D.isCurrent && !out.some(x => /still to put back/.test(x.t))){ const ow = potOwed('bills').owe; if (ow > .005) out.push({st: 'warn', i: '!', t: `${m0(ow)} still to put back in the Bills Pocket (rule 1)`}); }   // money owed back shows every week until it's back, not only the week it was taken
   if (D.isCurrent){ const AD = advisor(); if (AD && AD.mode === 'tighten') out.push({st: 'warn', i: '!', t: 'Tighten week: needs only'}); }
   for (const who of ['thiago', 'rory']){ const x = payDate(who, ws); if (x && x.moved) out.push({st: 'ok', i: '•', t: `${x.why.split(' on ')[0]}: ${WHO_INC[who].name} paid ${fWD.format(x.d)} ${x.d.getDate()}`}); }   // bank holidays move a payday
-  if (D.isCurrent){ const A = dueAdvice(), R = billRoom();   // the Bills Pocket in the next 2 weeks, and whether a new bill is OK
-    if (A && A.base.first && dayDiff(today(), A.base.first.d) <= 14) out.push({st: 'bad', i: '✕', t: `Bills Pocket ${m0(A.base.first.short)} short on ${dshort(A.base.first.d)} (${String(A.base.first.name).slice(0, 18)})`});
-    if (A && A.joint && A.joint.first && dayDiff(today(), A.joint.first.d) <= 14) out.push({st: 'bad', i: '✕', t: `Joint ${m0(A.joint.first.short)} short on ${dshort(A.joint.first.d)}, before payday`});
-    if (R && R.st === 'bad') out.push({st: 'warn', i: '!', t: 'No new bills or payment plans for now'});
-    out.push(...energyHeads()); }
+  headsPots(D, out);
   out.push(...reviewHeads(ws, D.isCurrent));
-  for (const b of activeBills().filter(x => x.freq === 'instal')){   // payment plans: the first and the last payment, and a missing next year
-    for (const x of instList(b).filter(y => y.d >= ws && y.d <= addDays(ws, 6))){
-      if (x.k === x.n && x.n > 1) out.push({st: 'ok', i: '✓', t: `${b.name}: last payment (${x.k}/${x.n})`});
-      else if (x.k === 1 && x.n > 1) out.push({st: 'warn', i: '!', t: `${b.name} starts: ${m0(x.amount)} a month × ${x.n}`});
-    }
-    const st2 = instStatus(b); if (b.renews !== false && st2 && !st2.later && st2.last.d < ws) out.push({st: 'warn', i: '!', t: `${b.name}: next year’s amount not in yet`});
-  }
+  headsPlans(ws, out);
   const imp = D.slipsW.filter(x => x.kind === 'impulse' && x.told === 'before');
   if (imp.length) out.push({st: 'warn', i: '!', t: `Impulse: ${imp.map(x => `${name(x)} ${m0(x.amount)}`).join(', ')}`});
   const un = D.sp.filter(x => x.kind === 'unknown');
@@ -190,20 +223,23 @@ function boardVerdict(items){
   const st = items.some(x => x.st === 'bad') ? 'bad' : items.some(x => x.st === 'warn') ? 'warn' : 'ok';
   return {st, label: st === 'bad' ? 'Needs a chat' : st === 'warn' ? 'Keep an eye on it' : 'Good week', icon: st === 'bad' ? '✕' : st === 'warn' ? '!' : '✓'};
 }
+function boardTiles(D, cardMove, cardPaid, u, bar, C, P, efGoal){
+  const kpi = (label, big, sub, cls, b) => `<div class="bk"><span class="bl">${label}</span><b class="${cls || ''}">${big}</b>${b || ''}<small>${sub}</small></div>`;
+  return `<div class="bkpis">
+    ${kpi(D.jointW.now != null ? 'In the Joint now' : essentialsKnown() ? 'Free money left' : 'Joint, for the shop', D.fl.configured ? m0(D.jointW.now != null ? D.jointW.now : D.jointW.v) : '—', D.fl.configured ? jointSub(D.jointW, m0, '') : '', (D.jointW.now != null ? D.jointW.now : D.jointW.v) < 0 ? 'neg' : '', '')}
+    ${kpi('Card owes', D.cardNow != null ? m0(D.cardNow) : '—', [cardMove, cardPaid ? `<b>${m0(cardPaid.amount)}</b> paid` : ''].filter(Boolean).join(' · ') || (u != null ? `${Math.round(u * 100)}% of limit` : ''), '', u != null ? bar(u, utilState(u) === 'bad' ? C.bad : utilState(u) === 'warn' ? '#A0560B' : C.ok) : '')}
+    ${kpi('Emergency fund', P ? m0(P.ef) : '—', P ? `goal ${m0(efGoal)}` : '', '', P ? bar(P.ef / Math.max(1, efGoal), C.s3) : '')}
+    ${kpi('No slips for', D.sk ? `${D.sk.days}<span class="unit"> day${D.sk.days === 1 ? '' : 's'}</span>` : '—', D.slipsW.length ? `<span class="neg">${D.slipsW.length} this week</span>` : 'none this week', '')}
+  </div>`;
+}
 function reportBoard(ws, forPdf, D){   // Rory's page 1 (Rory asked, 14 Nov 2026: friendly, only what matters): the verdict and why, the four numbers, what to talk about, heads-up, the next days, the road to €0
   const C = forPdf ? RC_PAPER : RC_LIVE, P = D.plan, items = headsUp(ws, D), v = boardVerdict(items);
   const TL = D.isCurrent ? trendLight(D.td, D.sig) : null, talkL = D.isCurrent ? trendLines(D.sig).bad : [];
   const bar = (f, col) => `<span class="bbar"><i style="width:${(Math.max(0, Math.min(1, f)) * 100).toFixed(1)}%;background:${col}"></i></span>`;
   const lim = num(st().cardLimit), u = D.cardNow != null && lim > 0 ? Math.max(0, D.cardNow) / lim : null;
   const efGoal = P ? (P.ef >= P.T.starter - .005 ? P.T.full : P.T.starter) : 0;
-  const kpi = (label, big, sub, cls, b) => `<div class="bk"><span class="bl">${label}</span><b class="${cls || ''}">${big}</b>${b || ''}<small>${sub}</small></div>`;
   const cardMove = D.delta != null && Math.abs(D.delta) >= .5 ? `<span class="${D.delta < 0 ? 'pos' : 'neg'}">${D.delta < 0 ? '▼' : '▲'} ${m0(Math.abs(D.delta))}</span> this week` : '', cardPaid = weekCardPay(D.wsI);
-  const kpis = `<div class="bkpis">
-    ${kpi(D.jointW.now != null ? 'In the Joint now' : essentialsKnown() ? 'Free money left' : 'Joint, for the shop', D.fl.configured ? m0(D.jointW.now != null ? D.jointW.now : D.jointW.v) : '—', D.fl.configured ? jointSub(D.jointW, m0, '') : '', (D.jointW.now != null ? D.jointW.now : D.jointW.v) < 0 ? 'neg' : '', '')}
-    ${kpi('Card owes', D.cardNow != null ? m0(D.cardNow) : '—', [cardMove, cardPaid ? `<b>${m0(cardPaid.amount)}</b> paid` : ''].filter(Boolean).join(' · ') || (u != null ? `${Math.round(u * 100)}% of limit` : ''), '', u != null ? bar(u, utilState(u) === 'bad' ? C.bad : utilState(u) === 'warn' ? '#A0560B' : C.ok) : '')}
-    ${kpi('Emergency fund', P ? m0(P.ef) : '—', P ? `goal ${m0(efGoal)}` : '', '', P ? bar(P.ef / Math.max(1, efGoal), C.s3) : '')}
-    ${kpi('No slips for', D.sk ? `${D.sk.days}<span class="unit"> day${D.sk.days === 1 ? '' : 's'}</span>` : '—', D.slipsW.length ? `<span class="neg">${D.slipsW.length} this week</span>` : 'none this week', '')}
-  </div>`;
+  const kpis = boardTiles(D, cardMove, cardPaid, u, bar, C, P, efGoal);
   const talk = talkL.length ? `<section class="bcard wide"><h3>To talk about together</h3><ul class="bheads">${talkL.map(x => `<li class="warn"><span class="bi">?</span>${esc(x.t)}</li>`).join('')}</ul></section>` : '';
   const ds = debtSeries(D), endD = P && P.sim.debtFree;
   const debt = ds.past.length + ds.future.length >= 2 && D.dz.total > 0
@@ -266,21 +302,10 @@ function weekBills(ws){   // bills and debts that fell in the week, with what wa
   for (const k of S.loans.flatMap(loanInst).concat(S.klarna.flatMap(klarnaInst))) if (k.d >= ws && k.d <= we) out.push({d: k.d, n: k.l ? loanLabel(k) : klarnaLabel(k), a: k.amount, st: k.d <= t ? 'ok' : 'idle', sub: k.d <= t ? 'taken automatically' : `due ${fWD.format(k.d)}`});
   return out.sort((a, b) => a.d - b.d);
 }
-function reportDetails(ws, forPdf, D){
-  const C = forPdf ? RC_PAPER : RC_LIVE, t = today(), we = addDays(ws, 6);
-  const icon = s => `<span class="bi ${s}">${s === 'ok' ? '✓' : s === 'bad' ? '✕' : s === 'warn' ? '!' : '○'}</span>`;
-  const eur = v => Math.abs(v) < 10 && Math.abs(v % 1) >= .005 ? money(v) : m0(v);
-  const row = (s, n, sub, a) => `<div class="brow">${icon(s)}<span><b>${esc(n)}</b>${sub ? `<small>${sub}</small>` : ''}</span><i>${a}</i></div>`;
-  // 1. money moves
-  const mv = weekMoves(ws), done = mv.filter(x => x.done).length;
-  const moves = {k: 'moves', t: 'Money moves', s: `${done} of ${mv.length} done`, bad: done < mv.length && !D.isCurrent, wide: true, body: `<div class="bcols">${mv.map(x => row(x.done ? (x.brk ? 'bad' : x.extra ? 'warn' : 'ok') : (D.isCurrent && x.on && x.on > t) ? 'idle' : D.isCurrent ? 'warn' : 'bad', x.n,
-      x.done ? (x.extra ? (x.brk ? `<b class="neg">moved by hand · rule ${x.brk}</b>` : 'moved by hand') : x.real != null && Math.abs(x.real - x.plan) >= .5 ? `sent · plan ${m0(x.plan)}` : 'sent') : x.on && x.on > t ? `on ${fWD.format(x.on)}` : 'not confirmed',
-      eur(x.done && x.real != null ? x.real : x.plan))).join('')}</div>`};
-  // 2. bills
-  const bl = weekBills(ws), paid = bl.filter(x => x.st === 'ok').reduce((s, x) => s + x.a, 0);
-  const bills = {k: 'bills', t: 'Bills this week', s: `${m0(paid)} paid`, bad: bl.some(x => x.st === 'bad'), body: bl.length ? `<div class="blist">${bl.map(x => row(x.st, x.n, `${fWD.format(x.d)} ${x.d.getDate()} · ${x.sub}`, eur(x.a))).join('')}</div>` : '<p class="bmut">No bills this week.</p>'};
-  // 3. our money now (the week's money check)
-  const ck = D.isCurrent ? lastCheck() : sortedChecks().filter(c => c.date <= iso(we)).pop();
+const detIcon = s => `<span class="bi ${s}">${s === 'ok' ? '✓' : s === 'bad' ? '✕' : s === 'warn' ? '!' : '○'}</span>`;
+const detEur = v => Math.abs(v) < 10 && Math.abs(v % 1) >= .005 ? money(v) : m0(v);
+const detRow = (s, n, sub, a) => `<div class="brow">${detIcon(s)}<span><b>${esc(n)}</b>${sub ? `<small>${sub}</small>` : ''}</span><i>${a}</i></div>`;
+function detMoney(ck, D, ws){
   let money3 = '<p class="bmut">No money check yet.</p>';
   if (ck){
     const bs = D.isCurrent ? balanceSheet() : null, own = [['Joint account', ck.joint], ['Bills Pocket', ck.bills], ['Vault “Bills Ahead”', ck.vaults], ['Emergency fund', ck.ef], ['AIB savings', ck.aib]].filter(([, v]) => has(v));
@@ -292,35 +317,62 @@ function reportDetails(ws, forPdf, D){
       <div class="brow plain sum"><span></span><span><b>Net</b></span><i class="${net < 0 ? 'neg' : 'pos'}">${net < 0 ? '−' : ''}${m0(Math.abs(net))}</i></div></div>
       <p class="bmut bsmall"><span>Checked ${dshort(pd(ck.date))}.${vaultBills().length && D.isCurrent ? ` Vault “Bills Ahead”: ${m0(vEst)} confirmed${vStep && !vStep.done ? `; this week’s ${m0(vStep.plan)} isn’t sent yet` : ''}.` : ''}</span></p>`;
   }
+  return money3;
+}
+function detMoves(done, mv, D, t){
+  return {k: 'moves', t: 'Money moves', s: `${done} of ${mv.length} done`, bad: done < mv.length && !D.isCurrent, wide: true, body: `<div class="bcols">${mv.map(x => detRow(x.done ? (x.brk ? 'bad' : x.extra ? 'warn' : 'ok') : (D.isCurrent && x.on && x.on > t) ? 'idle' : D.isCurrent ? 'warn' : 'bad', x.n,
+      x.done ? (x.extra ? (x.brk ? `<b class="neg">moved by hand · rule ${x.brk}</b>` : 'moved by hand') : x.real != null && Math.abs(x.real - x.plan) >= .5 ? `sent · plan ${m0(x.plan)}` : 'sent') : x.on && x.on > t ? `on ${fWD.format(x.on)}` : 'not confirmed',
+      detEur(x.done && x.real != null ? x.real : x.plan))).join('')}</div>`};
+}
+function detPocket(D){
+  if (!D.isCurrent) return ''; const A = dueAdvice(); if (!A) return ''; const f = A.base.first && dayDiff(today(), A.base.first.d) <= 28 ? A.base.first : null; const jf = A.joint && A.joint.first && dayDiff(today(), A.joint.first.d) <= 28 ? A.joint.first : null;
+    return `<p class="bsmall">${detIcon(f ? 'bad' : 'ok')}<span class="grow">${f ? `Bills Pocket: ${m0(f.short)} short on ${dshort(f.d)} (${esc(f.name)})` : 'Bills Pocket: enough for every bill in the next 4 weeks'}</span></p>${A.joint ? `<p class="bsmall">${detIcon(jf ? 'bad' : 'ok')}<span class="grow">${jf ? `Joint: ${m0(jf.short)} short on ${dshort(jf.d)}, before payday` : 'Joint: carries every week until the next pay'}</span></p>` : ''}`;
+}
+function detAverage(A, cur, C){
+  const max = Math.max(1, cur.spend, cur.bills, cur.card, A.spend, A.bills, A.card);
+  const pair = (label, now, avg, col) => `<div class="bavg"><span>${label}</span><div><i style="width:${(now / max * 100).toFixed(1)}%;background:${col}"></i>${A.partial ? '' : `<s style="left:${(avg / max * 100).toFixed(1)}%"></s>`}</div><b>${m0(now)}</b></div>`;
+  return {k: 'avg', t: 'Against our average', s: '', body: `
+    ${A.partial ? '' : '<p class="bmut bsmall">The line is our average.</p>'}${pair('Purchases', cur.spend, A.spend, C.s1)}${pair('Bills', cur.bills, A.bills, C.s2)}${pair('Card paid', cur.card, A.card, C.s3)}
+    <p class="bmut bsmall">${A.partial ? 'Our weekly averages start once a full week is logged.' : `Average of the last ${A.n} weeks: purchases ${m0(A.spend)}, bills ${m0(A.bills)}, card ${m0(A.card)}.`}</p>`};
+}
+function detAdvisor(AD, wl){
+  return AD ? {k: 'advisor', t: 'The advisor', s: `${MODE[AD.mode].label} week`, bad: AD.mode === 'tighten', wide: true, body: `<p class="bsmall"><span><b>${esc(AD.head)}.</b> ${AD.red.length ? esc(AD.red.join('; ').replace(/^./, c => c.toUpperCase())) + '.' : ''}</span></p>
+    <div class="blist">${detRow(AD.mode === 'tighten' ? 'warn' : 'ok', 'Wants money this week', AD.sweep >= 1 ? `the other ${m0(AD.sweep)} goes to ${esc(AD.sweepName)} on Sunday` : '', detEur(AD.allowance))}${AD.order[AD.nowIdx] ? detRow('idle', `Focus: ${AD.order[AD.nowIdx].t}`, esc(AD.order[AD.nowIdx].sub || ''), '') : ''}
+    ${wl.slice(0, 4).map(x => detRow(x.v.st === 'ok' ? 'ok' : x.v.st === 'bad' ? 'bad' : 'warn', `Wishlist: ${String(x.w.what).slice(0, 22)}`, esc(x.v.v), detEur(num(x.w.price)))).join('')}</div>`} : null;
+}
+function reportDetails(ws, forPdf, D){
+  const C = forPdf ? RC_PAPER : RC_LIVE, t = today(), we = addDays(ws, 6);
+  // 1. money moves
+  const mv = weekMoves(ws), done = mv.filter(x => x.done).length;
+  const moves = detMoves(done, mv, D, t);
+  // 2. bills
+  const bl = weekBills(ws), paid = bl.filter(x => x.st === 'ok').reduce((s, x) => s + x.a, 0);
+  const bills = {k: 'bills', t: 'Bills this week', s: `${m0(paid)} paid`, bad: bl.some(x => x.st === 'bad'), body: bl.length ? `<div class="blist">${bl.map(x => detRow(x.st, x.n, `${fWD.format(x.d)} ${x.d.getDate()} · ${x.sub}`, detEur(x.a))).join('')}</div>` : '<p class="bmut">No bills this week.</p>'};
+  // 3. our money now (the week's money check)
+  const ck = D.isCurrent ? lastCheck() : sortedChecks().filter(c => c.date <= iso(we)).pop();
+  const money3 = detMoney(ck, D, ws);
   const mres = D.month;
   const monthLine = mres && !mres.partial ? `<p class="bsmall"><b>${mres.partial ? `Since ${dshort(mres.a)}` : fMYL.format(mres.a0)}:</b> in ${m0(mres.inSum)} · bills ${m0(-mres.billSum)} · purchases ${m0(-mres.spendSum)}</p>` : '';
   const r = D.isCurrent ? latestRec() : recIn(iso(ws), iso(we));
-  const recLine = `<p class="bsmall">${icon(r ? recState(r) === 'ok' ? 'ok' : recState(r) : 'idle')}<span class="grow">${r ? esc(recHeadline(r)) : 'Does the money add up? Checked from the second money check on.'}</span></p>`;
-  const pocketLine = (() => { if (!D.isCurrent) return ''; const A = dueAdvice(); if (!A) return ''; const f = A.base.first && dayDiff(today(), A.base.first.d) <= 28 ? A.base.first : null; const jf = A.joint && A.joint.first && dayDiff(today(), A.joint.first.d) <= 28 ? A.joint.first : null;
-    return `<p class="bsmall">${icon(f ? 'bad' : 'ok')}<span class="grow">${f ? `Bills Pocket: ${m0(f.short)} short on ${dshort(f.d)} (${esc(f.name)})` : 'Bills Pocket: enough for every bill in the next 4 weeks'}</span></p>${A.joint ? `<p class="bsmall">${icon(jf ? 'bad' : 'ok')}<span class="grow">${jf ? `Joint: ${m0(jf.short)} short on ${dshort(jf.d)}, before payday` : 'Joint: carries every week until the next pay'}</span></p>` : ''}`; })();
-  const now = {k: 'money', t: `Our money ${D.isCurrent ? 'now' : 'that week'}`, s: r ? (recState(r) === 'ok' ? 'it adds up ✓' : 'doesn’t add up') : '', bad: !!r && recState(r) === 'bad', body: `${money3}${monthLine}${recLine}${pocketLine}${D.isCurrent ? energyLine(icon) + reviewLine(icon) : ''}`};
+  const recLine = `<p class="bsmall">${detIcon(r ? recState(r) === 'ok' ? 'ok' : recState(r) : 'idle')}<span class="grow">${r ? esc(recHeadline(r)) : 'Does the money add up? Checked from the second money check on.'}</span></p>`;
+  const pocketLine = detPocket(D);
+  const now = {k: 'money', t: `Our money ${D.isCurrent ? 'now' : 'that week'}`, s: r ? (recState(r) === 'ok' ? 'it adds up ✓' : 'doesn’t add up') : '', bad: !!r && recState(r) === 'bad', body: `${money3}${monthLine}${recLine}${pocketLine}${D.isCurrent ? energyLine(detIcon) + reviewLine(detIcon) : ''}`};
   // 4. purchases
   const sp = D.sp.slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   const KIND = {need: 'need', planned: 'planned', impulse: 'impulse', unknown: 'couldn’t explain'}, WHO = {thiago: 'Thiago', rory: 'Rory', both: 'Both'};
-  const buys = {k: 'buys', t: 'Purchases', s: `${sp.length} · ${m0(sumAmt(sp))}`, bad: sp.some(isSlip), body: sp.length ? `<div class="blist">${sp.slice(0, 10).map(x => row(x.kind === 'unknown' ? 'warn' : isSlip(x) ? 'bad' : 'ok', String(x.what || x.cat || 'Purchase').slice(0, 26),
-      `${fWD.format(pd(x.date))} · ${esc(WHO[x.who] || '')}${x.who ? ' · ' : ''}${esc(KIND[x.kind] || x.kind || '')}${x.kind === 'unknown' ? '' : x.told === 'before' ? ' · Rory knew' : ' · <b class="neg">Rory heard after</b>'}${x.paidFrom === 'card' ? ' · <b class="neg">on the card</b>' : x.paidFrom === 'bills' ? ' · <b class="neg">from the Bills Pocket</b>' : ''}`, eur(num(x.amount)))).join('')}${sp.length > 10 ? `<p class="bmut bsmall">+ ${sp.length - 10} more in the system</p>` : ''}</div>` : '<p class="bmut">Nothing bought this week.</p>'};
+  const buys = {k: 'buys', t: 'Purchases', s: `${sp.length} · ${m0(sumAmt(sp))}`, bad: sp.some(isSlip), body: sp.length ? `<div class="blist">${sp.slice(0, 10).map(x => detRow(x.kind === 'unknown' ? 'warn' : isSlip(x) ? 'bad' : 'ok', String(x.what || x.cat || 'Purchase').slice(0, 26),
+      `${fWD.format(pd(x.date))} · ${esc(WHO[x.who] || '')}${x.who ? ' · ' : ''}${esc(KIND[x.kind] || x.kind || '')}${x.kind === 'unknown' ? '' : x.told === 'before' ? ' · Rory knew' : ' · <b class="neg">Rory heard after</b>'}${x.paidFrom === 'card' ? ' · <b class="neg">on the card</b>' : x.paidFrom === 'bills' ? ' · <b class="neg">from the Bills Pocket</b>' : ''}`, detEur(num(x.amount)))).join('')}${sp.length > 10 ? `<p class="bmut bsmall">+ ${sp.length - 10} more in the system</p>` : ''}</div>` : '<p class="bmut">Nothing bought this week.</p>'};
   // 5. against our average
   const A = weekAvgs(), cur = A.hist.find(h => iso(h.ws) === iso(ws)) || weekTotals(ws);
-  const max = Math.max(1, cur.spend, cur.bills, cur.card, A.spend, A.bills, A.card);
-  const pair = (label, now, avg, col) => `<div class="bavg"><span>${label}</span><div><i style="width:${(now / max * 100).toFixed(1)}%;background:${col}"></i>${A.partial ? '' : `<s style="left:${(avg / max * 100).toFixed(1)}%"></s>`}</div><b>${m0(now)}</b></div>`;
-  const avg = {k: 'avg', t: 'Against our average', s: '', body: `
-    ${A.partial ? '' : '<p class="bmut bsmall">The line is our average.</p>'}${pair('Purchases', cur.spend, A.spend, C.s1)}${pair('Bills', cur.bills, A.bills, C.s2)}${pair('Card paid', cur.card, A.card, C.s3)}
-    <p class="bmut bsmall">${A.partial ? 'Our weekly averages start once a full week is logged.' : `Average of the last ${A.n} weeks: purchases ${m0(A.spend)}, bills ${m0(A.bills)}, card ${m0(A.card)}.`}</p>`};
+  const avg = detAverage(A, cur, C);
   const AD = D.isCurrent ? advisor() : null, wl = AD ? wishItems().map(w => ({w, v: wishVerdict(w, AD)})) : [];
-  const advCard = AD ? {k: 'advisor', t: 'The advisor', s: `${MODE[AD.mode].label} week`, bad: AD.mode === 'tighten', wide: true, body: `<p class="bsmall"><span><b>${esc(AD.head)}.</b> ${AD.red.length ? esc(AD.red.join('; ').replace(/^./, c => c.toUpperCase())) + '.' : ''}</span></p>
-    <div class="blist">${row(AD.mode === 'tighten' ? 'warn' : 'ok', 'Wants money this week', AD.sweep >= 1 ? `the other ${m0(AD.sweep)} goes to ${esc(AD.sweepName)} on Sunday` : '', eur(AD.allowance))}${AD.order[AD.nowIdx] ? row('idle', `Focus: ${AD.order[AD.nowIdx].t}`, esc(AD.order[AD.nowIdx].sub || ''), '') : ''}
-    ${wl.slice(0, 4).map(x => row(x.v.st === 'ok' ? 'ok' : x.v.st === 'bad' ? 'bad' : 'warn', `Wishlist: ${String(x.w.what).slice(0, 22)}`, esc(x.v.v), eur(num(x.w.price)))).join('')}</div>`} : null;
-  const parts = [advCard, decisionsCard(ws, D, icon), prepReport(ws, D, icon), moves, bills, now, buys].concat(forPdf ? [] : reportMonthCards(D, false), [avg]).filter(Boolean);
+  const advCard = detAdvisor(AD, wl);
+  const parts = [advCard, decisionsCard(ws, D, detIcon), prepReport(ws, D, detIcon), moves, bills, now, buys].concat(forPdf ? [] : reportMonthCards(D, false), [avg]).filter(Boolean);
   if (!forPdf) return `<div class="board bdetail"><span class="bl">The details · tap a line to open it</span>${parts.map(x => bsec(x, false)).join('')}</div>`;
   const sec = x => bsec(x, true), pair2 = (a, b) => `<div class="bgrid">${sec(a)}${sec(b)}</div>`;
   return `<div class="board bdetail">
     <div class="bhead"><div><span class="bl">Week by Week · the details</span><h2>${weekLabel(ws)}</h2></div></div>
-    ${sec(advCard)}${sec(decisionsCard(ws, D, icon))}${sec(prepReport(ws, D, icon))}
+    ${sec(advCard)}${sec(decisionsCard(ws, D, detIcon))}${sec(prepReport(ws, D, detIcon))}
     ${sec(moves)}
     ${pair2(bills, now)}
     ${pair2(buys, avg)}

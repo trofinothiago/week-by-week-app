@@ -11,14 +11,7 @@ function trendData(){
   const state = s == null ? 'none' : s > 10 ? 'up' : s < -10 ? 'down' : 'flat';
   return {pts, src, s, state, weeks: pts.length >= 2 ? Math.max(1, Math.round(dayDiff(pts[0].d, pts[pts.length - 1].d) / 7)) : 0};
 }
-function signals(){ return once('signals', () => {
-  const out = [], fl = flow(), s = st(), cs = cardState(), t = today();
-  if (fl.configured){ const pr0 = project(0), c = commitAt(monthStart(t), {payoff: pr0 && pr0.payoff}); if (c.income > 0) out.push({k:'committed', st: commitState(c.pct), name:'Income committed', val:`${pctTxt(c.pct)} · ${c.free < 0 ? `${money(-c.free)}/month short` : `${money(c.free)}/month free`}`, text: c.pct > 1 ? 'More is promised each month than comes in. Something has to give: the shop, cigarettes and drinks, or a bill.' : c.pct > .8 ? 'Almost all income is promised before the month starts.' : c.pct > .65 ? 'Tight. Little room for anything new each month.' : 'There is breathing room each month.'}); }
-  const dz = debts(), monthAgo = iso(addDays(t, -28));
-  if (dz.rows.length && (balanceAt(monthAgo) || !cs)){
-    const ch = dz.total - debtAt(monthAgo);
-    out.push({k:'debt', st: ch < -5 ? 'ok' : ch > 5 ? 'bad' : 'warn', name:'All debts', val:`${money(dz.total)} (${ch <= 0 ? '▼' : '▲'} ${money(Math.abs(ch))} in 4 weeks)`, text: ch < -5 ? 'Card, Klarna and loans together are going down.' : ch > 5 ? 'New debt is arriving faster than the old is being paid.' : 'Total debt has barely moved in four weeks.'});
-  }
+function sigCard(cs, out, s){
   if (cs){
     const cb = sortedCardlog().filter(e => e.type === 'balance' && pd(e.date)).slice(-6).map(e => ({d: pd(e.date), v: num(e.amount)}));
     const sl = slopePerWeek(cb);
@@ -28,6 +21,8 @@ function signals(){ return once('signals', () => {
     const lim = num(s.cardLimit);
     if (lim){ const u = cs.bal / lim; out.push({k:'limit', st: utilState(u), name:'Card limit used', val:`${Math.round(u * 100)}%`, text:`${money(Math.max(0, lim - cs.bal))} of ${money(lim)} still available.`}); }
   }
+}
+function sigWeek(fl, out, t){
   if (fl.configured){
     if (fl.needBills > 0) out.push({k:'buffer', st: fl.bufBills < 0 ? 'bad' : fl.bufBills < fl.needBills * .02 ? 'warn' : 'ok', name:'Bills buffer', val:`${fl.bufBills < 0 ? '−' : '+'}${money(Math.abs(fl.bufBills))}/week`, text: fl.bufBills < 0 ? 'The Bills Pocket transfer doesn’t cover the direct debits.' : st().holdBills ? 'Covers every bill in the system; the rest is the reserve for bills not added yet.' : 'The Bills Pocket transfer covers every direct debit.'});
     if (S.spending.length){
@@ -37,12 +32,8 @@ function signals(){ return once('signals', () => {
         out.push({k:'free', st: neg >= 2 || avg < 0 ? 'bad' : neg === 1 ? 'warn' : 'ok', name:'Free money', val:`${avg >= 0 ? '+' : '−'}${money(Math.abs(avg))}/week left`, text: neg ? `Overspent in ${neg} of the last ${res.length} weeks.` : `Money left over in each of the last ${res.length} weeks.`}); }
     }
   }
-  { const m = monthResult(t), e = m && !m.partial ? monthEnding(m) : null; if (e != null && fl.configured) out.push({k:'month', st: e < 0 ? 'bad' : e < 50 ? 'warn' : 'ok', name:'This month', val:`${e < 0 ? '−' : '+'}${money(Math.abs(e))}${m.isCur ? ' projected' : ''}`, text: e < 0 ? 'On track to end the month in the red.' : e < 50 ? 'On track to end just above zero. Little room for surprises.' : 'On track to end the month in the black.'}); }
-  { const r = latestRec(); if (r) out.push({k:'adds', st: recState(r), name:'Money adds up', val: r.ok ? 'Yes' : `${r.gap < 0 ? '−' : '+'}${money(Math.abs(r.gap))}${r.note ? ', explained' : ''}`, text: r.ok ? `Every euro between the last two money checks is accounted for.` : r.note ? `Explained: ${r.note}` : recHeadline(r)}); }
-  if (fl.configured){
-    const T = efTargets(), e = efEstimate(), w = num(PL().efWeekly), goal = e.amount >= T.starter - .005 ? T.full : T.starter;
-    out.push({k:'ef', st: e.amount >= T.starter - .005 ? 'ok' : 'warn', name:'Emergency fund', val:`${money(e.amount)} of ${money(goal)}`, text: e.amount >= T.full - .005 ? 'Full. A surprise won’t go on the card.' : e.amount >= T.starter - .005 ? 'The starter fund is ready. The full fund comes after the debts.' : w > 0 ? `Growing by ${money(w)} a week towards the starter fund.` : 'No emergency fund yet, so any surprise lands on the card.'});
-  }
+}
+function sigSpending(t, out){
   if (S.spending.length){
     const a = addDays(t, -27), b = addDays(t, -55);
     const inR = (x, f, z) => { const d = pd(x.date); return d && d >= f && d <= z; };
@@ -53,6 +44,24 @@ function signals(){ return once('signals', () => {
     const sl = S.spending.filter(x => isSlip(x) && inR(x, a, t)).length;
     out.push({k:'slips', st: sl >= 2 ? 'bad' : sl === 1 ? 'warn' : 'ok', name:'Slips', val:`${sl} in 4 weeks`, text: sl ? 'Impulse buys, or purchases Rory heard about after.' : 'No impulse or hidden purchases.'});
   }
+}
+function signals(){ return once('signals', () => {
+  const out = [], fl = flow(), s = st(), cs = cardState(), t = today();
+  if (fl.configured){ const pr0 = project(0), c = commitAt(monthStart(t), {payoff: pr0 && pr0.payoff}); if (c.income > 0) out.push({k:'committed', st: commitState(c.pct), name:'Income committed', val:`${pctTxt(c.pct)} · ${c.free < 0 ? `${money(-c.free)}/month short` : `${money(c.free)}/month free`}`, text: c.pct > 1 ? 'More is promised each month than comes in. Something has to give: the shop, cigarettes and drinks, or a bill.' : c.pct > .8 ? 'Almost all income is promised before the month starts.' : c.pct > .65 ? 'Tight. Little room for anything new each month.' : 'There is breathing room each month.'}); }
+  const dz = debts(), monthAgo = iso(addDays(t, -28));
+  if (dz.rows.length && (balanceAt(monthAgo) || !cs)){
+    const ch = dz.total - debtAt(monthAgo);
+    out.push({k:'debt', st: ch < -5 ? 'ok' : ch > 5 ? 'bad' : 'warn', name:'All debts', val:`${money(dz.total)} (${ch <= 0 ? '▼' : '▲'} ${money(Math.abs(ch))} in 4 weeks)`, text: ch < -5 ? 'Card, Klarna and loans together are going down.' : ch > 5 ? 'New debt is arriving faster than the old is being paid.' : 'Total debt has barely moved in four weeks.'});
+  }
+  sigCard(cs, out, s);
+  sigWeek(fl, out, t);
+  { const m = monthResult(t), e = m && !m.partial ? monthEnding(m) : null; if (e != null && fl.configured) out.push({k:'month', st: e < 0 ? 'bad' : e < 50 ? 'warn' : 'ok', name:'This month', val:`${e < 0 ? '−' : '+'}${money(Math.abs(e))}${m.isCur ? ' projected' : ''}`, text: e < 0 ? 'On track to end the month in the red.' : e < 50 ? 'On track to end just above zero. Little room for surprises.' : 'On track to end the month in the black.'}); }
+  { const r = latestRec(); if (r) out.push({k:'adds', st: recState(r), name:'Money adds up', val: r.ok ? 'Yes' : `${r.gap < 0 ? '−' : '+'}${money(Math.abs(r.gap))}${r.note ? ', explained' : ''}`, text: r.ok ? `Every euro between the last two money checks is accounted for.` : r.note ? `Explained: ${r.note}` : recHeadline(r)}); }
+  if (fl.configured){
+    const T = efTargets(), e = efEstimate(), w = num(PL().efWeekly), goal = e.amount >= T.starter - .005 ? T.full : T.starter;
+    out.push({k:'ef', st: e.amount >= T.starter - .005 ? 'ok' : 'warn', name:'Emergency fund', val:`${money(e.amount)} of ${money(goal)}`, text: e.amount >= T.full - .005 ? 'Full. A surprise won’t go on the card.' : e.amount >= T.starter - .005 ? 'The starter fund is ready. The full fund comes after the debts.' : w > 0 ? `Growing by ${money(w)} a week towards the starter fund.` : 'No emergency fund yet, so any surprise lands on the card.'});
+  }
+  sigSpending(t, out);
   return out;
 }); }
 function advice(td, sig){
@@ -150,6 +159,35 @@ function trendLines(sig){   // what's sinking us and what's working: the two cos
       w > 0 ? [{t: `Emergency fund ${money(e.amount)}, growing ${money(w)} a week.`}] : [], sig.filter(x => x.st === 'ok' && ['card', 'debt', 'buffer', 'month'].includes(x.k)).map(x => ({t: `${x.name}: ${x.val}. ${x.text}`})));
   return {bad: sinking.sort((a, b) => (a.st === 'bad' ? 0 : 1) - (b.st === 'bad' ? 0 : 1) || b.m - a.m).slice(0, 2).map(x => ({t: x.t, cost: cost(x.m)})), good: working.slice(0, 2)};
 }
+function advisorOrder(A, P, R, cpThis, ws, t, bal, intMonth, pr, ends){
+  return [
+    {t: 'Every bill finds its money (the mortgage first)', ok: !(A && A.base.first) && !(A && A.joint && A.joint.first), sub: A && A.base.first ? `Bills Pocket short ${money(A.base.first.short)} on ${dshort(A.base.first.d)}: top it up ${money(A.topUp)} from the Joint account` : `Lowest point in 13 weeks: ${A ? money(A.base.min.v) : '—'}`},
+    {t: 'No new debt: nothing new on the card, no new payment plans', ok: !P.cardWants, sub: P.cardWants ? `${P.cardWants} want${P.cardWants > 1 ? 's' : ''} on the card in 4 weeks` : R ? R.head : ''},
+    {t: 'The card payment, every week', ok: !!cpThis || cardPayday(ws) > t || !(num(st().cardWeekly) > 0), sub: num(st().cardWeekly) > 0 ? `${money(st().cardWeekly)} a week${cpThis ? `, ${money(cpThis.amount)} paid this week` : ''}` : 'Set the weekly card payment in Settings'},
+    {t: `Starter emergency fund, ${money(P.T.starter)}`, ok: P.done.starter, sub: `${money(P.ef)} now${P.sim.starterAt && !P.done.starter ? `, ready around ${dlong(P.sim.starterAt)}` : ''}`},
+    {t: 'AIB card to €0 (it charges interest)', ok: !(bal > 0), sub: bal > 0 ? `${money(bal)} owed, about ${money(intMonth)} interest a month${pr && pr.payoff ? `, clear by ${dlong(pr.payoff)}` : ''}` : 'Clear'},
+    ...ends.filter(e => !e.onCard).map(e => ({t: `${e.name} runs to its end`, ok: false, sub: `last payment ${dlong(e.d)}; then its ${money(e.w)} a week goes to the next goal`, plain: true})),
+    {t: `Full emergency fund, ${P.T.months} months of essentials`, ok: P.done.full, sub: `${money(P.ef)} of ${money(P.T.full)}${P.sim.fullAt && !P.done.full ? `, around ${fMYL.format(P.sim.fullAt)}` : ''}`},
+    {t: 'Pensions for both, then investing', ok: P.done.pension && P.open, sub: P.open ? 'Open' : 'After everything above'}];
+}
+function advisorDonts(R, bal, apr, dz, P, mode, ends, t){
+  const donts = [];
+  if (R && R.st === 'bad') donts.push(`No new bills, subscriptions or payment plans: ${R.why.join('; ')}.`); else if (R && R.st === 'warn') donts.push('No new bill unless it replaces another one.');
+  if (bal > 0) donts.push(`No wants on the AIB card while it owes ${money(bal)} (rule 3). Every €100 on it costs about ${money(100 * apr)} a year in interest.`);
+  if (dz.total > .005) donts.push('No Klarna, Humm or “buy now, pay later” for wants: it is debt with a friendly name.');
+  donts.push('Never touch the Bills Pocket or the Vault for anything but their bills (rules 1 and 2).');
+  if (P.ef > 0) donts.push('The emergency fund is for real emergencies only (rule 8).');
+  if (mode === 'tighten') donts.push('No wants this week: needs only, decided together.');
+  donts.push(`No want over ${money(num(st().ruleThreshold) || 20)} without 48 hours on the wishlist and Rory knowing first (rules 4 and 5).`);
+  if (ends.some(e => dayDiff(t, e.d) <= 62)) donts.push('When a payment ends, don’t let its money disappear into spending: it moves to the next goal.');
+  return donts;
+}
+function advisorReady(A, t){
+  const ready = A ? A.base.rows.filter(r => r.amt >= 100 && r.d <= addDays(t, 35)).slice(0, 4).map(r => ({d: r.d, name: r.name, amt: r.amt, ok: r.ok, before: r.before, where: 'Bills Pocket'})) : [];
+  if (A && A.joint) for (const r of A.joint.rows.filter(x => x.kind === 'out' && x.amt >= 100 && x.d <= addDays(t, 35)).slice(0, 2)) ready.push({d: r.d, name: r.name, amt: r.amt, ok: r.after >= -.005, before: r.before, where: 'Joint account'});
+  ready.sort((a, b) => a.d - b.d);
+  return ready;
+}
 function advisor(){ return once('advisor', () => {
   const fl = flow(); if (!fl.configured) return null;
   const t = today(), ws = weekStartOf(t), P = planState(), cs = cardState(), pr = project(0), A = dueAdvice(), R = billRoom(), dz = debts();
@@ -180,30 +218,12 @@ function advisor(){ return once('advisor', () => {
   const wantsWeek = hasBudgets ? Math.max(0, fl.free) * WANT_SHARE[mode] : 0;   // what a normal week leaves for wants, for saving towards the wishlist
   // the order of importance, with where we are on each
   const cpThis = weekCardPay(iso(ws)), ends = P.sim.ends;
-  const order = [
-    {t: 'Every bill finds its money (the mortgage first)', ok: !(A && A.base.first) && !(A && A.joint && A.joint.first), sub: A && A.base.first ? `Bills Pocket short ${money(A.base.first.short)} on ${dshort(A.base.first.d)}: top it up ${money(A.topUp)} from the Joint account` : `Lowest point in 13 weeks: ${A ? money(A.base.min.v) : '—'}`},
-    {t: 'No new debt: nothing new on the card, no new payment plans', ok: !P.cardWants, sub: P.cardWants ? `${P.cardWants} want${P.cardWants > 1 ? 's' : ''} on the card in 4 weeks` : R ? R.head : ''},
-    {t: 'The card payment, every week', ok: !!cpThis || cardPayday(ws) > t || !(num(st().cardWeekly) > 0), sub: num(st().cardWeekly) > 0 ? `${money(st().cardWeekly)} a week${cpThis ? `, ${money(cpThis.amount)} paid this week` : ''}` : 'Set the weekly card payment in Settings'},
-    {t: `Starter emergency fund, ${money(P.T.starter)}`, ok: P.done.starter, sub: `${money(P.ef)} now${P.sim.starterAt && !P.done.starter ? `, ready around ${dlong(P.sim.starterAt)}` : ''}`},
-    {t: 'AIB card to €0 (it charges interest)', ok: !(bal > 0), sub: bal > 0 ? `${money(bal)} owed, about ${money(intMonth)} interest a month${pr && pr.payoff ? `, clear by ${dlong(pr.payoff)}` : ''}` : 'Clear'},
-    ...ends.filter(e => !e.onCard).map(e => ({t: `${e.name} runs to its end`, ok: false, sub: `last payment ${dlong(e.d)}; then its ${money(e.w)} a week goes to the next goal`, plain: true})),
-    {t: `Full emergency fund, ${P.T.months} months of essentials`, ok: P.done.full, sub: `${money(P.ef)} of ${money(P.T.full)}${P.sim.fullAt && !P.done.full ? `, around ${fMYL.format(P.sim.fullAt)}` : ''}`},
-    {t: 'Pensions for both, then investing', ok: P.done.pension && P.open, sub: P.open ? 'Open' : 'After everything above'}];
+  const order = advisorOrder(A, P, R, cpThis, ws, t, bal, intMonth, pr, ends);
   const nowIdx = order.findIndex(x => !x.ok && !x.plain);
   // what not to do, right now
-  const donts = [];
-  if (R && R.st === 'bad') donts.push(`No new bills, subscriptions or payment plans: ${R.why.join('; ')}.`); else if (R && R.st === 'warn') donts.push('No new bill unless it replaces another one.');
-  if (bal > 0) donts.push(`No wants on the AIB card while it owes ${money(bal)} (rule 3). Every €100 on it costs about ${money(100 * apr)} a year in interest.`);
-  if (dz.total > .005) donts.push('No Klarna, Humm or “buy now, pay later” for wants: it is debt with a friendly name.');
-  donts.push('Never touch the Bills Pocket or the Vault for anything but their bills (rules 1 and 2).');
-  if (P.ef > 0) donts.push('The emergency fund is for real emergencies only (rule 8).');
-  if (mode === 'tighten') donts.push('No wants this week: needs only, decided together.');
-  donts.push(`No want over ${money(num(st().ruleThreshold) || 20)} without 48 hours on the wishlist and Rory knowing first (rules 4 and 5).`);
-  if (ends.some(e => dayDiff(t, e.d) <= 62)) donts.push('When a payment ends, don’t let its money disappear into spending: it moves to the next goal.');
+  const donts = advisorDonts(R, bal, apr, dz, P, mode, ends, t);
   // when to have money ready: the big payments coming up
-  const ready = A ? A.base.rows.filter(r => r.amt >= 100 && r.d <= addDays(t, 35)).slice(0, 4).map(r => ({d: r.d, name: r.name, amt: r.amt, ok: r.ok, before: r.before, where: 'Bills Pocket'})) : [];
-  if (A && A.joint) for (const r of A.joint.rows.filter(x => x.kind === 'out' && x.amt >= 100 && x.d <= addDays(t, 35)).slice(0, 2)) ready.push({d: r.d, name: r.name, amt: r.amt, ok: r.after >= -.005, before: r.before, where: 'Joint account'});
-  ready.sort((a, b) => a.d - b.d);
+  const ready = advisorReady(A, t);
   const pat = patterns();
   return {level, mode, head, red, amber, hasBudgets, learned, left, allowance, sweep, sweepTo, sweepName, wantsWeek, bal, intMonth, apr, dz, P, pr, A, R, m, mEnd, cardUp, order, nowIdx, donts, ready, pat, fl};
 }); }
@@ -267,11 +287,8 @@ function wishPanel(AD, opts = {}){
     ${form}${list.length ? list.map(w => wishRow(w, AD)).join('') : '<p class="mut">Nothing on the wishlist.</p>'}
     ${done.length ? `<details><summary class="mut">Decided</summary><div class="ledger">${done.map(w => `<div class="lrow"><span class="d">${w.decidedAt ? dshort(localDay(w.decidedAt)) : ''}</span><span class="n">${esc(w.what)} <small>${w.status === 'bought' ? 'bought' : 'said no: money kept'}</small></span><span class="a">${money(w.price)}</span></div>`).join('')}</div></details>` : ''}</section>`;
 }
-function vAdvisor(){
-  const AD = advisor();
-  if (!AD) return `<div class="stack"><section class="panel"><header><h2>The advisor</h2></header>${emptyBox('Add the incomes, bills and transfers in Settings first.', 'goSetup', 'Open Settings')}</section>${wishPanel(null)}</div>`;
-  const md = MODE[AD.mode], P = AD.P, cs = cardState(), adv = S.advice && pd(S.advice.date) && dayDiff(pd(S.advice.date), today()) <= 14 ? S.advice : null;
-  const where = `<section class="panel"><header><h2>Where we stand</h2><span class="chip ${AD.level}">${AD.level === 'bad' ? 'Act now' : AD.level === 'warn' ? 'Climbing out' : 'In the blue'}</span></header>
+function advWhere(AD, P){
+  return `<section class="panel"><header><h2>Where we stand</h2><span class="chip ${AD.level}">${AD.level === 'bad' ? 'Act now' : AD.level === 'warn' ? 'Climbing out' : 'In the blue'}</span></header>
     <div class="verdict ${AD.level}"><h3>${esc(AD.head)}</h3><p>${AD.red.length ? `Because ${esc(AD.red.join('; '))}.` : AD.amber.length ? `The plan is working; still: ${esc(AD.amber.join('; '))}.` : 'Nothing owed, the fund is building, the weeks fit.'}</p></div>
     <div class="kv">
       <span>We owe</span><span>${money(AD.dz.total)}</span>
@@ -282,7 +299,16 @@ function vAdvisor(){
       ${AD.R ? `<span>Income already promised</span><span>${pctTxt(AD.R.c.pct)}</span>` : ''}
       ${AD.mEnd != null ? `<span>This month</span><span class="${AD.mEnd < 0 ? 'neg' : 'pos'}">${AD.mEnd < 0 ? '−' : '+'}${money(Math.abs(AD.mEnd))}${AD.m && AD.m.isCur ? ' projected' : ''}</span>` : ''}
     </div></section>`;
-  const week = `<section class="panel"><header><h2>This week</h2><span class="chip ${md.cls}">${md.label}</span></header>
+}
+function advPatterns(AD){
+  const pat = AD.pat;
+  return `<section class="panel"><header><h2>Patterns, and what to cut</h2><span class="mut fs85">From every purchase and bill</span></header>
+    ${pat.enough ? '' : `<p class="mut fs90">${pat.weeksIn < 2 ? 'The system is new: the patterns get sharper after 2–4 weeks of purchases.' : 'Log every purchase: the more there is, the sharper this gets.'}</p>`}
+    ${pat.list.length ? `<ul class="todo">${pat.list.map(x => `<li class="${x.st}"><span>${esc(x.t)}</span></li>`).join('')}</ul>` : '<p class="mut">Nothing stands out yet.</p>'}
+    ${pat.cuts.length ? `<h3>Worth cutting or trimming</h3><div class="ledger">${pat.cuts.map(c => `<div class="lrow"><span class="d"></span><span class="n"><b>${esc(c.name)}</b> <small>${esc(c.why)}${c.sooner ? ` · the card clear ${c.sooner} days sooner` : ''}</small></span><span class="a">${money(c.monthly)}/mo</span></div>`).join('')}</div><p class="mut fs85">A cut only helps if its money goes to the plan: spend less there or cancel the bill, then send the difference to ${esc(AD.sweepName)}.</p>` : ''}</section>`;
+}
+function advWeek(md, AD){
+  return `<section class="panel"><header><h2>This week</h2><span class="chip ${md.cls}">${md.label}</span></header>
     <p>${esc(md.t)}</p>
     ${AD.hasBudgets ? (AD.learned && AD.learned.amount != null ? `<p class="mut fs88">The shop, cigarettes and drinks really cost about <b>${money(AD.learned.amount)}</b> a week (${Object.entries(AD.learned.by).map(([k, v]) => `${k.toLowerCase()} ${money(v)}`).join(', ')}), learned from ${AD.learned.weeks} weeks of purchases. It updates every week.</p>` : '') : `<div class="banner">Log the shop, cigarettes and drinks one by one, as you buy them (Today → Log a purchase, with the category Groceries, Cigarettes or Drinks). After 2 full weeks the system knows what they really cost each week. Until then nothing in the Joint account counts as free, and nothing is sent anywhere on Sunday.</div>`}
     <div class="kv"><span>${AD.hasBudgets ? 'Free money left' : 'In the Joint, for the shop, cigarettes and drinks'}</span><span>${money(AD.hasBudgets ? AD.left : jointLeft(weekStartOf(today())))}</span><span><b>Wants money this week</b></span><span><b>${money(AD.allowance)}</b></span>${AD.sweep >= 1 ? `<span>On Sunday, to ${esc(AD.sweepName)}</span><span>about ${money(AD.sweep)}</span>` : ''}</div>
@@ -291,15 +317,18 @@ function vAdvisor(){
     ${AD.sweep >= 1 && AD.sweepTo === 'card' ? `<p class="mut fs88">Log it in Money → Transfers (Joint → AIB card): the card balance, the €0 date and the report follow. About ${Math.max(1, Math.round(AD.sweep / Math.max(1, num(st().cardWeekly)) * 7))} days less of card debt.</p>` : AD.sweep >= 1 && AD.sweepTo === 'ef' ? '<p class="mut fs88">Log it in Money → Transfers (Joint → Emergency fund).</p>' : ''}
     ${AD.ready.length ? `<h3>Money that has to be ready</h3><div class="ledger">${AD.ready.map(r => `<div class="lrow"><span class="d">${fWD.format(r.d)} ${dshort(r.d)}</span><span class="n">${r.ok ? '✓' : '<b class="neg">✕</b>'} ${esc(r.name)} <small>${esc(r.where)}: ${money(r.before)} there before it</small></span><span class="a">${money(r.amt)}</span></div>`).join('')}</div>` : ''}
     <div class="actions"><button class="btn small" data-act="tab" data-to="budget">Will the money be there?</button></div></section>`;
+}
+function vAdvisor(){
+  const AD = advisor();
+  if (!AD) return `<div class="stack"><section class="panel"><header><h2>The advisor</h2></header>${emptyBox('Add the incomes, bills and transfers in Settings first.', 'goSetup', 'Open Settings')}</section>${wishPanel(null)}</div>`;
+  const md = MODE[AD.mode], P = AD.P, cs = cardState(), adv = S.advice && pd(S.advice.date) && dayDiff(pd(S.advice.date), today()) <= 14 ? S.advice : null;
+  const where = advWhere(AD, P);
+  const week = advWeek(md, AD);
   const order = `<section class="panel"><header><h2>In this order</h2><span class="mut fs85">One step at a time; the next starts when the one before is done</span></header>
     <ol class="advorder">${AD.order.map((x, i) => `<li class="${x.ok ? 'done' : i === AD.nowIdx ? 'now' : ''}"><b>${x.ok ? '✓ ' : i === AD.nowIdx ? '→ ' : ''}${esc(x.t)}</b><small>${esc(x.sub || '')}</small></li>`).join('')}</ol>
     ${movesHTML(planMoves(P).slice(0, 3))}</section>`;
   const donts = `<section class="panel"><header><h2>What not to do</h2></header><ul class="donts">${AD.donts.map(d => `<li>✕ ${esc(d)}</li>`).join('')}</ul></section>`;
-  const pat = AD.pat;
-  const patterns = `<section class="panel"><header><h2>Patterns, and what to cut</h2><span class="mut fs85">From every purchase and bill</span></header>
-    ${pat.enough ? '' : `<p class="mut fs90">${pat.weeksIn < 2 ? 'The system is new: the patterns get sharper after 2–4 weeks of purchases.' : 'Log every purchase: the more there is, the sharper this gets.'}</p>`}
-    ${pat.list.length ? `<ul class="todo">${pat.list.map(x => `<li class="${x.st}"><span>${esc(x.t)}</span></li>`).join('')}</ul>` : '<p class="mut">Nothing stands out yet.</p>'}
-    ${pat.cuts.length ? `<h3>Worth cutting or trimming</h3><div class="ledger">${pat.cuts.map(c => `<div class="lrow"><span class="d"></span><span class="n"><b>${esc(c.name)}</b> <small>${esc(c.why)}${c.sooner ? ` · the card clear ${c.sooner} days sooner` : ''}</small></span><span class="a">${money(c.monthly)}/mo</span></div>`).join('')}</div><p class="mut fs85">A cut only helps if its money goes to the plan: spend less there or cancel the bill, then send the difference to ${esc(AD.sweepName)}.</p>` : ''}</section>`;
+  const patterns = advPatterns(AD);
   const claude = adv ? `<section class="panel"><header><h2>Claude’s weekly review</h2><span class="mut fs85">${dlong(pd(adv.date))}</span></header>${adv.headline ? `<p><b>${esc(adv.headline)}</b></p>` : ''}${adv.focus ? `<p><b>Focus this week:</b> ${esc(adv.focus)}</p>` : ''}${(adv.points || []).length ? `<ul class="todo">${adv.points.map(x => `<li class="${esc(x.st || 'idle')}"><span>${esc(x.t || x)}</span></li>`).join('')}</ul>` : ''}</section>` : '';
   return `<div class="stack">${where}${claude}${week}${order}${donts}${patterns}${wishPanel(AD)}</div>`;
 }

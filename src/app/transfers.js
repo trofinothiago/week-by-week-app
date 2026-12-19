@@ -83,7 +83,7 @@ function stampTicks(prev, body){   // when each transfer was confirmed, and how 
   const was = prev.transfers || {}, now = body.transfers || {}, at = {...(prev.transfersAt || {})}, stamp = new Date().toISOString();
   for (const [k, v] of Object.entries(now)){ if (v && !was[k]) at[k] = stamp; if (!v) delete at[k]; }
   body.transfersAt = at;
-  if (!body.vaultSplit && Object.keys(now).some(k => now[k] && !was[k] && (k === 'vaults' || k.startsWith('vault-')))){ try { body.vaultSplit = Object.fromEntries(flow().vaults.map(v => [v.b.id, v.weekly])); } catch (e) {} }
+  if (!body.vaultSplit && Object.keys(now).some(k => now[k] && !was[k] && (k === 'vaults' || k.startsWith('vault-')))) body.vaultSplit = Object.fromEntries(flow().vaults.map(v => [v.b.id, v.weekly]));
   return body;
 }
 function stepLabel(k, wsI){

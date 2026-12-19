@@ -25,7 +25,6 @@ const BILL_CATS = [
 const BILL_CAT_NAMES = BILL_CATS.map(c => c[0]).concat('Other');
 function autoCat(name){ const n = String(name || ''); for (const [c, re] of BILL_CATS) if (re.test(n)) return c; return null; }
 const billCat = b => b.cat || autoCat(b.name) || 'Other';
-const KIND = {need:'Need', planned:'Planned want', impulse:'Impulse', unknown:'Couldn’t explain'};
 function freqText(b){
   if (b.freq === 'ndays') return `Every ${num(b.everyDays) || '?'} days`;
   if (b.freq === 'instal'){ const c = instCycleNow(b); return c ? `${money(c.total).replace('.00', '')} in ${num(c.n)} payment${num(c.n) === 1 ? '' : 's'} from ${fMY.format(pd(c.first))}` : 'In payments'; }
@@ -336,15 +335,7 @@ async function payEarly(){
   await ppSave(it.key); S.f.pe = null; S.payOpen = null; render();
 }
 /* ---------- the list of bills and the bill form ---------- */
-function vBills(){
-  const groups = ['bills', 'joint', 'card', 'nubank', 'rory', 'thiago'];
-  const form = S.billOpen ? billForm() : '';
-  const top = `<section class="panel"><header><h2>Bills</h2>${S.canWrite && !S.billOpen ? '<button class="btn strong" data-act="billNew">Add a bill</button>' : ''}</header>
-    <p class="mut">Every regular payment lives here: direct debits, subscriptions, bank transfers and the Vault bills. The weekly transfers are worked out from these numbers. The transfer to AIB savings for the credit card is set in Settings.</p>
-    ${(() => { const R = billRoom(); if (!R) return ''; const A = R.A; return `<div class="banner edge-${R.st === 'bad' ? 'bad' : R.st === 'warn' ? 'warn' : 'ok'}"><b>${R.st === 'bad' ? '✕' : R.st === 'warn' ? '!' : '✓'} ${esc(R.head)}.</b> ${A && A.base.first ? `The Bills Pocket would be ${money(A.base.first.short)} short on ${dshort(A.base.first.d)} (${esc(A.base.first.name)}).` : 'Every bill in the next 13 weeks finds its money.'} <button class="linkbtn" data-act="tab" data-to="budget">See the details</button></div>`; })()}${form}</section>`;
-  const varHtml = varPanel();
-  if (!S.bills.length) return `<div class="stack">${top}${S.billOpen ? '' : emptyBox('No bills yet. Start with the biggest one, the mortgage, then work down the list.', 'billNew', 'Add the first bill')}</div>`;
-  const tables = groups.map(g => {
+function billGroup(g){
     const list = S.bills.filter(b => (b.account || 'bills') === g).sort((a, b) => (a.active === false) - (b.active === false) || sortKey(a) - sortKey(b) || String(a.name).localeCompare(b.name));
     const lnHere = S.loans.filter(l => (l.paidFrom || 'bills') === g && loanWeekly(l) > 0);
     const klHere = S.klarna.filter(p => p.paidFrom === g && klarnaWeekly(p) > 0);
@@ -361,11 +352,12 @@ function vBills(){
           return `<button type="button" class="ios-row${billOff(b) ? ' done' : ''}" data-act="billEdit" data-id="${esc(b.id)}"><span class="dot bill${billOff(b) ? ' idle' : ''}"></span><span class="txt">${esc(b.name)}<small>${esc(billCat(b))} · ${esc(dueText(b))} · ${esc(freqText(b).toLowerCase())}${chips.length ? ` · ${esc(chips.join(' · '))}` : ''}${wasText(b) ? `<br>${esc(wasText(b))}` : ''}</small></span><span class="end"><span class="billamt"><b>${money(b.freq === 'instal' && ix && ix.next ? ix.next.amount : b.amount)}</b><small>${money(weeklyEq(b))}/wk</small></span>${ico('chev')}</span></button>`; }).join('')}${lnHere.concat(klHere).length ? `<div class="ios-row"><span class="dot"></span><span class="txt">${esc([...lnHere.map(l => `${l.lender ? l.lender + ' · ' : ''}${l.what}`), ...klHere.map(p => `Klarna · ${p.what}`)].join(', '))}<small>Finance · see Debts</small></span><span class="end">${money((lnHere.reduce((s2, l) => s2 + loanWeekly(l), 0) + klHere.reduce((s2, p) => s2 + klarnaWeekly(p), 0)))}/wk</span></div>` : ''}</div>` : `<div class="tablewrap"><table><thead><tr><th>Bill</th><th>Category</th><th class="r">Amount</th><th>How often</th><th>Due</th><th class="r">Per month</th><th class="r">Per week</th><th></th></tr></thead><tbody>
       ${list.map(b => `<tr class="${b.active === false ? 'off' : ''}"><td>${esc(b.name)}${b.variable ? ' <span class="chip idle">Changes</span>' : ''}${b.freq === 'instal' ? (() => { const x = instStatus(b); return x ? ` <span class="chip ${x.done && b.renews !== false && !x.later ? 'warn' : 'idle'}">${x.done ? 'All paid' : `${x.paid} of ${x.n} paid · ${money(x.left).replace('.00', '')} left`}</span>` : ''; })() : ''}${b.vault ? ' <span class="chip idle">Vault</span>' : ''}${b.active === false ? ' <span class="chip idle">Paused</span>' : ''}${b.note ? `<br><small class="mut">${esc(b.note)}</small>` : ''}${wasText(b) ? `<br><small class="mut">${esc(wasText(b))}</small>` : ''}</td><td><span class="cat">${esc(billCat(b))}</span></td><td class="r num">${money(b.amount)}${b.brlAmount ? `<br><small class="mut">${reais(b.brlAmount)}</small>` : ''}</td><td>${esc(freqText(b))}</td><td>${esc(dueText(b))}</td><td class="r num">${money(monthlyEq(b))}</td><td class="r num">${money(weeklyEq(b))}</td><td>${S.canWrite ? `<button class="btn small" data-act="billEdit" data-id="${esc(b.id)}">Edit</button>` : ''}</td></tr>`).join('')}
       ${extra}</tbody></table></div>`}</section>`;
-  }).join('');
+  }
+function vaultsPanel(){
   const vaults = vaultBills();
   const vRows = vaults.map(b => ({b, vs: vaultStatus(b)}));
   const behind = vRows.filter(r => r.vs.behind);
-  const vaultHtml = vaults.length ? `<section class="panel"><header><h2>Vaults</h2><span class="mono">${money(vRows.reduce((s, r) => s + r.vs.weekly, 0))} a week right now</span></header>
+  return vaults.length ? `<section class="panel"><header><h2>Vaults</h2><span class="mono">${money(vRows.reduce((s, r) => s + r.vs.weekly, 0))} a week right now</span></header>
     <p class="mut">${vaultOne() ? `All of these share one Revolut Vault called <b>“${VAULT_ONE}”</b>. The table shows how much of it belongs to each bill. Confirmed in it now: <b>${money(vRows.reduce((t, r) => t + (r.vs.est || 0), 0))}</b>.` : 'One Revolut Vault per bill that doesn’t come every month.'} A little goes in every week, so the full amount is there when each bill arrives. Vault money is never spare money.</p>
     ${behind.length ? `<div class="banner"><b>Catching up:</b> ${behind.map(r => `${esc(r.b.name)} needs ${money(r.vs.weekly)} a week until ${dshort(r.vs.next)} (normally ${money(r.vs.normal)})`).join('; ')}. After the bill goes out, it drops back to the normal amount.</div>` : ''}
     ${vaultWeekBox()}
@@ -375,6 +367,17 @@ function vBills(){
       <td class="r num">${money(vs.weekly)}${vs.behind ? '<br><span class="chip warn">Catch-up</span>' : ''}</td>
       <td>${S.canWrite ? `<div class="vsave"><input id="f_vs_${esc(b.id)}" data-f="vs.${esc(b.id)}" inputmode="decimal" placeholder="€ in Vault" value="${esc((S.f.vs || {})[b.id] ?? '')}" aria-label="Amount now in the ${esc(b.name)} Vault"><button class="btn small" data-act="vaultSaved" data-id="${esc(b.id)}">Save</button></div>` : ''}</td></tr>`).join('')}</tbody></table></div>
     <p class="mut fs85">"Saved" counts only what you confirmed: the last balance you entered, plus every weekly transfer marked ✓ Done since (at the real amount). The black mark shows where it should be by now. Once a month, check the real balance in Revolut and enter it here.</p></section>` : '';
+}
+function vBills(){
+  const groups = ['bills', 'joint', 'card', 'nubank', 'rory', 'thiago'];
+  const form = S.billOpen ? billForm() : '';
+  const top = `<section class="panel"><header><h2>Bills</h2>${S.canWrite && !S.billOpen ? '<button class="btn strong" data-act="billNew">Add a bill</button>' : ''}</header>
+    <p class="mut">Every regular payment lives here: direct debits, subscriptions, bank transfers and the Vault bills. The weekly transfers are worked out from these numbers. The transfer to AIB savings for the credit card is set in Settings.</p>
+    ${(() => { const R = billRoom(); if (!R) return ''; const A = R.A; return `<div class="banner edge-${R.st === 'bad' ? 'bad' : R.st === 'warn' ? 'warn' : 'ok'}"><b>${R.st === 'bad' ? '✕' : R.st === 'warn' ? '!' : '✓'} ${esc(R.head)}.</b> ${A && A.base.first ? `The Bills Pocket would be ${money(A.base.first.short)} short on ${dshort(A.base.first.d)} (${esc(A.base.first.name)}).` : 'Every bill in the next 13 weeks finds its money.'} <button class="linkbtn" data-act="tab" data-to="budget">See the details</button></div>`; })()}${form}</section>`;
+  const varHtml = varPanel();
+  if (!S.bills.length) return `<div class="stack">${top}${S.billOpen ? '' : emptyBox('No bills yet. Start with the biggest one, the mortgage, then work down the list.', 'billNew', 'Add the first bill')}</div>`;
+  const tables = groups.map(billGroup).join('');
+  const vaultHtml = vaultsPanel();
   return `<div class="stack">${top}${varHtml}${catBreakdown()}${yearAhead()}${tables}${vaultHtml}</div>`;
 }
 function yearAhead(){
@@ -401,6 +404,15 @@ function catBreakdown(){
     <p class="mut fs85">Every active bill, converted to a monthly amount and grouped by category.</p></section>`;
 }
 function sortKey(b){ if (b.freq === 'monthly') return num(b.dueDay); const n = nextDue(b); return n ? 40 + n.getDate() : 99; }
+function billVaultTip(b, isM){
+  const amt = num(b.amount), nx = isM ? null : pd(b.anchor); if (!(amt > 0) || !nx) return ''; const vs = vaultStatus({...b, amount: amt, saved: num(b.saved), savedOn: iso(today()), createdAt: new Date().toISOString(), active: true}); return vs.next ? `<p class="tip">Saving <b>${money(vs.weekly)} a week</b> has ${money(amt)} ready by ${dlong(vs.next)}.${vs.behind ? ` That’s a catch-up amount; after this bill it drops to ${money(Math.ceil(vs.steady - 0.001))} a week.` : ''}</p>` : '';
+}
+function billBefore(b, isM, isI){
+  if (b._id || b.vault || (b.kind || 'debit') !== 'debit' || (b.account || 'bills') !== 'bills' || !(num(b.amount) > 0)) return '';   // a new bill from the Bills Pocket: is the money there, and which day suits it
+      if (isM) return num(b.dueDay) >= 1 ? `<h3 class="mt8">Before you take it on</h3>${newBillCheckHtml({name: b.name || 'New bill', amount: num(b.amount), start: today(), months: 12, day: num(b.dueDay)})}` : '';
+      if (isI && pd(b.anchor)){ const n = Math.max(1, Math.min(12, Math.round(num(b.n) || 12))); return `<h3 class="mt8">Before you take it on</h3>${newBillCheckHtml({name: b.name || 'New bill', amount: Math.floor(num(b.amount) / n * 100) / 100, start: pd(b.anchor), months: n, day: pd(b.anchor).getDate()})}`; }
+      return '';
+}
 function billForm(){
   const b = S.f.bill || {};
   const fq = b.freq || 'monthly', isM = fq === 'monthly', isI = fq === 'instal';
@@ -428,11 +440,8 @@ function billForm(){
     <div class="actions">${isI ? `<label class="chk"><input type="checkbox" data-f="bill.renews" id="f_bill_renews"${b.renews !== false ? ' checked' : ''}> Comes back every year, with a new amount</label>` : `<label class="chk"><input type="checkbox" data-f="bill.vault" id="f_bill_vault"${b.vault ? ' checked' : ''}> Save for it in a Vault every week</label>
       <label class="chk"><input type="checkbox" data-f="bill.variable" id="f_bill_variable"${b.variable ? ' checked' : ''}> The amount changes every time (electricity, gas)</label>`}
       <label class="chk"><input type="checkbox" data-f="bill.active" id="f_bill_active"${b.active !== false ? ' checked' : ''}> Active</label></div>
-    ${isI ? '' : b.vault ? `<div class="form">${vaultBox}</div>${(() => { const amt = num(b.amount), nx = isM ? null : pd(b.anchor); if (!(amt > 0) || !nx) return ''; const vs = vaultStatus({...b, amount: amt, saved: num(b.saved), savedOn: iso(today()), createdAt: new Date().toISOString(), active: true}); return vs.next ? `<p class="tip">Saving <b>${money(vs.weekly)} a week</b> has ${money(amt)} ready by ${dlong(vs.next)}.${vs.behind ? ` That’s a catch-up amount; after this bill it drops to ${money(Math.ceil(vs.steady - 0.001))} a week.` : ''}</p>` : ''; })()}` : (!isM && fq !== 'weekly' && fq !== 'ndays' ? '<p class="tip">Bills that don’t come every month are safer with a Vault, so the money is ready when they arrive.</p>' : '')}
-    ${(() => { if (b._id || b.vault || (b.kind || 'debit') !== 'debit' || (b.account || 'bills') !== 'bills' || !(num(b.amount) > 0)) return '';   // a new bill from the Bills Pocket: is the money there, and which day suits it
-      if (isM) return num(b.dueDay) >= 1 ? `<h3 class="mt8">Before you take it on</h3>${newBillCheckHtml({name: b.name || 'New bill', amount: num(b.amount), start: today(), months: 12, day: num(b.dueDay)})}` : '';
-      if (isI && pd(b.anchor)){ const n = Math.max(1, Math.min(12, Math.round(num(b.n) || 12))); return `<h3 class="mt8">Before you take it on</h3>${newBillCheckHtml({name: b.name || 'New bill', amount: Math.floor(num(b.amount) / n * 100) / 100, start: pd(b.anchor), months: n, day: pd(b.anchor).getDate()})}`; }
-      return ''; })()}
+    ${isI ? '' : b.vault ? `<div class="form">${vaultBox}</div>${billVaultTip(b, isM)}` : (!isM && fq !== 'weekly' && fq !== 'ndays' ? '<p class="tip">Bills that don’t come every month are safer with a Vault, so the money is ready when they arrive.</p>' : '')}
+    ${billBefore(b, isM, isI)}
     ${billAgreeBox(b)}
     ${errLine()}
     <div class="actions"><button class="btn strong" data-act="billSave"${S.busy ? ' disabled' : ''}>${S.busy ? 'Working out the category…' : b._id ? 'Save changes' : 'Add bill'}</button><button class="btn" data-act="billCancel">Cancel</button>${b._id ? '<button class="btn danger" data-act="billDelete">Delete bill</button>' : ''}</div></div>`;
@@ -467,6 +476,49 @@ function billAgreeNeeded(b){ if (!b) return false; if (!b._id) return true; cons
 function billAgreeBox(b){ if (!billAgreeNeeded(b)) return ''; return `<div class="fld"><span class="label">Did you decide this with Rory?</span>${seg('bill', 'agree', [['yes', 'Yes, together'], ['no', 'Not yet'], ['na', 'Not a choice']])}<small class="mut">“Not a choice”: a price rise or a real bill that arrived. Rory sees every bill change in his report, with this answer.</small></div>`; }
 async function logChangeAg(ag, kind, text){ return logChange(kind, text + (AGREE_TXT[ag] || ''), AGREE_TXT[ag] ? {rory: ag, short: text} : {}); }
 function billSummary(b){ return `${b.name} (${money(b.amount)}, ${freqText(b).toLowerCase()}, ${ACC[b.account]?.short || ''}${b.cat ? `, ${b.cat}` : ''})`; }
+function billPlan(b, out){   // a payment plan: the total goes into a period of 1 to 12 monthly payments
+  let log = '';
+  const old = b._id ? (S.bills.find(x => x.id === b._id) || {}) : {}, cyc = instCycles(old).map(c => ({total: num(c.total), n: Math.round(num(c.n)), first: c.first}));
+  const tot = out.amount, n = Math.round(num(b.n) || 12), first = b.anchor;
+  if (!(tot > 0)) return {err: 'Enter the total to pay for this period.'};
+  if (!(n >= 1 && n <= 12)) return {err: 'Choose how many payments: 1 to 12.'};
+  if (!pd(first)) return {err: 'Pick the date of the first payment.'};
+  const nc = {total: tot, n, first}, mode = cyc.length ? (b.cycMode || 'this') : 'new';
+  if (mode === 'next'){ const p = cyc[cyc.length - 1], pEnd = addMonthsClamp(pd(p.first), p.n - 1); if (pd(first) <= pEnd) return {err: `The new period has to start after the last payment of the current one (${dlong(pEnd)}).`}; cyc.push(nc); log = `next period added: ${money(tot)} in ${n} payment${n === 1 ? '' : 's'} from ${dlong(pd(first))}`; }
+  else if (mode === 'this'){ const p = cyc[cyc.length - 1]; if (cyc.length > 1){ const q = cyc[cyc.length - 2], qEnd = addMonthsClamp(pd(q.first), q.n - 1); if (pd(first) <= qEnd) return {err: `This period has to start after the last payment of the one before (${dlong(qEnd)}).`}; } if (p.total !== tot || p.n !== n || p.first !== first) log = `this period changed from ${money(p.total)} in ${p.n} from ${dlong(pd(p.first))} to ${money(tot)} in ${n} from ${dlong(pd(first))}`; cyc[cyc.length - 1] = nc; }
+  else cyc.push(nc);
+  out.cycles = cyc; out.renews = b.renews !== false; out.vault = false; out.variable = false; out.anchor = first;
+  out.amount = (instStatus(out) || {}).next ? instStatus(out).next.amount : (instList(out).pop() || {amount: tot}).amount;   // shown as the amount of each payment
+  return {log};
+}
+function billFromDate(b, out){   // a new way of paying, or a new day, from a date: the payments before keep the old one
+  const ch = out.freq === 'instal' ? null : billChange({...b, account: out.account});
+  if (!ch || (b.chMode || 'from') !== 'from') return {log: ''};
+  const from = pd(b.chFrom); if (!from) return {err: 'Pick the date the change starts.'};
+  const W = (ch.old.was || []).map(w => w.until).sort(); if (W.length && iso(from) <= W[W.length - 1]) return {err: `The change has to start after the last one (${dlong(pd(W[W.length - 1]))}).`};
+  const o = ch.old, keep = {account: o.account || 'bills', freq: o.freq || 'monthly'}; if (has(o.dueDay)) keep.dueDay = o.dueDay; if (o.anchor) keep.anchor = o.anchor; if (has(o.everyDays)) keep.everyDays = o.everyDays; keep.manual = !!o.manual;
+  out.was = (o.was || []).concat([{until: iso(from), old: keep, at: new Date().toISOString()}]);
+  return {log: `from ${dlong(from)}, ${[ch.acc ? `paid from ${ACC[out.account]?.short || out.account} instead of ${ACC[keep.account]?.short || keep.account}` : '', ch.day ? (out.freq === 'monthly' && keep.freq === 'monthly' ? `on day ${num(b.dueDay)} instead of day ${num(keep.dueDay)}` : `due ${dueText({...out, dueDay: Math.round(num(b.dueDay)), anchor: b.anchor}).toLowerCase()}`) : ''].filter(Boolean).join(', ')}; the payments before stay as they were`};
+}
+function billDiffs(old, out, plan, change){   // what changed, as History says it (plan: a payment plan's change; change: a new way of paying from a date)
+  const diffs = [];
+  if (old.name !== out.name) diffs.push(`renamed from ${old.name}`);
+  if (num(old.amount) !== out.amount && !(out.freq === 'instal' && plan)) diffs.push(`${out.freq === 'instal' ? 'each payment' : 'amount'} ${money(old.amount)} → ${money(out.amount)}`);
+  if (plan) diffs.push(plan);
+  else if (old.freq !== out.freq || num(old.everyDays) !== num(out.everyDays)) diffs.push(`now ${freqText(out).toLowerCase()}`);
+  if (!!old.manual !== !!out.manual) diffs.push(out.manual ? 'now paid by hand' : 'now taken automatically');
+  if (!out.manual && (old.charge || '') !== (out.charge || '')) diffs.push(out.charge === 'work' ? 'charged on working days only' : out.charge === 'any' ? 'charged on its day, weekends too' : 'when it’s charged: not set');
+  if (change) diffs.push(change);
+  else {
+    if (out.freq !== 'instal' && (num(old.dueDay) !== num(out.dueDay) || (old.anchor || '') !== (out.anchor || ''))) diffs.push(`due ${dueText(out).toLowerCase()}`);
+    if (old.account !== out.account) diffs.push(`moved to ${ACC[out.account].label}`);
+  }
+  if ((old.active !== false) !== out.active) diffs.push(out.active ? 'switched back on' : 'paused');
+  if (!!old.vault !== out.vault) diffs.push(out.vault ? 'now saved in a Vault' : 'no longer in a Vault');
+  if (!!old.variable !== out.variable) diffs.push(out.variable ? 'now treated as a bill that changes every time' : 'now a fixed amount');
+  if ((old.cat || '') !== out.cat) diffs.push(`category ${out.cat}`);
+  return diffs;
+}
 async function billSave(){
   const b = S.f.bill || {};
   const out = {
@@ -474,31 +526,12 @@ async function billSave(){
     account: b.account || 'bills', kind: 'debit', vault: !!b.vault, active: b.active !== false, note: String(b.note || '').trim(), variable: !!b.variable
   };
   if (b.charge === 'hand') out.manual = true; else if (CHARGE[b.charge]) out.charge = b.charge;
-  let instLog = '';
-  if (out.freq === 'instal'){   // a payment plan: the total goes into a period of 1 to 12 monthly payments
-    const old = b._id ? (S.bills.find(x => x.id === b._id) || {}) : {}, cyc = instCycles(old).map(c => ({total: num(c.total), n: Math.round(num(c.n)), first: c.first}));
-    const tot = out.amount, n = Math.round(num(b.n) || 12), first = b.anchor;
-    if (!(tot > 0)) return (S.err = 'Enter the total to pay for this period.', render());
-    if (!(n >= 1 && n <= 12)) return (S.err = 'Choose how many payments: 1 to 12.', render());
-    if (!pd(first)) return (S.err = 'Pick the date of the first payment.', render());
-    const nc = {total: tot, n, first}, mode = cyc.length ? (b.cycMode || 'this') : 'new';
-    if (mode === 'next'){ const p = cyc[cyc.length - 1], pEnd = addMonthsClamp(pd(p.first), p.n - 1); if (pd(first) <= pEnd) return (S.err = `The new period has to start after the last payment of the current one (${dlong(pEnd)}).`, render()); cyc.push(nc); instLog = `next period added: ${money(tot)} in ${n} payment${n === 1 ? '' : 's'} from ${dlong(pd(first))}`; }
-    else if (mode === 'this'){ const p = cyc[cyc.length - 1]; if (cyc.length > 1){ const q = cyc[cyc.length - 2], qEnd = addMonthsClamp(pd(q.first), q.n - 1); if (pd(first) <= qEnd) return (S.err = `This period has to start after the last payment of the one before (${dlong(qEnd)}).`, render()); } if (p.total !== tot || p.n !== n || p.first !== first) instLog = `this period changed from ${money(p.total)} in ${p.n} from ${dlong(pd(p.first))} to ${money(tot)} in ${n} from ${dlong(pd(first))}`; cyc[cyc.length - 1] = nc; }
-    else cyc.push(nc);
-    out.cycles = cyc; out.renews = b.renews !== false; out.vault = false; out.variable = false; out.anchor = first;
-    out.amount = (instStatus(out) || {}).next ? instStatus(out).next.amount : (instList(out).pop() || {amount: tot}).amount;   // shown as the amount of each payment
-  }
+  const plan = out.freq === 'instal' ? billPlan(b, out) : {log: ''};
+  if (plan.err) return (S.err = plan.err, render());
   if (b._id){ const old0 = S.bills.find(x => x.id === b._id) || {}; if (old0.history) out.history = old0.history; if (old0.was) out.was = old0.was; if (old0.startsOn) out.startsOn = old0.startsOn; if (old0.endsOn) out.endsOn = old0.endsOn; }
   else if (b.fromWise){ const w = S.wise.find(x => x.id === b.fromWise); if (w && pd(w.date) && pd(b.anchor)){ const prev = addMonthsClamp(pd(b.anchor), -2); out.history = [{date: w.date, amount: num(w.eur), due: Math.abs(dayDiff(prev, pd(w.date))) <= 10 ? iso(prev) : w.date, planned: Math.round(num(b.amount) * 100) / 100, wiseId: w.id, at: new Date().toISOString()}]; } }
-  let chLog = '';
-  { const ch = out.freq === 'instal' ? null : billChange({...b, account: out.account});   // a new way of paying, or a new day, from a date: the payments before keep the old one
-    if (ch && (b.chMode || 'from') === 'from'){
-      const from = pd(b.chFrom); if (!from) return (S.err = 'Pick the date the change starts.', render());
-      const W = (ch.old.was || []).map(w => w.until).sort(); if (W.length && iso(from) <= W[W.length - 1]) return (S.err = `The change has to start after the last one (${dlong(pd(W[W.length - 1]))}).`, render());
-      const o = ch.old, keep = {account: o.account || 'bills', freq: o.freq || 'monthly'}; if (has(o.dueDay)) keep.dueDay = o.dueDay; if (o.anchor) keep.anchor = o.anchor; if (has(o.everyDays)) keep.everyDays = o.everyDays; keep.manual = !!o.manual;
-      out.was = (o.was || []).concat([{until: iso(from), old: keep, at: new Date().toISOString()}]);
-      chLog = `from ${dlong(from)}, ${[ch.acc ? `paid from ${ACC[out.account]?.short || out.account} instead of ${ACC[keep.account]?.short || keep.account}` : '', ch.day ? (out.freq === 'monthly' && keep.freq === 'monthly' ? `on day ${num(b.dueDay)} instead of day ${num(keep.dueDay)}` : `due ${dueText({...out, dueDay: Math.round(num(b.dueDay)), anchor: b.anchor}).toLowerCase()}`) : ''].filter(Boolean).join(', ')}; the payments before stay as they were`;
-    } }
+  const change = billFromDate(b, out);
+  if (change.err) return (S.err = change.err, render());
   if (out.account === 'nubank' && num(b.brlAmount) > 0) out.brlAmount = Math.round(num(b.brlAmount) * 100) / 100;
   if (out.vault){
     const old = b._id ? (S.bills.find(x => x.id === b._id) || {}) : {};
@@ -524,22 +557,7 @@ async function billSave(){
       const old = S.bills.find(x => x.id === b._id) || {};
       out.createdAt = old.createdAt || out.updatedAt;
       await S.db.doc('bills/' + b._id).set(out);
-      const diffs = [];
-      if (old.name !== out.name) diffs.push(`renamed from ${old.name}`);
-      if (num(old.amount) !== out.amount && !(out.freq === 'instal' && instLog)) diffs.push(`${out.freq === 'instal' ? 'each payment' : 'amount'} ${money(old.amount)} → ${money(out.amount)}`);
-      if (instLog) diffs.push(instLog);
-      else if (old.freq !== out.freq || num(old.everyDays) !== num(out.everyDays)) diffs.push(`now ${freqText(out).toLowerCase()}`);
-      if (!!old.manual !== !!out.manual) diffs.push(out.manual ? 'now paid by hand' : 'now taken automatically');
-      if (!out.manual && (old.charge || '') !== (out.charge || '')) diffs.push(out.charge === 'work' ? 'charged on working days only' : out.charge === 'any' ? 'charged on its day, weekends too' : 'when it’s charged: not set');
-      if (chLog) diffs.push(chLog);
-      else {
-        if (out.freq !== 'instal' && (num(old.dueDay) !== num(out.dueDay) || (old.anchor || '') !== (out.anchor || ''))) diffs.push(`due ${dueText(out).toLowerCase()}`);
-        if (old.account !== out.account) diffs.push(`moved to ${ACC[out.account].label}`);
-      }
-      if ((old.active !== false) !== out.active) diffs.push(out.active ? 'switched back on' : 'paused');
-      if (!!old.vault !== out.vault) diffs.push(out.vault ? 'now saved in a Vault' : 'no longer in a Vault');
-      if (!!old.variable !== out.variable) diffs.push(out.variable ? 'now treated as a bill that changes every time' : 'now a fixed amount');
-      if ((old.cat || '') !== out.cat) diffs.push(`category ${out.cat}`);
+      const diffs = billDiffs(old, out, plan.log, change.log);
       if (diffs.length) await logChangeAg(ag, 'bill', `${out.name}: ${diffs.join(', ')}`);
     } else {
       out.createdAt = out.updatedAt;

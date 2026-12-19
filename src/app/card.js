@@ -13,6 +13,14 @@ function cardCycles(){ return once('cardCycles', () => {
   return {list: out.sort((a, b) => a.S - b.S), estimated, due, sd: estimated ? null : sdSet};
 }); }
 function cycleFor(p){ const cc = cardCycles(); if (!cc) return null; const c = cc.list.find(x => x.S >= p); return c ? {...c, days: dayDiff(p, c.D)} : null; }
+function cycleCharges(prev, cur){
+  return [].concat(
+    klarnaCardCharges().filter(e => pd(e.date) > (prev ? prev.S : addDays(cur.S, -31)) && pd(e.date) <= cur.S).map(e => ({d: pd(e.date), n: e.note, a: num(e.amount)})),
+    S.cardlog.filter(e => e.type === 'scheduled' && pd(e.date) && pd(e.date) > (prev ? prev.S : addDays(cur.S, -31)) && pd(e.date) <= cur.S).map(e => ({d: pd(e.date), n: e.note || 'Upcoming charge', a: num(e.amount)})),
+    billsTimeline().filter(b => b.account === 'card').flatMap(b => billDays(b, addDays(prev ? prev.S : addDays(cur.S, -31), 1), cur.S).map(o => ({d: o.d, n: occName(b, o.due), a: o.amt}))),
+    S.spending.filter(x => x.paidFrom === 'card' && !x.sched && pd(x.date) && pd(x.date) > (prev ? prev.S : addDays(cur.S, -31)) && pd(x.date) <= cur.S).map(x => ({d: pd(x.date), n: x.what, a: num(x.amount)}))
+  ).sort((a, b) => a.d - b.d);
+}
 function vCycle(){
   const cc = cardCycles(), t = today();
   if (!cc) return `<section class="panel"><header><h2>Billing cycle</h2></header>${emptyBox('Add the AIB card payment due day (29) and the statement day in Settings to see which statement a purchase lands on and when it has to be paid.', 'goSetup', 'Open Settings')}</section>`;
@@ -20,12 +28,7 @@ function vCycle(){
   const nowI = cycleFor(t), best = addDays(cur.S, 1), bestI = cycleFor(best), worstI = cycleFor(cur.S);
   const span = Math.max(1, dayDiff(prev ? prev.S : addDays(cur.S, -30), cur.D)), x0 = prev ? prev.S : addDays(cur.S, -30);
   const pos = d => `${(Math.max(0, Math.min(1, dayDiff(x0, d) / span)) * 100).toFixed(1)}%`;
-  const onStmt = [].concat(
-    klarnaCardCharges().filter(e => pd(e.date) > (prev ? prev.S : addDays(cur.S, -31)) && pd(e.date) <= cur.S).map(e => ({d: pd(e.date), n: e.note, a: num(e.amount)})),
-    S.cardlog.filter(e => e.type === 'scheduled' && pd(e.date) && pd(e.date) > (prev ? prev.S : addDays(cur.S, -31)) && pd(e.date) <= cur.S).map(e => ({d: pd(e.date), n: e.note || 'Upcoming charge', a: num(e.amount)})),
-    billsTimeline().filter(b => b.account === 'card').flatMap(b => billDays(b, addDays(prev ? prev.S : addDays(cur.S, -31), 1), cur.S).map(o => ({d: o.d, n: occName(b, o.due), a: o.amt}))),
-    S.spending.filter(x => x.paidFrom === 'card' && !x.sched && pd(x.date) && pd(x.date) > (prev ? prev.S : addDays(cur.S, -31)) && pd(x.date) <= cur.S).map(x => ({d: pd(x.date), n: x.what, a: num(x.amount)}))
-  ).sort((a, b) => a.d - b.d);
+  const onStmt = cycleCharges(prev, cur);
   const cs = cardState();
   return `<section class="panel"><header><h2>Billing cycle</h2><span class="mut fs85">Payment due on the ${cc.due}${cc.due === 1 || cc.due === 21 || cc.due === 31 ? 'st' : cc.due === 2 || cc.due === 22 ? 'nd' : cc.due === 3 || cc.due === 23 ? 'rd' : 'th'} · statement ${cc.estimated ? 'day estimated' : `on the ${cc.sd}`}</span></header>
     ${cc.estimated ? '<div class="banner">The statement day is an <b>estimate</b> (about 25 days before the due date). Find "Statement date" on your AIB statement and add it in Settings for exact dates.</div>' : ''}
@@ -311,12 +314,8 @@ function cardIntPanel(){
     <p class="mut fs85">AIB charges its monthly rate (shown on page 1 of each statement) on each day’s balance, so the amount changes with what the card owed through the month. It only goes to €0 when the card is paid in full.</p></section>`;
 }
 /* ---------- the screen, and logging a balance or a payment ---------- */
-function vCard(){
-  const cs = cardState(), pr = project(0), s = st();
-  const extra = num(S.f.what.extra);
-  const prX = extra > 0 ? project(extra) : null;
-  const lim = num(s.cardLimit);
-  const summary = cs ? `<section class="panel"><header><h2>Where the card stands</h2><span class="mut fs85">AIB card · latest balance logged ${dlong(pd(cs.last.date))}: ${money(cs.last.amount)}</span></header>
+function cardNowPanel(cs, pr, s, lim){
+  return cs ? `<section class="panel"><header><h2>Where the card stands</h2><span class="mut fs85">AIB card · latest balance logged ${dlong(pd(cs.last.date))}: ${money(cs.last.amount)}</span></header>
     <div class="cardbig"><b>${money(cs.bal)}</b><span class="mut">owed now${cs.bal !== num(cs.last.amount) ? ', including what was logged since' : ''}</span></div>${utilBar()}${progressBar(cs)}
     <div class="stats">
       <div class="stat"><small>Paid off by</small><b>${pr && pr.payoff ? dshort(pr.payoff) : '—'}</b><small>${pr && pr.payoff ? `${pr.weeks} weeks at ${money(s.cardWeekly)}/week to AIB` : num(s.cardWeekly) ? 'Not within 5 years' : 'Set the weekly transfer to AIB savings in Settings'}</small></div>
@@ -327,8 +326,9 @@ function vCard(){
     ${pr && pr.pts.length > 1 ? `<div class="chartwrap">${chartSVG(pr)}</div><p class="mut fs85">Projection assumes the weekly payment goes out every week and only the scheduled charges below are added. Every new purchase moves the green dot to the right.</p>` : ''}
     <p class="mut fs90">Want to finish sooner? <button class="linkbtn" data-act="tab" data-to="plan">Plan</button> shows what paying a bit more each week does.</p>
   </section>` : `<section class="panel"><header><h2>Where the card stands</h2></header>${emptyBox('No balance yet. Open the AIB app, copy the credit card balance, and log it below. From then on, payments and card purchases you log here keep the number current.')}</section>`;
-
-  const forms = S.canWrite ? `<section class="panel"><header><h2>Update the card</h2></header>
+}
+function cardForms(){
+  return S.canWrite ? `<section class="panel"><header><h2>Update the card</h2></header>
     <div class="two">
       <div class="formbox"><h3>Log the balance</h3><p class="mut fs90">The number the AIB app shows for the credit card. Do this every week before the report.</p><div class="form">${field('bal', 'date', 'Date', {type:'date'})}${field('bal', 'amount', 'Balance in the app (€)', {money:true, ph:'2038.02', hint:'The big number on the card screen'})}</div>${cardPendBox('bal', 'amount')}<div class="actions"><button class="btn strong" data-act="cardBal">Log balance</button></div></div>
       <div class="formbox"><h3>Log an extra payment or refund</h3><p class="mut fs90">Weekly payments are logged in Pay or Week → Transfers. Use this for anything paid on top (like money from a sale), or money coming back to the card.</p><div class="form">${field('pay', 'date', 'Date', {type:'date'})}${field('pay', 'amount', 'Amount (€)', {money:true, ph:'400'})}${field('pay', 'note', 'What was it', {ph:'Extra payment'})}</div><div class="actions"><button class="btn strong" data-act="cardPay" data-type="payment">Log payment</button><button class="btn" data-act="cardPay" data-type="refund">Log refund</button></div></div>
@@ -341,12 +341,24 @@ function vCard(){
       ${(S.f.sch || {}).kind && (S.f.sch || {}).kind !== 'need' && cardState() && cardState().bal > 0 ? '<p class="err">Rule 3: wants never go on the card while it owes anything. Tell Rory, and pay it from the Joint account’s free money instead.</p>' : ''}
       <div class="actions"><button class="btn strong" data-act="cardSch">Add upcoming charge</button></div></div>
     ${errLine()}</section>` : '';
-
+}
+function cardLogPanel(){
   const log = sortedCardlog().reverse();
   const T = {balance:'Balance from AIB', payment:'Extra payment', refund:'Refund', scheduled:'Upcoming charge', interest:'Interest (statement)'};
-  const logHtml = log.length ? `<section class="panel"><header><h2>Card log</h2></header>${entryWeeks('card', log.filter(e => pd(e.date)).map(e => ({id: e.id, d: pd(e.date), draw: () => ({
+  return log.length ? `<section class="panel"><header><h2>Card log</h2></header>${entryWeeks('card', log.filter(e => pd(e.date)).map(e => ({id: e.id, d: pd(e.date), draw: () => ({
     what: `${T[e.type] || esc(e.type)}${e.note ? ` · ${esc(e.note)}` : ''}`, amt: `${e.type === 'payment' || e.type === 'refund' ? '−' : ''}${money(e.amount)}`,
     body: `<div class="kv"><span>Entry</span><span>${T[e.type] || esc(e.type)}</span>${e.note ? `<span>Note</span><span>${esc(e.note)}</span>` : ''}</div>${S.canWrite ? `<button class="btn small danger" data-act="cardDel" data-id="${esc(e.id)}">Delete</button>` : ''}`})})))}</section>` : '';
+}
+function vCard(){
+  const cs = cardState(), pr = project(0), s = st();
+  const extra = num(S.f.what.extra);
+  const prX = extra > 0 ? project(extra) : null;
+  const lim = num(s.cardLimit);
+  const summary = cardNowPanel(cs, pr, s, lim);
+
+  const forms = cardForms();
+
+  const logHtml = cardLogPanel();
   const dz = debts(), monthAgo = iso(addDays(today(), -28));
   const ch = dz.rows.length && (balanceAt(monthAgo) || !cardState()) ? dz.total - debtAt(monthAgo) : null;
   const allDebts = `<section class="panel"><header><h2>All debts</h2><b class="mono fs130">${money(dz.total)}</b></header>

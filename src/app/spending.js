@@ -1,4 +1,5 @@
 /* ==== purchases, what the shop really costs, what is free, our rules before buying, a purchase checked first ==== */
+const KIND = {need:'Need', planned:'Planned want', impulse:'Impulse', unknown:'Couldn’t explain'};
 function weekSpending(ws, from){ return S.spending.filter(x => inWeek(x.date || '', ws) && (!from || x.paidFrom === from)); }
 const sumAmt = arr => arr.reduce((a, x) => a + num(x.amount), 0);
 /* the shop, cigarettes and drinks: logged one by one as they happen; the system learns their real weekly amount (there are no fixed weekly budgets) */

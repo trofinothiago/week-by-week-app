@@ -13,18 +13,21 @@ const SETF = [
   ['ruleThreshold', 'Wishlist rule starts at (€)', 'Default 20'],
   ['coolHours', 'Wishlist waiting time (hours)', 'Default 48']
 ];
+function setPayday(w, v, ro){   // how often each of us is paid, and on which day
+  const W = WHO_INC[w], f = FREQ_PAY[v[W.freq]] ? v[W.freq] : 'weekly', k = W.day;
+  const freqSel = `<div class="fld"><label for="f_set_${W.freq}">${W.name} is paid</label><select id="f_set_${W.freq}" data-f="set.${W.freq}"${ro ? ' disabled' : ''}>${Object.entries(FREQ_PAY).map(([x, l]) => `<option value="${x}"${f === x ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`;
+  const daySel = f === 'weekly' ? `<div class="fld"><label for="f_set_${k}">${W.name}’s payday</label><select id="f_set_${k}" data-f="set.${k}"${ro ? ' disabled' : ''}><option value=""${!has(v[k]) ? ' selected' : ''}>Not set</option>${DAYS.map((d, i) => `<option value="${i}"${has(v[k]) && String(v[k]) === String(i) ? ' selected' : ''}>${d}</option>`).join('')}</select></div>`
+    : f === 'fortnightly' ? `<div class="fld"><label for="f_set_${W.anchor}">A recent payday <small>Any one: the rest follow every 14 days</small></label><input id="f_set_${W.anchor}" type="date" data-f="set.${W.anchor}" value="${esc(v[W.anchor] ?? '')}"${ro ? ' disabled' : ''}></div>`
+    : `<div class="fld"><label for="f_set_${W.mday}">Paid on <small>A weekend or bank holiday moves it to the working day before</small></label><select id="f_set_${W.mday}" data-f="set.${W.mday}"${ro ? ' disabled' : ''}><option value=""${!has(v[W.mday]) ? ' selected' : ''}>Not set</option>${Array.from({length: 31}, (_, i) => `<option value="${i + 1}"${String(v[W.mday]) === String(i + 1) ? ' selected' : ''}>The ${ordinal(i + 1)}</option>`).join('')}<option value="last"${v[W.mday] === 'last' ? ' selected' : ''}>The last working day</option></select></div>`;
+  return freqSel + daySel;
+}
 function vSetup(){
   const v = S.f.set || setFormFrom(st());
   const ro = !S.canWrite;
   return `<div class="stack">
   <section class="panel"><header><h2>Setup</h2></header><p class="mut">The fixed numbers of the system. Changing any of them is recorded in History and shows in that week’s report.</p>
     <div class="form">${['thiago', 'rory'].map(w => { const k = WHO_INC[w].type, cur = v[k] || WHO_INC[w].def; return `<div class="fld"><label for="f_set_${k}">${WHO_INC[w].name}’s income is <small>Changes the payday around bank holidays and the reminders</small></label><select id="f_set_${k}" data-f="set.${k}"${ro ? ' disabled' : ''}>${Object.entries(INC_TYPE).map(([x, l]) => `<option value="${x}"${cur === x ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`; }).join('')}
-${['thiago', 'rory'].map(w => { const W = WHO_INC[w], f = FREQ_PAY[v[W.freq]] ? v[W.freq] : 'weekly', k = W.day;
-        const freqSel = `<div class="fld"><label for="f_set_${W.freq}">${W.name} is paid</label><select id="f_set_${W.freq}" data-f="set.${W.freq}"${ro ? ' disabled' : ''}>${Object.entries(FREQ_PAY).map(([x, l]) => `<option value="${x}"${f === x ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`;
-        const daySel = f === 'weekly' ? `<div class="fld"><label for="f_set_${k}">${W.name}’s payday</label><select id="f_set_${k}" data-f="set.${k}"${ro ? ' disabled' : ''}><option value=""${!has(v[k]) ? ' selected' : ''}>Not set</option>${DAYS.map((d, i) => `<option value="${i}"${has(v[k]) && String(v[k]) === String(i) ? ' selected' : ''}>${d}</option>`).join('')}</select></div>`
-          : f === 'fortnightly' ? `<div class="fld"><label for="f_set_${W.anchor}">A recent payday <small>Any one: the rest follow every 14 days</small></label><input id="f_set_${W.anchor}" type="date" data-f="set.${W.anchor}" value="${esc(v[W.anchor] ?? '')}"${ro ? ' disabled' : ''}></div>`
-          : `<div class="fld"><label for="f_set_${W.mday}">Paid on <small>A weekend or bank holiday moves it to the working day before</small></label><select id="f_set_${W.mday}" data-f="set.${W.mday}"${ro ? ' disabled' : ''}><option value=""${!has(v[W.mday]) ? ' selected' : ''}>Not set</option>${Array.from({length: 31}, (_, i) => `<option value="${i + 1}"${String(v[W.mday]) === String(i + 1) ? ' selected' : ''}>The ${ordinal(i + 1)}</option>`).join('')}<option value="last"${v[W.mday] === 'last' ? ' selected' : ''}>The last working day</option></select></div>`;
-        return freqSel + daySel; }).join('')}
+${['thiago', 'rory'].map(w => setPayday(w, v, ro)).join('')}
       ${SETF.map(([k, l, h]) => { const wP = /Thiago$/.test(k) ? 'thiago' : /Rory$/.test(k) ? 'rory' : null, fP = wP && /^(income|keep)/.test(k) ? (FREQ_PAY[v[WHO_INC[wP].freq]] ? v[WHO_INC[wP].freq] : 'weekly') : null;
         if (fP) l = l.replace('per week', PER_PAY[fP]);
         if (k === 'incomeThiago' || k === 'incomeRory'){ const w = k === 'incomeThiago' ? 'thiago' : 'rory', ty = v[WHO_INC[w].type] || WHO_INC[w].def, ib = fact('illnessBenefit'); h = ty === 'welfare' ? `Social welfare, e.g. Illness Benefit · maximum ${money(factV('illnessBenefit')).replace('.00', '')} a week${ib.next && iso(today()) < ib.next.from ? `, ${money(ib.next.v).replace('.00', '')} from ${dshort(pd(ib.next.from))}` : ''}` : ty === 'salary' ? 'Take-home pay, after tax' : 'What arrives each time'; }
@@ -116,13 +119,50 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.19';
+const APP_VERSION = '2026.12.19-2';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);
   if (on && dayDiff(on, today()) <= 1) return (W.items || []).filter(x => x && x.t && !(x.id === 'sunday' && SUNDAY.every(([, at]) => since(at()))) && !(x.id === 'weather' && since((S.weather || {}).at)));
   const late = SUNDAY.filter(([, at]) => { const d = localDay(at()); return !d || dayDiff(d, today()) > 8; }).map(([n]) => n);
   return [on ? {t: `The morning check hasn’t run since ${dshort(on)}.`} : null, late.length ? {t: `Claude’s Sunday review hasn’t saved ${late.join(', ')} for over a week.`} : null].filter(Boolean);
+}
+function checkBills(add, dOK){
+  for (const b of S.bills){
+    const nm = b.name || 'A bill';
+    if (!FREQ[b.freq || 'monthly']) add('bad', 'Bills', `${nm}: unknown frequency “${b.freq}”.`);
+    if (b.active === false) continue;
+    const f = b.freq || 'monthly';
+    if (f === 'monthly' && !(num(b.dueDay) >= 1 && num(b.dueDay) <= 31)) add('bad', 'Bills', `${nm}: no due day.`);
+    if (['bimonthly', 'quarterly', 'annual', 'ndays'].includes(f) && !dOK(b.anchor)) add('bad', 'Bills', `${nm}: no date for the next payment.`);
+    if (f === 'instal' && !instCycles(b).length) add('bad', 'Bills', `${nm}: a payment plan with no period.`);
+    if (f !== 'instal' && b.id !== 'electricity' && !(num(b.amount) > 0)) add('warn', 'Bills', `${nm}: the amount is €0.`);
+    const days = (b.history || []).map(h => h.date).filter(Boolean), dup = days.filter((d, i) => days.indexOf(d) !== i);
+    if (dup.length) add('warn', 'Bills', `${nm}: paid twice on ${dshort(pd(dup[0]))} in its history.`);
+    if (b.vault && has(b.saved) && num(b.amount) > 0 && num(b.saved) > num(b.amount) * 1.05 + 1) add('warn', 'Vault', `${nm}: the Vault holds ${money(b.saved)} for a ${money(b.amount)} bill.`);
+  }
+}
+function checkPurchases(dOK, add, okNum){
+  const accOK = ['joint', 'card', 'bills', 'thiago', 'rory', 'cash'];
+  for (const x of S.spending){
+    const nm = x.what || 'A purchase';
+    if (!dOK(x.date) || !(num(x.amount) > 0)) add('bad', 'Purchases', `${nm}: missing date or amount.`);
+    else if (!accOK.includes(x.paidFrom)) add('bad', 'Purchases', `${nm} (${dshort(pd(x.date))}): unknown account “${x.paidFrom}”.`);
+    if (x.sched && !S.cardlog.some(e => e.id === x.sched)) add('warn', 'Purchases', `${nm}: its card charge is gone.`);
+  }
+  for (const e of S.cardlog){
+    if (!okNum(e.amount) || !dOK(e.date)) add('bad', 'Card', `A card entry (${e.type || '?'}) has no amount or date.`);
+    if (e.type === 'scheduled' && !e.klarna && !S.spending.some(x => x.sched === e.id)) add('warn', 'Card', `Upcoming card charge “${e.note || 'charge'}” has no purchase logged with it.`);
+  }
+}
+function checkMoves(dOK, add){
+  for (const m of S.moves){
+    if (!dOK(m.date) || !(num(m.amount) > 0)) add('bad', 'Transfers', `A move (${mvRoute(m)}) has no date or amount.`);
+    if (m.from === m.to) add('bad', 'Transfers', `A move goes from ${mvShort(m.from)} to itself.`);
+    if (m.bill && !S.bills.some(b => b.id === m.bill)) add('warn', 'Transfers', `A Vault move points to a bill that’s gone (${dshort(pd(m.date))}).`);
+    if (isAdd(m) && (!ADD_WHO[m.added.who] || !ADD_HOW[m.added.how])) add('warn', 'Transfers', `Money added on ${dshort(pd(m.date))} is missing who or where from.`);
+  }
+  for (const w of S.wise) if (!(num(w.eur) > 0) || !dOK(w.date)) add('bad', 'Wise', 'A Wise transfer has no date or amount.');
 }
 function selfCheck(){ return once('selfCheck', () => {   // cheap checks on the data, run on every open: things that don't fit, and what looks after the app
   const items = [], t = today(), add = (st2, area, txt) => items.push({st: st2, area, t: txt});
@@ -131,39 +171,11 @@ function selfCheck(){ return once('selfCheck', () => {   // cheap checks on the 
   try {
     cardIntHealth(add);
     // bills
-    for (const b of S.bills){
-      const nm = b.name || 'A bill';
-      if (!FREQ[b.freq || 'monthly']) add('bad', 'Bills', `${nm}: unknown frequency “${b.freq}”.`);
-      if (b.active === false) continue;
-      const f = b.freq || 'monthly';
-      if (f === 'monthly' && !(num(b.dueDay) >= 1 && num(b.dueDay) <= 31)) add('bad', 'Bills', `${nm}: no due day.`);
-      if (['bimonthly', 'quarterly', 'annual', 'ndays'].includes(f) && !dOK(b.anchor)) add('bad', 'Bills', `${nm}: no date for the next payment.`);
-      if (f === 'instal' && !instCycles(b).length) add('bad', 'Bills', `${nm}: a payment plan with no period.`);
-      if (f !== 'instal' && b.id !== 'electricity' && !(num(b.amount) > 0)) add('warn', 'Bills', `${nm}: the amount is €0.`);
-      const days = (b.history || []).map(h => h.date).filter(Boolean), dup = days.filter((d, i) => days.indexOf(d) !== i);
-      if (dup.length) add('warn', 'Bills', `${nm}: paid twice on ${dshort(pd(dup[0]))} in its history.`);
-      if (b.vault && has(b.saved) && num(b.amount) > 0 && num(b.saved) > num(b.amount) * 1.05 + 1) add('warn', 'Vault', `${nm}: the Vault holds ${money(b.saved)} for a ${money(b.amount)} bill.`);
-    }
+    checkBills(add, dOK);
     // purchases
-    const accOK = ['joint', 'card', 'bills', 'thiago', 'rory', 'cash'];
-    for (const x of S.spending){
-      const nm = x.what || 'A purchase';
-      if (!dOK(x.date) || !(num(x.amount) > 0)) add('bad', 'Purchases', `${nm}: missing date or amount.`);
-      else if (!accOK.includes(x.paidFrom)) add('bad', 'Purchases', `${nm} (${dshort(pd(x.date))}): unknown account “${x.paidFrom}”.`);
-      if (x.sched && !S.cardlog.some(e => e.id === x.sched)) add('warn', 'Purchases', `${nm}: its card charge is gone.`);
-    }
-    for (const e of S.cardlog){
-      if (!okNum(e.amount) || !dOK(e.date)) add('bad', 'Card', `A card entry (${e.type || '?'}) has no amount or date.`);
-      if (e.type === 'scheduled' && !e.klarna && !S.spending.some(x => x.sched === e.id)) add('warn', 'Card', `Upcoming card charge “${e.note || 'charge'}” has no purchase logged with it.`);
-    }
+    checkPurchases(dOK, add, okNum);
     // moves and money added
-    for (const m of S.moves){
-      if (!dOK(m.date) || !(num(m.amount) > 0)) add('bad', 'Transfers', `A move (${mvRoute(m)}) has no date or amount.`);
-      if (m.from === m.to) add('bad', 'Transfers', `A move goes from ${mvShort(m.from)} to itself.`);
-      if (m.bill && !S.bills.some(b => b.id === m.bill)) add('warn', 'Transfers', `A Vault move points to a bill that’s gone (${dshort(pd(m.date))}).`);
-      if (isAdd(m) && (!ADD_WHO[m.added.who] || !ADD_HOW[m.added.how])) add('warn', 'Transfers', `Money added on ${dshort(pd(m.date))} is missing who or where from.`);
-    }
-    for (const w of S.wise) if (!(num(w.eur) > 0) || !dOK(w.date)) add('bad', 'Wise', 'A Wise transfer has no date or amount.');
+    checkMoves(dOK, add);
     // weeks and money checks
     for (const [k, wk] of Object.entries(S.weeks)) for (const [id, a] of Object.entries(wk.amounts || {})) if (a && has(a.a) && !okNum(a.a)) add('bad', 'Transfers', `Week of ${dshort(pd(k))}: the real amount for ${a.n || id} isn’t a number.`);
     for (const c of S.checks){ for (const k of CHK_KEYS) if (has(c[k]) && !okNum(c[k])) add('bad', 'Money check', `The money check of ${dshort(pd(c.date))}: ${k} isn’t a number.`); if (!dOK(c.date)) add('bad', 'Money check', 'A money check has no date.'); }
@@ -246,13 +258,14 @@ function backupData(){
 async function backupDownload(){
   const dl = await appUse('downloads');
   if (!await histAll()) return;   // the whole History goes into the file
-  const data = backupData(), blob = new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'});
+  const data = backupData(), blob = new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'}); let saved = false;
   try {
-    await dl.save({filename: `Week by Week backup ${iso(today())}.json`, data: blob});
-    if (S.db && S.canWrite){ try { await S.db.doc('config/settings').update({lastBackup: iso(today()), lastBackupAt: data.savedAt}); } catch (e) {} }
+    await dl.save({filename: `Week by Week backup ${iso(today())}.json`, data: blob}); saved = true;
+    if (S.db && S.canWrite) await S.db.doc('config/settings').update({lastBackup: iso(today()), lastBackupAt: data.savedAt});
     await logChange('settings', `Backup downloaded: everything in the system on ${dlong(today())} (${S.bills.length} bills, ${S.spending.length} purchases, ${S.checks.length} money checks, ${Object.keys(S.weeks).length} weeks, ${S.changelog.length} History lines).`);
     toast('Backup saved'); render();
-  } catch (e) { if (e && e.code !== 'declined') toast(e && e.code === 'rate_limited' ? 'A save is already waiting. Try again in a moment.' : 'The backup couldn’t be saved here.'); }
+  } catch (e) { if (saved) return toast('The file is saved, but the app couldn’t note its date. Try again when the connection is back.');
+    if (e && e.code !== 'declined') toast(e && e.code === 'rate_limited' ? 'A save is already waiting. Try again in a moment.' : 'The backup couldn’t be saved here.'); }
 }
 const backupAge = () => { const d = pd(st().lastBackup); return d ? dayDiff(d, today()) : null; };
 function backupPanel(){

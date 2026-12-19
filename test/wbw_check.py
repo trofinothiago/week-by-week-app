@@ -150,6 +150,11 @@ with sync_playwright() as p:
             body = js[p:min(end_of(p), nxt)]
             if refs(n, js) - refs(n, body) <= 0: dead.append(n)
         check('code: nothing is defined that nothing uses (no dead code left behind by a change)', not dead, dead[:12])
+        # the code stays easy to change: small functions (prepAction is a list, one line per button), and no error that nobody ever hears about
+        long = [f'{n} {min(end_of(p), min([q for q in starts if q > p] or [len(js)])) - p}' for n, p in defs if js.startswith(('function', 'async function'), p) and n != 'prepAction' and min(end_of(p), min([q for q in starts if q > p] or [len(js)])) - p > 5500]
+        check('code: no function is over 5,500 characters (a screen is drawn in parts, each its own function)', not long, long[:8])
+        silent = [js[max(0, m.start() - 70):m.end()] for m in _re.finditer(r'catch\s*(?:\(\w*\))?\s*\{\s*\}', js)]
+        check('code: no error is swallowed in silence (every catch says or does something)', not silent, silent[:4])
         # CSS: every class is used, no selector twice in the same place, no styles injected from JavaScript
         css2 = _re.sub(r'/\*.*?\*/', '', css, flags=_re.S); rules = []
         def parse(block, ctx=''):

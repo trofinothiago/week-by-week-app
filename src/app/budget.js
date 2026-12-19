@@ -15,7 +15,7 @@ function commitAt(m0, opt = {}){
   }
   { const L = essentialsLearned(), by = Object.values(L.by).reduce((t, v) => t + v, 0);   // what the shop, cigarettes and drinks really cost, each on its own line: their weekly total (rounded up to €5) shared by what each really costs
     if (L.amount && by > 0) for (const [k, cat] of ESS_BUD) g[k] = L.amount * 52 / 12 * (L.by[cat] || 0) / by; }
-  if (s.holdBills && !rm.has('reserve')){ try { const f0 = flow(); g.reserve = Math.max(0, f0.tB - f0.needBills) * 52 / 12; } catch (e) {} }   // the Bills Pocket reserve for bills not in the system yet is money already promised
+  if (s.holdBills && !rm.has('reserve')){ const f0 = flow(); g.reserve = Math.max(0, f0.tB - f0.needBills) * 52 / 12; }   // the Bills Pocket reserve for bills not in the system yet is money already promised
   for (const l of S.loans){ if (rm.has('l:' + l.id)) continue; const ks = loanInst(l); if (ks.length && ks[0].d <= m1 && ks[ks.length - 1].d >= m0) g.debts += instMonthly(num(l.instalment), l.every); }
   for (const p of S.klarna.filter(x => x.paidFrom === 'joint')){ const ks = klarnaInst(p); if (ks.length && ks[0].d <= m1 && ks[ks.length - 1].d >= m0) g.debts += instMonthly(num(p.total) / ks.length, p.every === '2w' ? '2w' : 'month'); }
   const cw = num(s.cardWeekly); if (cw > 0 && !rm.has('card') && !(opt.payoff && opt.payoff < m0)) g.card = mo(cw);
@@ -95,23 +95,37 @@ function whatIfOpt(){
   const extra = num(w.monthly) > 0 ? {monthly: num(w.monthly), months: Math.max(1, Math.round(num(w.months)) || 1), start: mStart} : null;
   return {extra, remove: Object.keys(S.f.wiRm || {}).filter(k => S.f.wiRm[k]), start: mStart};
 }
-function vBudget(){
-  const s = st(), pr = project(0), base = {payoff: pr && pr.payoff};
-  const now = commitAt(monthStart(today()), base);
-  if (!(now.income > 0)) return `<div class="stack"><section class="panel"><header><h2>Budget</h2></header>${emptyBox('Add both incomes in Settings, then bills, loans and the card payment. This page then shows how much of your income is committed and how much is free, month by month.', 'goSetup', 'Open Settings')}</section></div>`;
-  const stt = commitState(now.pct), R = commitReal(monthStart(today()));
-  const head = `<section class="panel"><header><h2>This month</h2><span class="mut fs85">Income: Thiago ${money(incWeekly('thiago') * 52 / 12)} + Rory ${money(incWeekly('rory') * 52 / 12)} a month</span></header>
+function budgetNow(now, stt, R){
+  return `<section class="panel"><header><h2>This month</h2><span class="mut fs85">Income: Thiago ${money(incWeekly('thiago') * 52 / 12)} + Rory ${money(incWeekly('rory') * 52 / 12)} a month</span></header>
     <div class="bighead"><b>${pctTxt(now.pct)}</b><span>of our income is committed ${sigChip(stt)}</span><span class="mut">Free: <b class="mono">${money(now.free)}</b> a month · ${money(now.free * 12 / 52)} a week</span></div>
     <h3>Projected, the whole month</h3>${commitBar(now)}
     <h3>Real so far · ${dshort(R.a)}–${dshort(R.z)}</h3><p class="mut fs85">Our whole pay so far: <b class="mono">${money(R.got)}</b> of ${money(R.income)} · pays ticked, with what each of us keeps</p>${commitBar(R, true)}
     <p class="mut fs85">What really went out of the month’s income: bills on their dates, money put in the Vault, every purchase, loans and Klarna, the card payments, the emergency fund, and what each of us kept from the pays that came.</p>
     <p class="mut fs85">Committed means already promised: bills, Vaults, the weekly shop and cigarettes, loans, Klarna paid from the Joint account and the card payment. Under 65% is comfortable, 65–80% is tight, over 80% leaves no room for surprises. What each of you keeps is shown separately and isn’t counted as committed.</p></section>`;
-  const fr = freedoms(pr);
-  const timeline = `<section class="panel"><header><h2>The next 24 months</h2><span class="mut fs85">Hover a month for its numbers</span></header>
+}
+function budgetNext(base, now, fr){
+  return `<section class="panel"><header><h2>The next 24 months</h2><span class="mut fs85">Hover a month for its numbers</span></header>
     <div class="chartwrap">${commitTimeline(base)}</div>
     <div class="clegend fit200">${BUD.map(([k, l, col]) => `<span><i class="sw" style="--c:${col}"></i>${esc(l)}</span>`).join('')}${now.g.saving > 0 ? `<span><i class="sw" style="--c:${SAVE_BG}"></i>Emergency fund (saving)</span>` : ''}<span><i class="sw free"></i>Free</span></div>
     <h3 class="mt6">When commitments end</h3>
     ${fr.length ? `<div class="ledger">${fr.map(e => `<div class="lrow"><span class="d">${esc(fMY.format(e.d))}</span><span class="n">${esc(e.name)} <small>last payment ${dlong(e.d)}</small></span><span class="a">+${money(e.amt)}/mo</span></div>`).join('')}</div><p class="mut fs85">From then on, that money is free each month, unless you decide to put it towards something else.</p>` : '<p class="mut">Nothing is due to end in the next three years.</p>'}</section>`;
+}
+function budgetWhatIf(removable, verdict, changed, after, base, o, wi){
+  return `<section class="panel"><header><h2>What if?</h2><span class="mut fs85">Try a decision before making it</span></header>
+    <div class="form">${field('wi', 'what', 'New monthly payment for', {ph:'New sofa on finance'})}${field('wi', 'monthly', 'Per month (€)', {money:true, ph:'60'})}${field('wi', 'months', 'For how many months', {money:true, ph:'24'})}${field('wi', 'start', 'Starting', {type:'month'})}${field('wi', 'day', 'Due day of the month', {money:true, ph:'1', hint:'From the Bills Pocket'})}</div>
+    ${removable.length ? `<div class="fld"><span class="label">Or stop paying</span><div class="seg" role="group">${removable.map(([k, l]) => `<button type="button" data-act="wiToggle" data-k="${esc(k)}" aria-pressed="${!!(S.f.wiRm || {})[k]}">${esc(l)}</button>`).join('')}</div></div>` : ''}
+    ${verdict || '<p class="mut">Enter a monthly amount, or pick something to stop paying, to see the effect.</p>'}
+    ${changed ? `<h3>With this change</h3>${commitBar(after)}<div class="chartwrap">${commitTimeline({...base, extra: o.extra, remove: o.remove})}</div>` : ''}
+    ${wi.monthly || o.remove.length ? '<div class="actions"><button class="btn small" data-act="wiClear">Clear</button></div>' : ''}</section>`;
+}
+function vBudget(){
+  const s = st(), pr = project(0), base = {payoff: pr && pr.payoff};
+  const now = commitAt(monthStart(today()), base);
+  if (!(now.income > 0)) return `<div class="stack"><section class="panel"><header><h2>Budget</h2></header>${emptyBox('Add both incomes in Settings, then bills, loans and the card payment. This page then shows how much of your income is committed and how much is free, month by month.', 'goSetup', 'Open Settings')}</section></div>`;
+  const stt = commitState(now.pct), R = commitReal(monthStart(today()));
+  const head = budgetNow(now, stt, R);
+  const fr = freedoms(pr);
+  const timeline = budgetNext(base, now, fr);
   const o = whatIfOpt(), wi = S.f.wi;
   const after = commitAt(o.start, {...base, extra: o.extra, remove: o.remove});
   const before = commitAt(o.start, base);
@@ -128,12 +142,7 @@ function vBudget(){
       ${S.canWrite ? '<div class="actions"><button class="btn" data-act="wiRecord">Record this as a decision</button></div>' : ''}</div>
       ${o.extra ? newBillCheckHtml({name: S.f.wi.what || 'New payment', amount: o.extra.monthly, start: o.start, months: o.extra.months, day: num(S.f.wi.day) || 1}) : ''}`;
   }
-  const whatif = `<section class="panel"><header><h2>What if?</h2><span class="mut fs85">Try a decision before making it</span></header>
-    <div class="form">${field('wi', 'what', 'New monthly payment for', {ph:'New sofa on finance'})}${field('wi', 'monthly', 'Per month (€)', {money:true, ph:'60'})}${field('wi', 'months', 'For how many months', {money:true, ph:'24'})}${field('wi', 'start', 'Starting', {type:'month'})}${field('wi', 'day', 'Due day of the month', {money:true, ph:'1', hint:'From the Bills Pocket'})}</div>
-    ${removable.length ? `<div class="fld"><span class="label">Or stop paying</span><div class="seg" role="group">${removable.map(([k, l]) => `<button type="button" data-act="wiToggle" data-k="${esc(k)}" aria-pressed="${!!(S.f.wiRm || {})[k]}">${esc(l)}</button>`).join('')}</div></div>` : ''}
-    ${verdict || '<p class="mut">Enter a monthly amount, or pick something to stop paying, to see the effect.</p>'}
-    ${changed ? `<h3>With this change</h3>${commitBar(after)}<div class="chartwrap">${commitTimeline({...base, extra: o.extra, remove: o.remove})}</div>` : ''}
-    ${wi.monthly || o.remove.length ? '<div class="actions"><button class="btn small" data-act="wiClear">Clear</button></div>' : ''}</section>`;
+  const whatif = budgetWhatIf(removable, verdict, changed, after, base, o, wi);
   return `<div class="stack">${head}${pocketPanel()}${reviewPanel()}${timeline}${whatif}</div>`;
 }
 /* ---------- month-to-month ---------- */

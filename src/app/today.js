@@ -1,4 +1,11 @@
 /* ==== Today: what needs us now, the tiles, the To do list ==== */
+function todayHeading(AD, P){
+  const md = MODE[AD.mode], f = AD.order[AD.nowIdx], sig = signals(), L = trendLight(trendData(), sig), T = trendLines(sig);
+    const line = (cls, mark, x) => `<span class="tline ${cls}"><b class="inl">${mark}</b> ${esc(x.t)}${x.cost ? `<small>${esc(x.cost)}</small>` : ''}</span>`;
+    return `<details data-fold="today:head"${(S.eOpen || {})['today:head'] ? ' open' : ''}><summary class="ios-row"><span class="tlight ${L.st}" role="img" aria-label="${esc(L.head)}"><i class="r"></i><i class="a"></i><i class="g"></i></span><span class="txt"><b>${esc(L.head)}</b><small>${md.label} week${T.bad[0] ? ` · ${T.bad.length} thing${T.bad.length === 1 ? '' : 's'} sinking us` : ''}</small></span><span class="end">${ico('chev')}</span></summary>
+      <div class="foldbody">${L.why ? `<p class="mut">${esc(L.why)}</p>` : ''}${T.bad.map(x => line('bad', '✕', x)).join('')}${T.good.map(x => line('ok', '✓', x)).join('')}
+      <p class="mut">${P ? `Stage ${P.cur + 1} of 6 · ` : ''}Wants money this week: <b>${money(AD.allowance)}</b>${f ? ` · Focus: ${esc(f.t)}` : ''}</p><button class="btn" data-act="tab" data-to="advisor">Open the Advisor</button></div></details>`;
+}
 function vTodayIOS(){   // how much there is, the one thing to do, and the rest one tap away
   const fl = flow(), t = today(), ws = weekStartOf(t), we = addDays(ws, 6), cs = cardState(), sk = streak(), pr = project(0);
   const J = jointShow(ws), P = fl.configured ? planState() : null, known = essentialsKnown();
@@ -8,11 +15,7 @@ function vTodayIOS(){   // how much there is, the one thing to do, and the rest 
   const hero = `<section class="ios-hero"><button type="button" class="hn" data-act="tab" data-to="spending"><small>${J.now != null ? 'In the Joint now' : known ? 'Free money' : 'Joint, for the shop'}</small><b class="${big < 0 ? 'neg' : ''}">${fl.configured ? money(big) : '—'}</b><small>${!fl.configured ? 'Set up the incomes' : jointSub(J, money, `(${fWD.format(J.when || t)} ${(J.when || t).getDate()})`)}</small></button>
     <div class="hs">${stat('Card owes', cs ? m0(cs.bal) : '—', cs ? (pr && pr.payoff ? `€0 by ${fMYL.format(pr.payoff).replace(/ 20/, ' ’')}` : 'not clear yet') : 'Log it', 'debts')}${stat('Fund', m0(ef), P ? `of ${m0(P.sim.T.starter)}` : '', 'plan')}${stat('No slips', sk ? `${sk.days} day${sk.days === 1 ? '' : 's'}` : '—', keptByNo() > 0 ? `${m0(keptByNo())} kept` : 'in a row', 'rules')}</div></section>`;
   const AD = fl.configured ? advisor() : null;
-  const adv = AD ? (() => { const md = MODE[AD.mode], f = AD.order[AD.nowIdx], sig = signals(), L = trendLight(trendData(), sig), T = trendLines(sig);
-    const line = (cls, mark, x) => `<span class="tline ${cls}"><b class="inl">${mark}</b> ${esc(x.t)}${x.cost ? `<small>${esc(x.cost)}</small>` : ''}</span>`;
-    return `<details data-fold="today:head"${(S.eOpen || {})['today:head'] ? ' open' : ''}><summary class="ios-row"><span class="tlight ${L.st}" role="img" aria-label="${esc(L.head)}"><i class="r"></i><i class="a"></i><i class="g"></i></span><span class="txt"><b>${esc(L.head)}</b><small>${md.label} week${T.bad[0] ? ` · ${T.bad.length} thing${T.bad.length === 1 ? '' : 's'} sinking us` : ''}</small></span><span class="end">${ico('chev')}</span></summary>
-      <div class="foldbody">${L.why ? `<p class="mut">${esc(L.why)}</p>` : ''}${T.bad.map(x => line('bad', '✕', x)).join('')}${T.good.map(x => line('ok', '✓', x)).join('')}
-      <p class="mut">${P ? `Stage ${P.cur + 1} of 6 · ` : ''}Wants money this week: <b>${money(AD.allowance)}</b>${f ? ` · Focus: ${esc(f.t)}` : ''}</p><button class="btn" data-act="tab" data-to="advisor">Open the Advisor</button></div></details>`; })() : '';
+  const adv = AD ? todayHeading(AD, P) : '';
   const shown = S.todoAll ? rest : rest.slice(0, 4);
   const todoRow = x => { const act = x.act && x.btn && S.canWrite ? `data-act="${x.act}" data-id="${esc(x.id || '')}"` : x.to ? `data-act="tab" data-to="${x.to}"` : ''; return `<button type="button" class="ios-row" ${act}><span class="dot ${x.st}"></span><span class="txt">${esc(x.txt)}</span><span class="end">${x.act && x.btn && S.canWrite ? `<span class="tint">${esc(x.btn)}</span>` : ''}${act ? ico('chev') : ''}</span></button>`; };
   const items = billsInRange(t, we), fD = new Intl.DateTimeFormat('en-IE', {weekday: 'short'}), left = items.filter(it => !itemPaid(it)), still = left.reduce((a, it) => a + itemAmt(it), 0);

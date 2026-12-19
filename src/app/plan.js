@@ -145,6 +145,26 @@ function ladderHTML(P){
   }).join('')}</div>`;
 }
 function suggestEf(fl){ const f = Math.max(0, fl.free); if (f < 10) return f >= 5 ? 5 : 0; return Math.max(5, Math.min(25, Math.floor(f / 2 / 5) * 5)); }
+function movesStarter(P, efW, out, T, sim, fl){
+  if (!P.done.starter){
+    if (efW > 0) out.push({st:'ok', t:`Keep sending <b class="amt">${money(efW)}</b> a week to the emergency fund. The starter fund (${money(T.starter)}) is ready ${sim.starterAt ? `around <b>${dlong(sim.starterAt)}</b>` : 'once the card is clear'}.`});
+    else { const sg = suggestEf(fl); out.push({st:'warn', t: sg ? `Open an emergency fund and send <b class="amt">${money(sg)}</b> a week to it from the Joint account. At that pace the ${money(T.starter)} starter fund is ready in about ${Math.ceil(Math.max(0, T.starter - P.ef) / sg)} weeks. Enter it in Settings → Plan settings so the transfers include it.` : 'There’s no free money for an emergency fund yet. Fix the weekly plan first, then start with €5 a week. Small still counts.'}); }
+  } else if (!P.done.debt && efW > 0 && P.sim.owes){
+    const a = project(efW), b = project(0);
+    out.push({st:'ok', act:'planEfToCard', btn:`Move ${money(efW)} a week to the card`, t:`The starter fund is ready. Now move the emergency fund’s <b class="amt">${money(efW)}</b> a week to the AIB card until it’s at €0${a && a.payoff && b && b.payoff ? `: the card is clear on <b>${dlong(a.payoff)}</b> instead of ${dlong(b.payoff)}, and about ${money(Math.max(0, b.interest - a.interest))} less interest` : ''}. The fund stays as it is for real emergencies.`});
+  }
+}
+function movesDebt(P, cs, out, sim, cw, T){
+  if (!P.done.debt){
+    if (cs && cs.bal > 0) out.push({st:'idle', t:`Spare money goes to the AIB card first: it charges interest${num(st().cardApr) ? ` (${num(st().cardApr)}% APR)` : ''}. Klarna and interest-free plans just get paid on their dates. Paying them early saves nothing.`});
+    const nx = sim.ends.find(e => !e.onCard && e.w > 0 && dayDiff(today(), e.d) <= 62);
+    if (nx) out.push({st:'ok', t:`${esc(nx.name)} has its last payment on ${dlong(nx.d)}. From then, send its <b class="amt">${money(nx.w)}</b> a week to ${P.done.starter && cs && cs.bal > 0 ? 'the AIB card' : 'the emergency fund'}${nx.from === 'bills' ? ', and lower the Bills Pocket transfer by the same amount' : ''}. Don’t let it disappear into spending.`});
+  } else if (!P.done.full){
+    if (cw > 0) out.push({st:'ok', act:'planCardToEf', btn:`Send the ${money(cw)} to the emergency fund`, t:`Nothing is owed. Keep the <b class="amt">${money(cw)}</b> a week that paid the card, and send it to the emergency fund until it reaches ${money(T.full)}${sim.fullAt ? `, around <b>${dlong(sim.fullAt)}</b>` : ''}.`});
+    else out.push({st:'ok', t:`Nothing is owed. Grow the emergency fund to ${money(T.full)}${sim.fullAt ? `, around <b>${dlong(sim.fullAt)}</b>` : ''}.`});
+  } else if (!P.open) out.push({st:'idle', t:`Debts are gone and the fund is full. Investing opens when the last gates are green: ${P.gates.filter(g => !g.ok).map(g => g.t.toLowerCase()).join('; ')}.`});
+  else out.push({st:'ok', t:`Every gate is green. About <b class="amt">${money(sim.after)}</b> a week is free for the long term. Read the investing section together before the first euro goes in.`});
+}
 function planMoves(P){
   const out = [], fl = P.fl, p = PL(), sim = P.sim, efW = sim.efW, T = P.T, cw = sim.cw, cs = cardState();
   { const R = pocketReview(), T = pocketTop(); if (T) out.push({st:'bad', t: esc(pocketTopLine(T))}); if (R && R.raise > 0 && !(fl.bufBills < 0)) out.push({st:'bad', t:`The bills cost <b class="amt">${money(R.need)}</b> a week on average now, more than the ${money(R.tB)} sent: decide together, drop a bill or send ${money(R.safe)}.`}); else if (R && R.safe && R.offer) out.push({st:'warn', t:`Bills Pocket review: ${money(R.safe)} a week pays every bill on time, freeing <b class="amt">${money(R.freed)}</b> a week${R.known && R.gap > 0 ? ` (${money(R.toGap)} for the shop gap first)` : ''}${R.rest > 0 ? `; ${money(R.rest)} would go to ${PR_GOAL[R.goal]}` : ''}. Decide together in Plan → Budget.`}); }
@@ -160,22 +180,8 @@ function planMoves(P){
   { const r = latestRec(); if (r && !r.ok && !r.note) out.push({st:'bad', t:`${esc(recHeadline(r))} Log it or explain it in Week before the report goes to Rory.`}); }
   if (P.cardWants) out.push({st:'bad', t:`${P.cardWants} want${P.cardWants > 1 ? 's' : ''} went on the credit card in the last 4 weeks. Rule 3: wants never go on the card while it owes anything.`});
   if (P.slips4) out.push({st:'warn', t:`${P.slips4} slip${P.slips4 > 1 ? 's' : ''} in the last 4 weeks. Every purchase goes through “Check a purchase” on Today, and Rory hears first.`});
-  if (!P.done.starter){
-    if (efW > 0) out.push({st:'ok', t:`Keep sending <b class="amt">${money(efW)}</b> a week to the emergency fund. The starter fund (${money(T.starter)}) is ready ${sim.starterAt ? `around <b>${dlong(sim.starterAt)}</b>` : 'once the card is clear'}.`});
-    else { const sg = suggestEf(fl); out.push({st:'warn', t: sg ? `Open an emergency fund and send <b class="amt">${money(sg)}</b> a week to it from the Joint account. At that pace the ${money(T.starter)} starter fund is ready in about ${Math.ceil(Math.max(0, T.starter - P.ef) / sg)} weeks. Enter it in Settings → Plan settings so the transfers include it.` : 'There’s no free money for an emergency fund yet. Fix the weekly plan first, then start with €5 a week. Small still counts.'}); }
-  } else if (!P.done.debt && efW > 0 && P.sim.owes){
-    const a = project(efW), b = project(0);
-    out.push({st:'ok', act:'planEfToCard', btn:`Move ${money(efW)} a week to the card`, t:`The starter fund is ready. Now move the emergency fund’s <b class="amt">${money(efW)}</b> a week to the AIB card until it’s at €0${a && a.payoff && b && b.payoff ? `: the card is clear on <b>${dlong(a.payoff)}</b> instead of ${dlong(b.payoff)}, and about ${money(Math.max(0, b.interest - a.interest))} less interest` : ''}. The fund stays as it is for real emergencies.`});
-  }
-  if (!P.done.debt){
-    if (cs && cs.bal > 0) out.push({st:'idle', t:`Spare money goes to the AIB card first: it charges interest${num(st().cardApr) ? ` (${num(st().cardApr)}% APR)` : ''}. Klarna and interest-free plans just get paid on their dates. Paying them early saves nothing.`});
-    const nx = sim.ends.find(e => !e.onCard && e.w > 0 && dayDiff(today(), e.d) <= 62);
-    if (nx) out.push({st:'ok', t:`${esc(nx.name)} has its last payment on ${dlong(nx.d)}. From then, send its <b class="amt">${money(nx.w)}</b> a week to ${P.done.starter && cs && cs.bal > 0 ? 'the AIB card' : 'the emergency fund'}${nx.from === 'bills' ? ', and lower the Bills Pocket transfer by the same amount' : ''}. Don’t let it disappear into spending.`});
-  } else if (!P.done.full){
-    if (cw > 0) out.push({st:'ok', act:'planCardToEf', btn:`Send the ${money(cw)} to the emergency fund`, t:`Nothing is owed. Keep the <b class="amt">${money(cw)}</b> a week that paid the card, and send it to the emergency fund until it reaches ${money(T.full)}${sim.fullAt ? `, around <b>${dlong(sim.fullAt)}</b>` : ''}.`});
-    else out.push({st:'ok', t:`Nothing is owed. Grow the emergency fund to ${money(T.full)}${sim.fullAt ? `, around <b>${dlong(sim.fullAt)}</b>` : ''}.`});
-  } else if (!P.open) out.push({st:'idle', t:`Debts are gone and the fund is full. Investing opens when the last gates are green: ${P.gates.filter(g => !g.ok).map(g => g.t.toLowerCase()).join('; ')}.`});
-  else out.push({st:'ok', t:`Every gate is green. About <b class="amt">${money(sim.after)}</b> a week is free for the long term. Read the investing section together before the first euro goes in.`});
+  movesStarter(P, efW, out, T, sim, fl);
+  movesDebt(P, cs, out, sim, cw, T);
   if (!p.prsiOk) out.push({st:'idle', tog:'prsiOk', btn:'Done: Thiago checked', t:'Thiago: check your PRSI record on MyWelfare.ie. Each week on Illness Benefit should show a credited contribution, which counts towards the State Pension. About 15 minutes.'});
   if (!p.roryReliefOk) out.push({st:'idle', tog:'roryReliefOk', btn:'Done: Rory checked', t:'Rory: check you get tax relief on your pension. If you pay it from your own account and not through payroll, the relief isn’t automatic: claim it in Revenue myAccount. Also look on your payslip for auto-enrolment (My Future Fund).'});
   return out;
@@ -458,6 +464,36 @@ function milProfile(I){
     ['Safety net', money(P.ef).replace('.00', ''), `${P.T.ess > 0 ? (P.ef / P.T.ess).toFixed(1) : '0'} months of essentials. Goal: ${P.T.months} months.`],
     ['Habits', `${slips8} slip${slips8 === 1 ? '' : 's'} in 8 weeks`, slips8 ? 'Steady habits come before investing: a trading app is one more place for impulses.' : `No slips for ${sk ? sk.days : 0} days. That’s what makes investing safe.`]]};
 }
+function milWhen(I, start, lines, C){
+  const ctrl = `<div class="milctl">
+    <div class="fld"><span class="label">Where the money goes</span>${seg('mil', 'vehicle', [['pia', 'Personal Investment Account'], ['etf', 'ETFs on DEGIRO']])}</div>
+    ${I.workExtra > 0 ? `<div class="fld"><span class="label">Thiago back at work</span>${seg('mil', 'work', [['no', 'Not yet'], ['yes', `Yes (+${money(I.workExtra).replace('.00', '')}/month)`]])}</div>` : ''}
+    <div class="fld"><span class="label">Extra each month</span>${seg('mil', 'extra', [['0', '€0'], ['100', '+€100'], ['250', '+€250'], ['500', '+€500']])}</div></div>`;
+  return `<section class="panel"><header><h2>When could we get there?</h2><span class="mono">${money(I.monthly).replace('.00', '')} a month from ${fMYL.format(start)}</span></header>
+    ${ctrl}
+    <div class="chartwrap">${milChartSVG(lines, C)}</div>
+    <div class="gtiles three">${lines.map(l => `<div class="gt"><span class="label"><i class="sw sq" style="background:${l.c}"></i>${l.label} · ${Math.round(l.rate * 100)}% a year</span><b>${l.hit ? l.hit.getFullYear() : 'Not by ' + (start.getFullYear() + 45)}</b><small>${l.hit ? `in ${yrsTxt(start, l.hit)} of investing` : `${shortMoney(l.end)} after 45 years`}</small></div>`).join('')}</div>
+    <p class="mut fs88">In today’s money: the returns are after inflation, so €1M here buys what €1M buys now. ${(() => { const pa = fact('pia'); return I.vehicle === 'pia' ? `Personal Investment Account as announced in Budget 2027: from ${dlong(pd(pa.opens))}, up to ${money(pa.v).replace('.00', '')} a year each, the first ${money(pa.taxFree).replace('.00', '')} each tax-free, then ${pa.charge}% a year on the value above. Anything above the limit goes to an ordinary ETF account.` : `Ordinary ETFs: exit tax (${factV('exitTax')}% now${fact('exitTax').next ? `, ${fact('exitTax').next.v}% from ${dlong(pd(fact('exitTax').next.from))}` : ''}) and the ${fact('deemedDisposal').v}-year deemed disposal take about that share of the growth.`; })()} Rates checked ${dlong(pd(factsCheckedOn()))}. Over long periods world stock markets have grown about 5% a year above inflation on average, with falls of 30–50% on the way. None of these is a promise.</p></section>`;
+}
+function milRoad(P, mid, start){
+  return `<section class="panel"><header><h2>The road</h2><span class="mut fs85">Middle scenario, at today’s numbers</span></header>
+    <div class="ledger">
+      ${STAGES.slice(0, 5).map((x, i) => `<div class="lrow"><span class="d">${P.done[x.k] ? '✓' : P.when[x.k] ? esc(fMYL.format(P.when[x.k])) : '—'}</span><span class="n">${P.done[x.k] ? `<s>${esc(x.t)}</s>` : `<b>${esc(x.t)}</b>`} <small>Step ${i + 1} of the plan</small></span><span class="a"></span></div>`).join('')}
+      ${MIL_MARKS.map(k => `<div class="lrow"><span class="d">${mid.marks[k] ? esc(fMYL.format(mid.marks[k])) : '—'}</span><span class="n"><b>${k === MIL ? `The first million${mid.marks[k] ? '' : ` (after ${start.getFullYear() + 45} at this pace)`}` : `First ${shortMoney(k)} invested`}</b> <small>${k === 10000 ? 'The first one feels slow. That’s normal.' : k === 100000 ? 'The hardest one. After it, growth starts to do a real part of the work.' : k === 500000 ? 'From here the market often adds more in a year than we put in.' : k === MIL ? '' : ''}</small></span><span class="a">${shortMoney(k)}</span></div>`).join('')}
+    </div></section>`;
+}
+function milHow(){
+  return `<section class="panel"><header><h2>How we start, when the gates open</h2></header>
+    <ol class="moves">
+      <li><b>Check the gates</b> in Plan: debts at €0, 12-month emergency fund, 12 weeks without a slip, both of us agree.</li>
+      <li><b>Pick the account:</b> the Personal Investment Account if it’s open by then (tax-free up to ${money(fact('pia').taxFree).replace('.00', '')} each), otherwise ETFs on DEGIRO (${money(fact('degiro').v).replace('.00', '')} a trade on Core Selection; we work out and pay the exit tax ourselves). Thiago checks his domicile position with a tax adviser first.</li>
+      <li><b>One fund, not many:</b> a broad, low-cost world or S&P 500 index fund (UCITS). No single shares, no crypto, no trends.</li>
+      <li><b>Automatic, on payday:</b> the same amount every month, set up as a standing order, so nobody has to decide.</li>
+      <li><b>Every raise and every payment that ends goes in:</b> when Thiago works again, when a loan finishes, when a bill drops. Life stays the same size; the investment grows.</li>
+      <li><b>Never sell in a fall.</b> Look once a year, together, on the same date. The weekly report shows the total, nothing more.</li>
+    </ol>
+    <p class="mut fs85">General information, not financial advice; Claude isn’t a financial adviser. For personal advice, see a qualified adviser (MABS gives free money advice). Tax rules can change: the Personal Investment Account is expected from ${esc(dlong(pd(fact('pia').opens)))} and still has to be passed into law. Every rate used here is in Settings → Rules, re-checked every week.</p></section>`;
+}
 function vMillion(){
   if (!flow().configured) return `<div class="stack"><section class="panel">${emptyBox('Set up the incomes and bills first.', 'goSetup', 'Open Settings')}</section></div>`;
   const I = milInputs(), P = I.P, C = RC_LIVE, f = S.f.mil || {}, B = balanceSheet(), nwReal = B ? B.net : 0, nw = Math.max(0, nwReal);
@@ -473,15 +509,7 @@ function vMillion(){
     <div class="bighead"><b class="${nwReal < 0 ? 'neg' : ''}">${nwReal < 0 ? '−' : ''}${money(Math.abs(nwReal)).replace('.00', '')}</b><span>of €1,000,000 · everything we own minus everything we owe, pensions and home included${nwReal < 0 ? '. Below zero for now: the debts come first' : ''}</span></div>
     <span class="bbar tall"><i class="bgs1" style="width:${Math.max(.4, Math.min(100, nw / MIL * 100)).toFixed(2)}%"></i></span>
     <p>${P.open ? 'Every gate is green: the investing years start now.' : `The investing years start when the plan reaches step 6, around <b>${I.start ? dlong(I.start) : 'a date the plan can’t see yet'}</b>. Until then every spare euro goes to the debt and the emergency fund, because that’s what makes the million possible.`}</p></section>`;
-  const ctrl = `<div class="milctl">
-    <div class="fld"><span class="label">Where the money goes</span>${seg('mil', 'vehicle', [['pia', 'Personal Investment Account'], ['etf', 'ETFs on DEGIRO']])}</div>
-    ${I.workExtra > 0 ? `<div class="fld"><span class="label">Thiago back at work</span>${seg('mil', 'work', [['no', 'Not yet'], ['yes', `Yes (+${money(I.workExtra).replace('.00', '')}/month)`]])}</div>` : ''}
-    <div class="fld"><span class="label">Extra each month</span>${seg('mil', 'extra', [['0', '€0'], ['100', '+€100'], ['250', '+€250'], ['500', '+€500']])}</div></div>`;
-  const when = `<section class="panel"><header><h2>When could we get there?</h2><span class="mono">${money(I.monthly).replace('.00', '')} a month from ${fMYL.format(start)}</span></header>
-    ${ctrl}
-    <div class="chartwrap">${milChartSVG(lines, C)}</div>
-    <div class="gtiles three">${lines.map(l => `<div class="gt"><span class="label"><i class="sw sq" style="background:${l.c}"></i>${l.label} · ${Math.round(l.rate * 100)}% a year</span><b>${l.hit ? l.hit.getFullYear() : 'Not by ' + (start.getFullYear() + 45)}</b><small>${l.hit ? `in ${yrsTxt(start, l.hit)} of investing` : `${shortMoney(l.end)} after 45 years`}</small></div>`).join('')}</div>
-    <p class="mut fs88">In today’s money: the returns are after inflation, so €1M here buys what €1M buys now. ${(() => { const pa = fact('pia'); return I.vehicle === 'pia' ? `Personal Investment Account as announced in Budget 2027: from ${dlong(pd(pa.opens))}, up to ${money(pa.v).replace('.00', '')} a year each, the first ${money(pa.taxFree).replace('.00', '')} each tax-free, then ${pa.charge}% a year on the value above. Anything above the limit goes to an ordinary ETF account.` : `Ordinary ETFs: exit tax (${factV('exitTax')}% now${fact('exitTax').next ? `, ${fact('exitTax').next.v}% from ${dlong(pd(fact('exitTax').next.from))}` : ''}) and the ${fact('deemedDisposal').v}-year deemed disposal take about that share of the growth.`; })()} Rates checked ${dlong(pd(factsCheckedOn()))}. Over long periods world stock markets have grown about 5% a year above inflation on average, with falls of 30–50% on the way. None of these is a promise.</p></section>`;
+  const when = milWhen(I, start, lines, C);
   const lev = [
     ['Thiago back at work', withWorkL ? cmp(withWorkL, noWorkL, 'sooner') : 'Add the expected pay in Settings → Plan settings', withWork ? `${money(I.workExtra).replace('.00', '')} more a month invested (${Math.round(I.share * 100)}% of the extra pay)` : ''],
     ['€100 more a month', cmp(plus100, midL, 'sooner'), 'For example a bill cut, or a pay rise kept instead of spent'],
@@ -490,23 +518,10 @@ function vMillion(){
     ['Selling in a crash', 'can cost years', 'The biggest risk isn’t the market falling, it’s selling when it does']];
   const levers = `<section class="panel"><header><h2>What moves the date most</h2><span class="mut fs85">Middle scenario</span></header>
     <div class="ledger">${lev.map(([n, v, w]) => `<div class="lrow"><span class="d"></span><span class="n"><b>${esc(n)}</b>${w ? ` <small>${esc(w)}</small>` : ''}</span><span class="a">${esc(v)}</span></div>`).join('')}</div></section>`;
-  const road = `<section class="panel"><header><h2>The road</h2><span class="mut fs85">Middle scenario, at today’s numbers</span></header>
-    <div class="ledger">
-      ${STAGES.slice(0, 5).map((x, i) => `<div class="lrow"><span class="d">${P.done[x.k] ? '✓' : P.when[x.k] ? esc(fMYL.format(P.when[x.k])) : '—'}</span><span class="n">${P.done[x.k] ? `<s>${esc(x.t)}</s>` : `<b>${esc(x.t)}</b>`} <small>Step ${i + 1} of the plan</small></span><span class="a"></span></div>`).join('')}
-      ${MIL_MARKS.map(k => `<div class="lrow"><span class="d">${mid.marks[k] ? esc(fMYL.format(mid.marks[k])) : '—'}</span><span class="n"><b>${k === MIL ? `The first million${mid.marks[k] ? '' : ` (after ${start.getFullYear() + 45} at this pace)`}` : `First ${shortMoney(k)} invested`}</b> <small>${k === 10000 ? 'The first one feels slow. That’s normal.' : k === 100000 ? 'The hardest one. After it, growth starts to do a real part of the work.' : k === 500000 ? 'From here the market often adds more in a year than we put in.' : k === MIL ? '' : ''}</small></span><span class="a">${shortMoney(k)}</span></div>`).join('')}
-    </div></section>`;
+  const road = milRoad(P, mid, start);
   const profile = `<section class="panel"><header><h2>Our financial profile</h2><span class="chip idle">${esc(prof.label)}</span></header>
     <div class="ledger">${prof.rows.map(([n, v, w]) => `<div class="lrow"><span class="d"></span><span class="n"><b>${esc(n)}</b> <small>${esc(w)}</small></span><span class="a">${esc(v)}</span></div>`).join('')}</div>
     <p class="tip">What it means: our horizon is long (20+ years), so the money that will be invested can ride out falls, but only because the emergency fund covers 12 months first. Money needed within 5 years never goes into shares.</p></section>`;
-  const how = `<section class="panel"><header><h2>How we start, when the gates open</h2></header>
-    <ol class="moves">
-      <li><b>Check the gates</b> in Plan: debts at €0, 12-month emergency fund, 12 weeks without a slip, both of us agree.</li>
-      <li><b>Pick the account:</b> the Personal Investment Account if it’s open by then (tax-free up to ${money(fact('pia').taxFree).replace('.00', '')} each), otherwise ETFs on DEGIRO (${money(fact('degiro').v).replace('.00', '')} a trade on Core Selection; we work out and pay the exit tax ourselves). Thiago checks his domicile position with a tax adviser first.</li>
-      <li><b>One fund, not many:</b> a broad, low-cost world or S&P 500 index fund (UCITS). No single shares, no crypto, no trends.</li>
-      <li><b>Automatic, on payday:</b> the same amount every month, set up as a standing order, so nobody has to decide.</li>
-      <li><b>Every raise and every payment that ends goes in:</b> when Thiago works again, when a loan finishes, when a bill drops. Life stays the same size; the investment grows.</li>
-      <li><b>Never sell in a fall.</b> Look once a year, together, on the same date. The weekly report shows the total, nothing more.</li>
-    </ol>
-    <p class="mut fs85">General information, not financial advice; Claude isn’t a financial adviser. For personal advice, see a qualified adviser (MABS gives free money advice). Tax rules can change: the Personal Investment Account is expected from ${esc(dlong(pd(fact('pia').opens)))} and still has to be passed into law. Every rate used here is in Settings → Rules, re-checked every week.</p></section>`;
+  const how = milHow();
   return `<div class="stack">${head}${when}${levers}${road}${profile}${how}</div>`;
 }

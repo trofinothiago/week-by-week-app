@@ -100,10 +100,8 @@ function monthStatement(r){
     </div>
     <p class="mut fs85">Moves between our own accounts (Vaults, the emergency fund, AIB savings, paying the card) don’t count: the money is still ours. Money each of us keeps personally isn’t counted either. Money in includes the interest the savings account pays, after DIRT.</p>`;
 }
-function vBalance(){
-  const B = balanceSheet(), C = RC_LIVE;
-  if (!B) return `<div class="stack"><section class="panel"><header><h2>Where we stand</h2></header>${emptyBox('The balance is built from the weekly money check: what is in each account and what the card owes. Do the first money check in Week and this page fills in.', '', '')}<div class="actions"><button class="btn strong" data-act="tab" data-to="week">Do the money check</button></div></section></div>`;
-  const head = `<section class="panel"><header><h2>Where we stand</h2><span class="mut fs85">From the money check of ${dlong(B.d)}${B.age > 7 ? ` <span class="chip warn">${B.age} days old</span>` : ''}</span></header>
+function balNow(B, C){
+  return `<section class="panel"><header><h2>Where we stand</h2><span class="mut fs85">From the money check of ${dlong(B.d)}${B.age > 7 ? ` <span class="chip warn">${B.age} days old</span>` : ''}</span></header>
     <div class="bighead"><b class="${B.shared < 0 ? 'neg' : 'pos'}">${B.shared < 0 ? '−' : ''}${money(Math.abs(B.shared))}</b><span>${B.shared < 0 ? 'our accounts minus our debts: we owe more than we have' : 'our accounts minus our debts'}</span></div>
     ${balanceBars(B, C)}
     <div class="two">
@@ -113,23 +111,34 @@ function vBalance(){
     ${B.hasLong ? `<h3>Long-term</h3>${ledgerList(B.longOwn.map(x => ({...x, n: `${x.n} (own)`})).concat(B.longOwe.map(x => ({...x, n: `${x.n} (owe)`, v: -x.v}))), B.net - B.shared, 'Long-term, own minus owe')}<p class="mut fs90">Everything together, long-term included: <b class="mono">${money(B.net)}</b>. Pensions and the home can’t pay a bill this month, so the number at the top leaves them out.</p>` : ''}
     <p class="tip">Of the ${money(B.ownS)} in our accounts, <b>${money(B.promised)}</b> is already promised (bills, Vaults, the card payment)${B.safety ? ` and <b>${money(B.safety)}</b> is the emergency fund` : ''}. Truly free to use: <b>${money(Math.max(0, B.ownS - B.promised - B.safety))}</b>.</p>
     ${B.age > 7 ? '<div class="actions"><button class="btn" data-act="tab" data-to="week">Update with a money check</button></div>' : ''}</section>`;
-  const r = monthResult(today()), six = sixResults();
-  const month = `<section class="panel"><header><h2>This month</h2><span class="mut fs85">Money in against money out</span></header>${monthStatement(r)}</section>`;
-  const ss = sharedSeries(), last = ss.future[ss.future.length - 1];
-  const past = `<section class="panel"><header><h2>Before, now and next</h2><span class="mut fs85">Our shared money: accounts minus debts</span></header>
+}
+function balPast(six, C, ss, B, last){
+  return `<section class="panel"><header><h2>Before, now and next</h2><span class="mut fs85">Our shared money: accounts minus debts</span></header>
     <h3>Each month’s result</h3><div class="chartwrap">${resultColsSVG(six.map(x => ({a: x.a, v: x.v, proj: x.proj})), C)}</div><p class="mut fs85">Green: more came in than went out. Red: the month ended in the red. * projected to the end of the month.</p>
     ${(() => { const st6 = Array.from({length: 6}, (_, i) => monthStats(new Date(today().getFullYear(), today().getMonth() - 5 + i, 1), null)), svg = debtMonthsSVG(st6); return svg ? `<h3>Debt at the end of each month</h3><div class="chartwrap">${svg}</div>
       <div class="clegend fit140"><span><i class="sw c-s4"></i>All debts</span><span><i class="sw c-s5"></i>AIB card</span></div>` : ''; })()}
     <h3>Where it’s heading</h3>${ss.past.length + ss.future.length >= 2 ? `<div class="chartwrap">${lineChartSVG(ss.past.length ? ss.past : [{d: today(), v: B.shared}], ss.future, C, {label: 'Shared money over time', color: C.s1, endLabel: last ? shortMoney(last.v) : ''})}</div>
       <p class="mut fs85">The solid line is from our money checks. The faint line follows the plan: debts paid down, then the emergency fund growing. It assumes the free money each week gets spent.</p>` : '<p class="mut">Two money checks draw the line.</p>'}
     ${(() => { if (!flow().configured) return ''; const ms = planMilestones(planState()).slice(0, 5); return ms.length ? `<div class="ledger">${ms.map(m => `<div class="lrow"><span class="d">${esc(fMYL.format(m.d))}</span><span class="n">${esc(m.t)}</span><span class="a"></span></div>`).join('')}</div>` : ''; })()}</section>`;
+}
+function balLong(){
   const f = S.f.as || {};
-  const longForm = foldQuiet(S.assets.length > 0, !!(f.name || f.value) || S.errAt === 'as', `＋ Long-term things <span class="mut">· the home, pensions, money abroad</span>`, `<section class="panel"><header><h2>Long-term things</h2><span class="mut fs85">Optional. Update them a few times a year.</span></header>
+  return foldQuiet(S.assets.length > 0, !!(f.name || f.value) || S.errAt === 'as', `＋ Long-term things <span class="mut">· the home, pensions, money abroad</span>`, `<section class="panel"><header><h2>Long-term things</h2><span class="mut fs85">Optional. Update them a few times a year.</span></header>
     <p class="mut">The home and the mortgage, Rory’s pension, money in Nubank or your personal accounts. They change the full picture but not the weekly plan.</p>
     ${S.assets.length ? `<div class="ledger">${S.assets.slice().sort((a, b) => (a.side > b.side) - (a.side < b.side) || num(b.value) - num(a.value)).map(a => `<div class="lrow"><span class="d">${a.side === 'own' ? 'Own' : 'Owe'}</span><span class="n">${esc(a.name)} <small>${esc(ASSET_KIND[a.kind] || 'Other')} · ${dlong(pd(a.date))}</small></span><span class="a">${money(a.value)} ${S.canWrite ? `<button class="btn small danger" data-act="asDel" data-id="${esc(a.id)}">Delete</button>` : ''}</span></div>`).join('')}</div>` : ''}
     ${S.canWrite ? `<div class="formbox"><h3>Add or update one</h3><div class="form">${field('as', 'name', 'What', {ph: 'Rory’s pension'})}${field('as', 'kind', 'Type', {select: Object.entries(ASSET_KIND)})}${field('as', 'value', 'Value or balance (€)', {money: true, ph: '8400'})}${field('as', 'date', 'As of', {type: 'date'})}</div>
       <div class="fld"><span class="label">Is it something we own or owe?</span>${seg('as', 'side', [['own', 'We own it'], ['owe', 'We owe it']])}</div>
       ${formEnd(S.errAt === 'as', 'asSave', 'Save')}<p class="mut fs85">Same name again updates it. The car, the TV and other things we use aren’t counted: they lose value and can’t pay a bill.</p></div>` : ''}</section>`);
+}
+function vBalance(){
+  const B = balanceSheet(), C = RC_LIVE;
+  if (!B) return `<div class="stack"><section class="panel"><header><h2>Where we stand</h2></header>${emptyBox('The balance is built from the weekly money check: what is in each account and what the card owes. Do the first money check in Week and this page fills in.', '', '')}<div class="actions"><button class="btn strong" data-act="tab" data-to="week">Do the money check</button></div></section></div>`;
+  const head = balNow(B, C);
+  const r = monthResult(today()), six = sixResults();
+  const month = `<section class="panel"><header><h2>This month</h2><span class="mut fs85">Money in against money out</span></header>${monthStatement(r)}</section>`;
+  const ss = sharedSeries(), last = ss.future[ss.future.length - 1];
+  const past = balPast(six, C, ss, B, last);
+  const longForm = balLong();
   return `<div class="stack">${head}${month}${past}${longForm}</div>`;
 }
 async function asSave(){

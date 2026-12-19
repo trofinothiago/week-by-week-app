@@ -333,9 +333,37 @@ function cmpPlanForm(c, k, i, n){
     <div class="form">${top}${field(f, 'feats', 'What it includes', {ph: c.kind === 'energy' ? 'Smart tariff, green' : 'Music, TV+, 200GB', hint: 'commas between'})}</div>
     <details${open ? ' open' : ''}><summary class="mut">${c.kind === 'energy' ? 'Discount length, fees, lock-in' : 'Promo price, fees, lock-in, free trial'}</summary><div class="form mt8">${more}</div></details></div>`;
 }
+function cmpUseBox(c, kind, f){
+  const svc = cmpServices(c); if (!svc.length) return `<p class="mut fs88">Write what each ${kind === 'energy' ? 'offer' : 'plan'} includes (commas between): then rate how much we use each thing.</p>`;
+      return `<h3>How much do we use each one?</h3><p class="mut fs88">Be honest: a bundle is only worth it for what we really use. “We need it”: a plan without it is a no. “Never”: paying more for it is a no. Rory reads this.</p>
+      ${svc.map((x, i) => { const lvl = (f.use || {})[x.key]; return `<div class="cmpuse"><div class="cmph"><b>${esc(x.name)}</b>${x.sizes.length ? `<span class="mut">${esc(x.sizes.map(z => z.size).join(' · '))}</span>` : ''}</div><div class="seg" role="group">${Object.entries(CMP_USE).map(([k2, l]) => `<button type="button" data-act="cmpUse" data-k="${esc(x.key)}" data-v="${k2}" aria-pressed="${lvl === k2}">${l}</button>`).join('')}</div>${x.sizes.length > 1 && lvl && lvl !== 'never' ? `<div class="fld"><label for="f_cmpmin_${i}">We need at least</label><select id="f_cmpmin_${i}" data-f="cmpmin.${esc(x.key)}"><option value="">Any size</option>${x.sizes.map(z => `<option value="${z.gb}"${String((S.f.cmpmin || {})[x.key]) === String(z.gb) ? ' selected' : ''}>${esc(z.size)}</option>`).join('')}</select></div>` : ''}</div>`; }).join('')}`;
+}
+function cmpFormPanel(f, c, kind, today0){
+  return `<section class="panel" id="cmpPanel"><header><h2>${f._id ? esc(c.name || 'Comparison') : 'New comparison'}</h2><button class="btn small" data-act="cmpClose">Close</button></header>
+    <div class="fld"><span class="label">What are we comparing?</span>${seg('cmp', 'kind', Object.entries(CMP_KIND))}<small class="mut">${esc(CMP_KIND_LONG[kind])}</small></div>
+    <div class="form">${field('cmp', 'name', kind === 'energy' ? 'Name' : 'Product', {ph: kind === 'energy' ? 'Electricity from May' : 'Apple One'})}
+      ${kind !== 'energy' ? `${field('cmp', 'users', 'How many of us will use it', {select: [['1', '1'], ['2', '2']]})}${field('cmp', 'account', 'Paid from', {select: [['bills', 'Bills Pocket'], ['card', 'AIB card'], ['joint', 'Joint account']]})}` : ''}
+      ${field('cmp', 'start', kind === 'energy' ? 'Switch on' : 'Start on', {type: 'date'})}
+      ${kind !== 'energy' ? field('cmp', 'day', 'Charged on day', {money: true, ph: '25', hint: 'of the month'}) : ''}
+      ${field('cmp', 'leaveFee', kind === 'energy' ? 'Exit fee to leave now (€)' : 'Cost to leave what we have (€)', {money: true, ph: '0'})}</div>
+    ${today0}
+    <h3>${kind === 'energy' ? 'Offers' : 'Plans'}</h3>
+    ${(f.plans || []).map((k, i) => cmpPlanForm(c, k, i, f.plans.length)).join('')}
+    ${S.canWrite ? `<div class="actions"><button class="btn" data-act="cmpPlanAdd">${kind === 'energy' ? 'Add an offer' : 'Add a plan'}</button></div>` : ''}
+    ${cmpUseBox(c, kind, f)}
+    ${errLine()}
+    ${S.canWrite ? `<div class="actions"><button class="btn strong" data-act="cmpSave">Save</button>${f._id ? `<button class="btn danger" data-act="cmpDel" data-id="${esc(f._id)}">${S.confirmCmpD === f._id ? 'Tap again: delete it' : 'Delete comparison'}</button>` : ''}</div>${f._id && S.confirmCmpD === f._id ? `<p class="cmpdelnote">${esc(cmpDelNote(S.compare.find(x => x.id === f._id) || {}))}</p>` : ''}` : ''}</section>`;
+}
+function cmpAnswerPanel(E, c, kind){
+  return !E ? '' : `<section class="panel" id="cmpResult"><header><h2>Which one?</h2><span class="mut fs85">Tested against our money today</span></header>
+    <div class="verdict ${E.rec.st}"><h3>${CMP_ICON[E.rec.st]} ${esc(E.rec.h)}</h3>${E.rec.t ? `<p>${esc(E.rec.t)}</p>` : ''}${c.applied ? `<p>Applied on ${dlong(pd(c.applied.on))}: ${esc(((c.plans || []).find(p => p.id === c.chosen) || {}).name || '')}.</p>` : ''}</div>
+    ${cmpDecideBox(c, E)}
+    ${E.rows.map(r => cmpCard(c, E, r)).join('')}
+    <p class="mut fs85">Each plan gets the test a new bill gets: income promised (under 65% comfortable, 65–80% tight, over 80% no), “No new bills” on the Budget page, the Bills Pocket played day by day for 13 weeks and its review, the shop gap, days of card debt, this week’s mode and our rules. ${kind === 'energy' ? 'Each offer is priced with our real kWh and its discount for as long as it lasts. “We both agree: apply it” sets the new rates from the switch date, so the electricity forecast and the bill follow them, and records it in History; Undo takes it back.' : 'A yearly plan is only a yes if the Vault can save it in time, and never on the card while it owes. Promo prices are shown, but the answer uses the real price. “We both agree: apply it” adds the bill from its first charge and ends the bills it replaces from the start date (their history stays), and records it in History; Undo takes it all back.'}</p></section>`;
+}
 function vCompare(){
   const f = S.f.cmp, list = S.compare.slice().sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-  const rowOf = d => { let E = null; try { E = cmpEval(cmpSaved(d)); } catch (e) {} const st2 = d.status === 'applied' ? 'ok' : E ? E.rec.st : 'idle';
+  const rowOf = d => { let E = null; try { E = cmpEval(cmpSaved(d)); } catch (e) { console.error(e); } const st2 = d.status === 'applied' ? 'ok' : E ? E.rec.st : 'idle';
     const pick = d.status === 'applied' ? `Applied: ${((d.plans || []).find(p => p.id === d.chosen) || {}).name || 'a plan'}` : E && E.best && E.rec.st !== 'bad' ? `Best: ${E.best.p.name}` : E && E.rec.st === 'bad' ? 'None for now' : 'No prices yet';
     const del = S.confirmCmpD === d.id;
     return `<div class="cmprow"><button type="button" class="ios-row" data-act="cmpOpen" data-id="${esc(d.id)}"><span class="dot ${st2}"></span><span class="txt">${esc(d.name || 'Comparison')}<small>${esc(CMP_KIND[d.kind] || 'Subscription')} · ${(d.plans || []).length} ${d.kind === 'energy' ? 'offer' : 'plan'}${(d.plans || []).length === 1 ? '' : 's'}${d.status === 'applied' && d.applied ? ` · applied ${dshort(pd(d.applied.on))}` : ''}</small><span class="ios-pill ${st2} cmppick">${esc(String(pick).slice(0, 30))}</span></span><span class="end">${ico('chev')}</span></button>${S.canWrite ? `<button type="button" class="cmpdel${del ? ' on' : ''}" data-act="cmpDel" data-id="${esc(d.id)}" aria-label="Delete the comparison ${esc(d.name || '')}">${del ? 'Delete' : ico('trash')}</button>` : ''}</div>${del ? `<p class="cmpdelnote">${esc(cmpDelNote(d))}</p>` : ''}`; };
@@ -347,27 +375,8 @@ function vCompare(){
   const removable = activeBills().filter(b => monthlyEq(b) > 0 && b.id !== 'electricity');
   const today0 = kind === 'energy' ? (() => { const U = enUse(), T = EN().tariff; return `<p class="mut fs88">Priced with our real use: ${U.perDay.toFixed(1)} kWh a day (${Math.round(U.year).toLocaleString('en-IE')} kWh a year), ${Math.round(U.mix.day * 100)}% day, ${Math.round(U.mix.night * 100)}% night, ${Math.round(U.mix.peak * 100)}% peak, from the bills and readings. Now: ${esc(T.supplier || 'our tariff')}, about ${money(E ? E.now.monthly : 0)} a month${T.contractEnd ? `; the contract runs to ${dlong(pd(T.contractEnd))}` : ''}. Each offer is compared over its first 12 months, with its discount for as long as it lasts.</p>`; })()
     : `<div class="fld"><span class="label">It would replace</span>${removable.length ? `<div class="seg" role="group">${removable.map(b => `<button type="button" data-act="cmpRm" data-id="${esc(b.id)}" aria-pressed="${!!(f.rm || {})[b.id]}">${esc(b.name)} ${esc(money(monthlyEq(b)).replace('.00', ''))}</button>`).join('')}</div>` : ''}<small class="mut">Pick what it takes the place of; nothing if it’s new. Now: ${esc(E ? E.now.label : '')}${E && E.now.monthly > 0 ? `, ${money(E.now.monthly)} a month` : ''}.</small></div>`;
-  const form = `<section class="panel" id="cmpPanel"><header><h2>${f._id ? esc(c.name || 'Comparison') : 'New comparison'}</h2><button class="btn small" data-act="cmpClose">Close</button></header>
-    <div class="fld"><span class="label">What are we comparing?</span>${seg('cmp', 'kind', Object.entries(CMP_KIND))}<small class="mut">${esc(CMP_KIND_LONG[kind])}</small></div>
-    <div class="form">${field('cmp', 'name', kind === 'energy' ? 'Name' : 'Product', {ph: kind === 'energy' ? 'Electricity from May' : 'Apple One'})}
-      ${kind !== 'energy' ? `${field('cmp', 'users', 'How many of us will use it', {select: [['1', '1'], ['2', '2']]})}${field('cmp', 'account', 'Paid from', {select: [['bills', 'Bills Pocket'], ['card', 'AIB card'], ['joint', 'Joint account']]})}` : ''}
-      ${field('cmp', 'start', kind === 'energy' ? 'Switch on' : 'Start on', {type: 'date'})}
-      ${kind !== 'energy' ? field('cmp', 'day', 'Charged on day', {money: true, ph: '25', hint: 'of the month'}) : ''}
-      ${field('cmp', 'leaveFee', kind === 'energy' ? 'Exit fee to leave now (€)' : 'Cost to leave what we have (€)', {money: true, ph: '0'})}</div>
-    ${today0}
-    <h3>${kind === 'energy' ? 'Offers' : 'Plans'}</h3>
-    ${(f.plans || []).map((k, i) => cmpPlanForm(c, k, i, f.plans.length)).join('')}
-    ${S.canWrite ? `<div class="actions"><button class="btn" data-act="cmpPlanAdd">${kind === 'energy' ? 'Add an offer' : 'Add a plan'}</button></div>` : ''}
-    ${(() => { const svc = cmpServices(c); if (!svc.length) return `<p class="mut fs88">Write what each ${kind === 'energy' ? 'offer' : 'plan'} includes (commas between): then rate how much we use each thing.</p>`;
-      return `<h3>How much do we use each one?</h3><p class="mut fs88">Be honest: a bundle is only worth it for what we really use. “We need it”: a plan without it is a no. “Never”: paying more for it is a no. Rory reads this.</p>
-      ${svc.map((x, i) => { const lvl = (f.use || {})[x.key]; return `<div class="cmpuse"><div class="cmph"><b>${esc(x.name)}</b>${x.sizes.length ? `<span class="mut">${esc(x.sizes.map(z => z.size).join(' · '))}</span>` : ''}</div><div class="seg" role="group">${Object.entries(CMP_USE).map(([k2, l]) => `<button type="button" data-act="cmpUse" data-k="${esc(x.key)}" data-v="${k2}" aria-pressed="${lvl === k2}">${l}</button>`).join('')}</div>${x.sizes.length > 1 && lvl && lvl !== 'never' ? `<div class="fld"><label for="f_cmpmin_${i}">We need at least</label><select id="f_cmpmin_${i}" data-f="cmpmin.${esc(x.key)}"><option value="">Any size</option>${x.sizes.map(z => `<option value="${z.gb}"${String((S.f.cmpmin || {})[x.key]) === String(z.gb) ? ' selected' : ''}>${esc(z.size)}</option>`).join('')}</select></div>` : ''}</div>`; }).join('')}`; })()}
-    ${errLine()}
-    ${S.canWrite ? `<div class="actions"><button class="btn strong" data-act="cmpSave">Save</button>${f._id ? `<button class="btn danger" data-act="cmpDel" data-id="${esc(f._id)}">${S.confirmCmpD === f._id ? 'Tap again: delete it' : 'Delete comparison'}</button>` : ''}</div>${f._id && S.confirmCmpD === f._id ? `<p class="cmpdelnote">${esc(cmpDelNote(S.compare.find(x => x.id === f._id) || {}))}</p>` : ''}` : ''}</section>`;
-  const res = !E ? '' : `<section class="panel" id="cmpResult"><header><h2>Which one?</h2><span class="mut fs85">Tested against our money today</span></header>
-    <div class="verdict ${E.rec.st}"><h3>${CMP_ICON[E.rec.st]} ${esc(E.rec.h)}</h3>${E.rec.t ? `<p>${esc(E.rec.t)}</p>` : ''}${c.applied ? `<p>Applied on ${dlong(pd(c.applied.on))}: ${esc(((c.plans || []).find(p => p.id === c.chosen) || {}).name || '')}.</p>` : ''}</div>
-    ${cmpDecideBox(c, E)}
-    ${E.rows.map(r => cmpCard(c, E, r)).join('')}
-    <p class="mut fs85">Each plan gets the test a new bill gets: income promised (under 65% comfortable, 65–80% tight, over 80% no), “No new bills” on the Budget page, the Bills Pocket played day by day for 13 weeks and its review, the shop gap, days of card debt, this week’s mode and our rules. ${kind === 'energy' ? 'Each offer is priced with our real kWh and its discount for as long as it lasts. “We both agree: apply it” sets the new rates from the switch date, so the electricity forecast and the bill follow them, and records it in History; Undo takes it back.' : 'A yearly plan is only a yes if the Vault can save it in time, and never on the card while it owes. Promo prices are shown, but the answer uses the real price. “We both agree: apply it” adds the bill from its first charge and ends the bills it replaces from the start date (their history stays), and records it in History; Undo takes it all back.'}</p></section>`;
+  const form = cmpFormPanel(f, c, kind, today0);
+  const res = cmpAnswerPanel(E, c, kind);
   return `<div class="stack">${intro}${form}${res}</div>`;
 }
 async function cmpSave(quiet){

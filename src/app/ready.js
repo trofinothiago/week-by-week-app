@@ -169,29 +169,28 @@ function prepPower(){
   return {wh, use: Math.round(use), w, hours: Math.round(use / w), days: Math.round(use / (w * h + phones) * 10) / 10, h, yearly: Math.round(num(s.standby) * 12)};
 }
 /* ---------- the screen ---------- */
-function vReady(){
-  const P = prepNow(), cp = cashPlan(), al = prepAlerts(), why = prepWhy(), cfg = PC(), exp = prepExpiring(30), pw = prepPower(), t = today(), here = placeNow();
-  const chk = cfg.checkedAt ? dayDiff(localDay(cfg.checkedAt), t) : null, G = prepGate();
-  const nowRow = (n, sub, end) => { const o = n ? prepOpen(n, G) : null, ok = n ? o.ok : cp.open; return `<div class="ios-row"><span class="dot ${ok ? 'ok' : 'idle'}"></span><span class="txt">${n ? esc(PREP_STAGE[n].n) : 'Cash at home'}<small>${esc(sub || o.t)}</small></span><span class="end">${end}</span></div>`; };
-  const now = `<section class="ios-sec"><h2>What we can do now <small>${G.spend ? 'the money allows it' : 'free steps only'}</small></h2><div class="ios-list">
+function readyNow(G, nowRow, cp){
+  return `<section class="ios-sec"><h2>What we can do now <small>${G.spend ? 'the money allows it' : 'free steps only'}</small></h2><div class="ios-list">
     ${[1, 2, 3, 4].filter(n => prepStage(n).pct < 100).map(n => nowRow(n, '', n === 1 ? `${prepStage(1).L.filter(x => prepFrac(x) >= 1).length} of ${prepStage(1).L.length}` : `≈ ${m0(prepStage(n).left)}`)).join('')}
     ${cp.have < cp.tgt - .005 ? nowRow(0, cp.open ? `${m0(cp.amt)} every ${cp.every} weeks` : `waits: ${cp.wait[0].s}`, `${m0(cp.have)} of ${m0(cp.tgt)}`) : ''}
   </div><p class="mut fs85 tnote">Ready follows the money: the bills, the shop and the card come first (decided together, 13 Nov 2026).</p></section>`;
-  const head = `<section class="panel"><header><h2>Ready for emergencies</h2><span class="mut fs85">For the two of us · ${esc(cfg.county)}</span></header>
+}
+function readyHead(cfg, P, cp){
+  return `<section class="panel"><header><h2>Ready for emergencies</h2><span class="mut fs85">For the two of us · ${esc(cfg.county)}</span></header>
     <div class="verdict ${P.pct72 >= 100 ? 'ok' : P.pct72 >= 50 ? 'warn' : 'idle'}"><h3>${P.pct72 >= 100 ? '✓ We can manage 72 hours on our own' : `${P.pct72}% ready for 72 hours`}</h3><p>Working on: <b>${esc(PREP_STAGE[P.cur.n].n)}</b> (${P.cur.pct}%). ${esc(PREP_STAGE[P.cur.n].why)}</p></div>
     <div class="kv">${P.stages.map(s => `<span>${esc(PREP_STAGE[s.n].n)}<small>${s.left > .5 ? `about ${money(s.left)} still to buy` : s.n === 1 ? 'free' : 'all bought'}</small></span><span>${s.pct}%</span>`).join('')}<span>Cash at home<small>part of the emergency fund</small></span><span>${money(cp.have)} of ${money(cp.tgt)}</span></div>
     <p class="mut fs85">${prepAgreed() ? `✓ Rory agreed to this plan${(cfg.agreed || {}).on ? ` on ${dshort(pd(cfg.agreed.on))}` : ''}.` : 'Rory hasn’t agreed to this plan yet: the cash steps wait for him.'} Buying the kit goes one step at a time, from money that’s really free; big items go on the wishlist.</p>
     ${prepAgreeBox()}</section>`;
+}
+function readyNews(chk, cfg, al, here){
   const lvlDot = l => l === 'act' ? 'bad' : l === 'watch' ? 'warn' : 'idle';
-  const news = `<section class="panel"><header><h2>What’s happening</h2><span class="mut fs85">${chk == null ? 'Not checked yet' : `News checked ${chk === 0 ? 'today' : chk === 1 ? 'yesterday' : `${chk} days ago`}${chk <= 1 ? ` at ${fHM.format(new Date(cfg.checkedAt))}` : ''}`}</span></header>
+  return `<section class="panel"><header><h2>What’s happening</h2><span class="mut fs85">${chk == null ? 'Not checked yet' : `News checked ${chk === 0 ? 'today' : chk === 1 ? 'yesterday' : `${chk} days ago`}${chk <= 1 ? ` at ${fHM.format(new Date(cfg.checkedAt))}` : ''}`}</span></header>
     ${al.length ? `<div class="ledger">${al.slice(0, 8).map(a => `<div class="lrow"><span class="d"><span class="dot ${lvlDot(a.level)}"></span> ${esc(PREP_LVL[a.level] || 'Background')}${(a.country || HOME) !== HOME ? ` · ${esc(PLACES[a.country].name)}` : ''}${a.date ? ` · ${prepDate(a.date)}` : ''}</span><span class="n"><b>${esc(a.t)}</b>${a.when ? `<small><b>${esc(a.when)}</b></small>` : ''}${a.what ? `<small class="prewrap">${esc(a.what)}</small>` : ''}<small>${prepSrc(a.url)}</small></span></div>`).join('')}</div>` : `<p class="mut">No official warning for ${esc(cfg.county)} or Ireland${here.home ? '' : ` or ${esc(here.name)}`} right now.</p>`}
     ${cfg.summary ? `<p class="fs92">${esc(cfg.summary)}</p>` : ''}
     ${(S.weather || {}).at ? `<p class="mut fs85">Weather: ${wxAlerts().some(a => a.level !== 'info' && prepLive(a)) ? '' : `no warning for ${esc(cfg.county)}. `}Met Éireann’s own warnings, read every 30 minutes; orange and red ones reach Thiago’s phone.</p>` : ''}</section>`;
-  const whyP = `<section class="panel"><header><h2>Why the warnings</h2><span class="mut fs85">Official sources, and centre-right news backed by them</span></header>
-    ${why.length ? `<div class="ledger">${why.slice(0, 10).map(a => `<div class="lrow"><span class="d">${a.date ? prepDate(a.date) : ''}</span><span class="n"><b>${esc(a.t)}</b>${a.what ? `<small>${esc(a.what)}</small>` : ''}<small>${prepSrc(a.url)}</small></span></div>`).join('')}</div>` : '<p class="mut">Nothing saved yet.</p>'}</section>`;
-  const stages = [1, 2, 3, 4].map(n => prepStageHTML(n)).join('');
-  const cash = prepCashHTML(cp);
-  const sl = `<section class="panel"><header><h2>Starlink and power</h2><span class="mut fs85">Internet when the broadband and the grid are down</span></header>
+}
+function readyStarlink(cfg, pw){
+  return `<section class="panel"><header><h2>Starlink and power</h2><span class="mut fs85">Internet when the broadband and the grid are down</span></header>
     <div class="kv"><span>Dish<small>uses 20–40 W, runs on a 100 W USB-C source</small></span><span>Starlink Mini ${money(cfg.starlink.kit)}</span>
     <span>Plan<small>low-speed, for messages and news; switch to Roam (from ${money(cfg.starlink.roam)} a month) only when we need it</small></span><span>Standby Mode, about ${money(cfg.starlink.standby)} a month</span>
     <span>Power<small>LiFePO4 battery, Irish plug, about ${pw.wh} Wh</small></span><span>Power station</span>
@@ -200,6 +199,19 @@ function vReady(){
     <span>First year<small>kit and power station once, then the plan each month</small></span><span>about ${money(num(cfg.starlink.kit) + num((prepItems().find(x => x.key === 'station') || {}).cost) + pw.yearly)}</span></div>
     <p class="mut fs85">Why the Mini: it uses about half the power of the Standard dish, so the same battery keeps it going twice as long. No official guidance asks households for satellite internet: the radio and power banks in the 72-hour kit come first. Starlink’s plan goes through Compare, with Rory’s yes, like any new bill.</p>
     ${S.canWrite ? `<div class="actions"><button class="btn" data-act="prepCompare">Compare the Starlink plans</button></div>` : ''}</section>`;
+}
+function vReady(){
+  const P = prepNow(), cp = cashPlan(), al = prepAlerts(), why = prepWhy(), cfg = PC(), exp = prepExpiring(30), pw = prepPower(), t = today(), here = placeNow();
+  const chk = cfg.checkedAt ? dayDiff(localDay(cfg.checkedAt), t) : null, G = prepGate();
+  const nowRow = (n, sub, end) => { const o = n ? prepOpen(n, G) : null, ok = n ? o.ok : cp.open; return `<div class="ios-row"><span class="dot ${ok ? 'ok' : 'idle'}"></span><span class="txt">${n ? esc(PREP_STAGE[n].n) : 'Cash at home'}<small>${esc(sub || o.t)}</small></span><span class="end">${end}</span></div>`; };
+  const now = readyNow(G, nowRow, cp);
+  const head = readyHead(cfg, P, cp);
+  const news = readyNews(chk, cfg, al, here);
+  const whyP = `<section class="panel"><header><h2>Why the warnings</h2><span class="mut fs85">Official sources, and centre-right news backed by them</span></header>
+    ${why.length ? `<div class="ledger">${why.slice(0, 10).map(a => `<div class="lrow"><span class="d">${a.date ? prepDate(a.date) : ''}</span><span class="n"><b>${esc(a.t)}</b>${a.what ? `<small>${esc(a.what)}</small>` : ''}<small>${prepSrc(a.url)}</small></span></div>`).join('')}</div>` : '<p class="mut">Nothing saved yet.</p>'}</section>`;
+  const stages = [1, 2, 3, 4].map(n => prepStageHTML(n)).join('');
+  const cash = prepCashHTML(cp);
+  const sl = readyStarlink(cfg, pw);
   const act = al.some(a => a.level === 'act');   // something to act on goes above everything else
   return `<div class="stack">${act ? news : ''}${now}${head}${prepWhereHTML(here)}${exp.length ? `<section class="panel"><header><h2>Use it and replace it</h2></header><div class="ledger">${exp.map(e => `<div class="lrow"><span class="d">${e.dl < 0 ? 'Expired' : e.dl === 0 ? 'Today' : `In ${e.dl} days`}</span><span class="n"><b>${esc(e.x.name)}</b><small>${e.dl < 0 ? 'expired' : 'expires'} ${dshort(e.d)}: use it in the weekly shop and buy a new one</small></span>${S.canWrite ? `<button class="linkbtn" data-act="prepBuy" data-id="${esc(e.x.id)}">Replaced</button>` : ''}</div>`).join('')}</div></section>` : ''}
     ${stages}${cash}${sl}${prepMedHTML()}${prepPlanHTML()}${act ? '' : news}${whyP}
