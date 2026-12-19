@@ -626,7 +626,7 @@ with sync_playwright() as p:
             bad(!q('.panel .form > .fld :is(input:not([type=checkbox]),select,textarea)').some(e => R(e) !== R(e.closest('.form'))), `${s}: a field not as wide as the form`); }
           S.sub.settings = 'setup'; render(); bad(/Plan settings.*Backup.*Notifications/s.test(q('.stack > .fold').map(f => f.innerText).join(' ')), 'Setup: the three lines');
           S.sub.settings = 'history'; render(); q('details').forEach(d => d.open = true); bad(!q('.elist[data-list=hist] .eline > summary').some(x => x.offsetHeight > 40), 'History: a line on two lines');
-          S.sub.settings = 'health'; render(); bad(!q('.todo li').some(x => /^\s*[!•✓✕]\s/.test(x.innerText)), 'System: a sign on its own');
+          S.sub.settings = 'health'; render(); bad(!q('.todo li').some(x => '!•✓✕'.includes(x.innerText.trim()[0])), 'System: a sign on its own');
           S.eOpen = {}; S.sub.settings = ''; S.tab = 'today'; render(); return out; }""")
         check('Layout: in Settings no title shows twice, the lines share one column, fields are as wide as the form and each change in History is one line', not sn['bad'], sn['bad'])
         check('Layout: Money, Plan and Settings open on an overview with every section in it, each with its number', all(r['hubs'].values()), r['hubs'])

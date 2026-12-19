@@ -717,7 +717,7 @@ body.sheet-open{overflow:hidden}
   [data-look="ios"] table.cards td.c-act{grid-column:1/-1}
   [data-look="ios"] table.cards td.c-act .btn{width:100%}[data-look="ios"] table.cards td.c-act:has(> .btn.small:only-child){grid-column:auto;align-self:end}[data-look="ios"] table.cards td.c-act > .btn.small:only-child{width:auto}
   [data-look="ios"] table.cards td:has(> .vsave){grid-column:1/-1}
-  [data-look="ios"] table.cards.trio tr{grid-template-columns:repeat(3,minmax(0,1fr))}   /* three short values: one line */
+  [data-look="ios"] table.cards.trio tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;column-gap:10px}   /* two dates and a number: one line */
   [data-look="ios"] table.cards tfoot,[data-look="ios"] table.cards tfoot tr{display:block}
 }
 /* Compare: plans side by side, one card each */
