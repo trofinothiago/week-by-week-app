@@ -110,7 +110,7 @@ function utilBar(opts = {}){
       ${peak > u + .005 ? `<i class="ughost" style="width:${w(peak)}"></i>` : ''}<i class="ufill" style="width:${w(u)};background:${col}"></i>
       <s class="l30"></s><s class="l80"></s></div>
     <div class="uscale"><span>0%</span><span class="l30">30%</span><span class="l80">80%</span><span class="l100">100%</span></div>
-    <p class="${opts.compact ? 'mut' : ''} fs88">${money(cs.bal)} of ${money(lim)} · <b>${Math.round(u * 100)}% used</b> · ${money(Math.max(0, lim - cs.bal))} available${peak > u + .005 ? ` · up to ${Math.round(peak * 100)}% after the scheduled charges` : ''}</p>
+    <p class="${opts.compact ? 'mut' : ''} fs88">${opts.compact ? `${money(cs.bal)} of ${money(lim)} · <b>${Math.round(u * 100)}% used</b> · ${money(Math.max(0, lim - cs.bal))} available` : `${money(Math.max(0, lim - cs.bal))} available of ${money(lim)}`}${peak > u + .005 ? ` · up to ${Math.round(peak * 100)}% after the scheduled charges` : ''}</p>
     ${opts.compact ? '' : `<p class="mut fs85">Under 30% is healthy. Above 80% leaves almost no room, and one surprise could take the card over its limit.</p>`}
   </div>`;
 }

@@ -128,7 +128,7 @@ function yearTiles(Y){
 function yearView(y){   // Thiago's screen: the answer first, the detail one tap away
   const {Y, doc, closed, moved} = yearShown(y), out = Y.bills + Y.spend + Y.out, row = (dot, txt, sub, end) => `<div class="ios-row"><span class="dot ${dot}"></span><span class="txt">${txt}${sub ? `<small>${sub}</small>` : ''}</span><span class="end">${end}</span></div>`;
   const state = closed ? `Closed for good on ${dshort(pd(doc.closedOn))}` : Y.done ? (yearToClose() === y ? 'Over: ready to close' : 'Over: it closes from 15 January') : `So far, to ${dshort(pd(Y.to))}`;
-  const cats = catRows(Object.fromEntries(Object.entries(Y.cats).filter(([c]) => !ESS_CATS.includes(c))), 6), ess = ESS_CATS.reduce((v, c) => v + num(Y.cats[c]), 0);
+  const cats = catRows(Object.fromEntries(Object.entries(Y.cats).filter(([c]) => !ESS_CATS.includes(c))), 12), ess = ESS_CATS.reduce((v, c) => v + num(Y.cats[c]), 0);
   const C = RC_LIVE, chart = Y.months.length ? `<div class="ios-list pad"><div class="chartwrap">${resultColsSVG(Y.months.map(x => ({a: pd(`${x.m}-01`), v: x.partial ? null : x.end, proj: x.cur})), C)}</div><p class="mut fs85">Green: more came in than went out. A month the app only saw part of shows “no data”.</p></div>` : '';
   const after = closed && moved ? row('idle', `Logged after ${y} closed`, 'it counts everywhere else, not in this report', '') : '';
   const close = yearToClose() === y ? `<div class="actions"><button class="btn strong" data-act="yearClose" data-v="${y}">${S.confirmYr === y ? 'Sure? It can never be changed' : `Close the ${y} report for good`}</button></div><p class="mut fs85 tnote">Everything above is what will be kept. Rory is told it’s ready.</p>` : '';

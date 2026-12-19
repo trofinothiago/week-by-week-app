@@ -176,7 +176,7 @@ function vSpending(){
   thisWeek.forEach(x => { byCat[x.cat || 'Other'] = (byCat[x.cat || 'Other'] || 0) + num(x.amount); });
   const slipsW = thisWeek.filter(isSlip);
   const sumHtml = `<section class="panel"><header><h2>This week</h2><span class="mut fs85">${weekLabel(ws)}</span></header>
-    ${thisWeek.length ? `<div class="stats">${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="stat"><small>${esc(c)}</small><b>${money(v)}</b></div>`).join('')}</div>
+    ${thisWeek.length ? `<div class="kv">${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<span>${esc(c)}</span><span>${money(v)}</span>`).join('')}</div>
     <p>${slipsW.length ? `<span class="chip bad">${slipsW.length} slip${slipsW.length > 1 ? 's' : ''}</span> impulse or not told before buying.` : '<span class="chip ok">Shield held</span> No impulse or hidden purchases logged this week.'}</p>` : '<p class="mut">Nothing logged this week yet.</p>'}</section>`;
 
   const buys = S.spending.filter(x => pd(x.date)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.at || '').localeCompare(a.at || '')).map(x => ({id: x.id, d: pd(x.date), sum: num(x.amount), draw: () => ({amt: money(x.amount),
@@ -188,7 +188,7 @@ function vSpending(){
   const whoPanel = `<section class="panel"><header><h2>Who spent what</h2><div class="seg" role="group">${[['week', 'This week'], ['month', new Intl.DateTimeFormat('en-IE', {month:'long'}).format(today())]].map(([k, l]) => `<button type="button" data-act="seg" data-form="view" data-key="who" data-val="${k}" aria-pressed="${(S.f.view?.who || 'week') === k}">${l}</button>`).join('')}</div></header>
     ${whoHtml((S.f.view?.who || 'week') === 'month' ? monthList : thisWeek, {empty: 'Nothing logged yet.'})}</section>`;
   const mc = monthCompare(monthStart(today()));
-  const catHtml = `<section class="panel"><header><h2>Spending by category</h2><span class="mut fs85">Days 1–${mc.upto} of ${esc(fMon.format(mc.cur.a))} against the same days of ${esc(fMon.format(mc.prev.a))}</span></header>${catPairs(mc.cur, mc.prev)}</section>`;
+  const catHtml = `<section class="panel"><header><h2>Spending by category</h2><span class="mut fs85">Days 1–${mc.upto} of each month</span></header>${catPairs(mc.cur, mc.prev)}</section>`;
   return `<div class="stack">${form}${catHtml}${whoPanel}${sumHtml}${listHtml}</div>`;
 }
 /* ---------- check a purchase before buying it ---------- */

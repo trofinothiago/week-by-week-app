@@ -30,7 +30,7 @@ function vCycle(){
   const pos = d => `${(Math.max(0, Math.min(1, dayDiff(x0, d) / span)) * 100).toFixed(1)}%`;
   const onStmt = cycleCharges(prev, cur);
   const cs = cardState();
-  return `<section class="panel"><header><h2>Billing cycle</h2><span class="mut fs85">Payment due on the ${cc.due}${cc.due === 1 || cc.due === 21 || cc.due === 31 ? 'st' : cc.due === 2 || cc.due === 22 ? 'nd' : cc.due === 3 || cc.due === 23 ? 'rd' : 'th'} · statement ${cc.estimated ? 'day estimated' : `on the ${cc.sd}`}</span></header>
+  return `<section class="panel"><header><h2>Billing cycle</h2><span class="mut fs85">Payment due on the ${ordinal(cc.due)} · statement ${cc.estimated ? 'day estimated' : `on the ${ordinal(cc.sd)}`}</span></header>
     ${cc.estimated ? '<div class="banner">The statement day is an <b>estimate</b> (about 25 days before the due date). Find "Statement date" on your AIB statement and add it in Settings for exact dates.</div>' : ''}
     ${cs && cs.bal > 0 ? `<div class="banner bad"><b>While the card owes ${money(cs.bal)}, there is no good day to buy on it.</b> AIB’s interest-free days only apply when the full balance is paid on time every month. Until then, timing doesn’t make a purchase free, and rule 3 still stands: wants never go on the card. Use this to know when payments are due, and for real needs only.</div>` : '<p class="tip">The card is clear. Pay the full statement balance by the due date every month and purchases cost no interest. Buying the day after the statement date gives the longest time to pay.</p>'}
     <div class="cyc" role="img" aria-label="Current cycle: statement ${dlong(cur.S)}, payment due ${dlong(cur.D)}">
@@ -42,7 +42,8 @@ function vCycle(){
         <span class="cm now" style="left:${pos(t)}"><b>Today</b></span></div></div>
     <div class="cycleg">${prev ? `<span><b>Statement</b> ${dshort(prev.S)}</span>` : ''}${prev && prev.D && prev.D >= t ? `<span class="due"><b>Due</b> ${dshort(prev.D)}</span>` : ''}<span><b>Next statement</b> ${dshort(cur.S)}</span><span class="due"><b>Payment due</b> ${dshort(cur.D)}</span></div>
     ${(() => { const nd = cc.list.filter(c => c.D && c.D >= t).sort((a, b) => a.D - b.D)[0]; return nd ? `<p><b>Next payment due: ${fWD.format(nd.D)} ${dlong(nd.D)}</b>, for the statement of ${dshort(nd.S)}${dayDiff(t, nd.D) <= 7 ? ` <span class="chip warn">in ${dayDiff(t, nd.D)} day${dayDiff(t, nd.D) === 1 ? '' : 's'}</span>` : ''}. Pay it from AIB savings.</p>` : ''; })()}
-    <div class="tablewrap"><table><thead><tr><th>If a purchase is made on</th><th>It appears on the statement of</th><th>It must be paid by</th><th class="r">Days to pay</th></tr></thead><tbody>
+    <h3>If a purchase is made on…</h3>
+    <div class="tablewrap"><table class="trio"><thead><tr><th>Bought on</th><th>Statement of</th><th>Paid by</th><th class="r">Days to pay</th></tr></thead><tbody>
       <tr><td>Today, ${dshort(t)}</td><td>${dlong(nowI.S)}</td><td>${dlong(nowI.D)}</td><td class="r num">${nowI.days}</td></tr>
       <tr><td><b>${dshort(best)}</b> <span class="chip ok">longest</span></td><td>${dlong(bestI.S)}</td><td>${dlong(bestI.D)}</td><td class="r num"><b>${bestI.days}</b></td></tr>
       <tr><td>${dshort(cur.S)} <span class="chip warn">shortest</span></td><td>${dlong(worstI.S)}</td><td>${dlong(worstI.D)}</td><td class="r num">${worstI.days}</td></tr>
@@ -94,7 +95,7 @@ function project(extra, payOverride){ return once(`project|${extra || 0}|${payOv
 function inWeek(dateIso, ws){ const a = iso(ws), z = iso(addDays(ws, 6)); return dateIso >= a && dateIso <= z; }
 function chartSVG(pr){
   if (!pr || pr.pts.length < 2) return '';
-  const W = 680, H = 220, L = 58, R = 16, T = 14, B = 30;
+  const W = chartW(680), H = 220, L = W < 600 ? 50 : 58, R = 16, T = 14, B = 30;
   const pts = pr.pts, n = pts.length - 1;
   const max = Math.max(...pts.map(p => p.bal), 1);
   const nice = niceUp(max);
@@ -171,17 +172,18 @@ async function cardWkDel(wsI){   // one undo: the payment, both ticks (AIB savin
     toast('Removed'); render();
   } catch (e) { writeErr(e); }
 }
+const weeksTxt = d => { const n = Math.round(d / 7); return `${n} week${n === 1 ? '' : 's'}`; };
 function cardPayPanel(){
   const plan = num(st().cardWeekly), weeks = cardPaidWeeks(8), avg = cardPaidAvg(), cs = cardState();
   if (!cs || cs.bal <= 0) return '';
   const pr0 = project(0), prA = avg != null ? project(0, avg) : null;
   const rows = weeks.map(x => ({label: `${dshort(pd(x.w))}${x.cur ? ' (this week)' : ''}`, v: x.p ? num(x.p.amount) : 0, c: x.p && num(x.p.amount) >= plan ? 'var(--ok)' : 'var(--warn)', sub: x.p ? '' : 'nothing logged'}));
-  return `<section class="panel"><header><h2>Weekly card payments</h2><span class="mono">plan ${money(plan)} a week</span></header>
+  return `<section class="panel"><header><h2>Weekly card payments</h2><span class="mono">Plan: ${money(plan)} a week</span></header>
     ${hbarsHTML(rows)}
-    <div class="kv"><span>Average paid (weeks with a payment)</span><span>${avg != null ? money(avg) : 'needs 2 weeks'}</span>
-      <span>Card at €0, at the plan (${money(plan)} a week)</span><span>${pr0 && pr0.payoff ? dlong(pr0.payoff) : 'not at this rate'}</span>
-      ${prA ? `<span>Card at €0, at what we really pay (${money(avg)} a week)</span><span>${prA.payoff ? dlong(prA.payoff) : 'not at this rate'}</span>` : ''}</div>
-    ${prA && pr0 && pr0.payoff && prA.payoff && Math.abs(dayDiff(pr0.payoff, prA.payoff)) > 6 ? `<p class="${prA.payoff > pr0.payoff ? 'neg' : 'pos'}">${prA.payoff > pr0.payoff ? `Paying less than the plan pushes the card’s €0 date back by about ${Math.round(dayDiff(pr0.payoff, prA.payoff) / 7)} weeks.` : `Paying more than the plan brings the card’s €0 date forward by about ${Math.round(dayDiff(prA.payoff, pr0.payoff) / 7)} weeks.`}</p>` : ''}
+    <div class="kv"><span>Average paid<small>weeks with a payment</small></span><span>${avg != null ? money(avg) : 'needs 2 weeks'}</span>
+      <span>Card at €0, at the plan<small>${money(plan)} a week</small></span><span>${pr0 && pr0.payoff ? dlong(pr0.payoff) : 'not at this rate'}</span>
+      ${prA ? `<span>Card at €0, at what we really pay<small>${money(avg)} a week</small></span><span>${prA.payoff ? dlong(prA.payoff) : 'not at this rate'}</span>` : ''}</div>
+    ${prA && pr0 && pr0.payoff && prA.payoff && Math.abs(dayDiff(pr0.payoff, prA.payoff)) > 6 ? `<p class="${prA.payoff > pr0.payoff ? 'neg' : 'pos'}">${prA.payoff > pr0.payoff ? `Paying less than the plan pushes the card’s €0 date back by about ${weeksTxt(dayDiff(pr0.payoff, prA.payoff))}.` : `Paying more than the plan brings the card’s €0 date forward by about ${weeksTxt(dayDiff(prA.payoff, pr0.payoff))}.`}</p>` : ''}
     <p class="mut fs85">Log each week’s payment in Pay or Week → Transfers (€20, €50, €100 or any amount). The card balance drops straight away; the money check on Sunday confirms it.</p></section>`;
 }
 /* ---------- the AIB card, as the bank really has it (8 Nov 2026, asked by Thiago) ----------
@@ -310,18 +312,17 @@ function cardIntPanel(){
   return `<section class="panel"><header><h2>Card interest, month by month</h2></header>
     <div class="chartwrap">${cardIntChartSVG(list, RC_LIVE)}</div>
     <p class="mut fs85">Each bar is the interest on one AIB statement (the 4th of the month), as typed from the statement. * the next one, estimated from what the card owes now.</p>
-    <div class="kv">${last ? `<span>Last statement (${dshort(last.S)})</span><span>${money(last.v)}${ch != null ? ` <small class="${ch > 0 ? 'neg' : 'pos'}">${ch > 0 ? '▲' : '▼'} ${money(Math.abs(ch))}</small>` : ''}</span>` : ''}${nx ? `<span>Next statement (${dshort(nx.S)}), estimate</span><span>about ${money(nx.v)}</span>` : ''}${all.length ? `<span>Since we started logging (${all.length} statement${all.length === 1 ? '' : 's'})</span><span>${money(tot)}</span><span>Average a month</span><span>${money(avg)}</span><span>At that pace, a year</span><span>about ${money(avg * 12)}</span>` : ''}</div>
+    <div class="kv">${last ? `<span>Last statement<small>${dshort(last.S)}</small></span><span>${money(last.v)}${ch != null ? ` <small class="${ch > 0 ? 'neg' : 'pos'}">${ch > 0 ? '▲' : '▼'} ${money(Math.abs(ch))}</small>` : ''}</span>` : ''}${nx ? `<span>Next statement<small>${dshort(nx.S)}, estimate</small></span><span>about ${money(nx.v)}</span>` : ''}${all.length ? `<span>Since we started logging<small>${all.length} statement${all.length === 1 ? '' : 's'}</small></span><span>${money(tot)}</span><span>Average a month</span><span>${money(avg)}</span><span>At that pace, a year</span><span>about ${money(avg * 12)}</span>` : ''}</div>
     <p class="mut fs85">AIB charges its monthly rate (shown on page 1 of each statement) on each day’s balance, so the amount changes with what the card owed through the month. It only goes to €0 when the card is paid in full.</p></section>`;
 }
 /* ---------- the screen, and logging a balance or a payment ---------- */
-function cardNowPanel(cs, pr, s, lim){
-  return cs ? `<section class="panel"><header><h2>Where the card stands</h2><span class="mut fs85">AIB card · latest balance logged ${dlong(pd(cs.last.date))}: ${money(cs.last.amount)}</span></header>
+function cardNowPanel(cs, pr, s){
+  return cs ? `<section class="panel"><header><h2>Where the card stands</h2><span class="mut fs85">Balance logged ${dshort(pd(cs.last.date))}: ${money(cs.last.amount)}</span></header>
     <div class="cardbig"><b>${money(cs.bal)}</b><span class="mut">owed now${cs.bal !== num(cs.last.amount) ? ', including what was logged since' : ''}</span></div>${utilBar()}${progressBar(cs)}
-    <div class="stats">
-      <div class="stat"><small>Paid off by</small><b>${pr && pr.payoff ? dshort(pr.payoff) : '—'}</b><small>${pr && pr.payoff ? `${pr.weeks} weeks at ${money(s.cardWeekly)}/week to AIB` : num(s.cardWeekly) ? 'Not within 5 years' : 'Set the weekly transfer to AIB savings in Settings'}</small></div>
-      <div class="stat"><small>Highest point ahead</small><b>${pr ? money(pr.peak) : '—'}</b><small>${cs.future.length ? 'After the scheduled charges' : 'No scheduled charges'}</small></div>
-      <div class="stat"><small>Interest until €0 (estimate)</small><b>${pr ? money(pr.interest) : '—'}</b><small>${cardRateFromStmt() ? `At about ${(cardRateY() * 100).toFixed(1)}% a year, from the last statement` : num(s.cardApr) ? `At ${num(s.cardApr)}% APR` : 'Add the APR in Settings'}</small></div>
-      ${lim ? `<div class="stat"><small>Limit used</small><b>${Math.round(cs.bal / lim * 100)}%</b><small>${money(lim - cs.bal)} available</small></div>` : ''}
+    <div class="gtiles three">
+      <div class="gt"><span class="label">Paid off by</span><b>${pr && pr.payoff ? dlong(pr.payoff) : '—'}</b><small>${pr && pr.payoff ? `${pr.weeks} weeks at ${money(s.cardWeekly)}/week to AIB` : num(s.cardWeekly) ? 'Not within 5 years' : 'Set the weekly transfer to AIB savings in Settings'}</small></div>
+      <div class="gt"><span class="label">Highest point ahead</span><b>${pr ? money(pr.peak) : '—'}</b><small>${cs.future.length ? 'After the scheduled charges' : 'No scheduled charges'}</small></div>
+      <div class="gt"><span class="label">Interest until €0 (estimate)</span><b>${pr ? money(pr.interest) : '—'}</b><small>${cardRateFromStmt() ? `At about ${(cardRateY() * 100).toFixed(1)}% a year, from the last statement` : num(s.cardApr) ? `At ${num(s.cardApr)}% APR` : 'Add the APR in Settings'}</small></div>
     </div>
     ${pr && pr.pts.length > 1 ? `<div class="chartwrap">${chartSVG(pr)}</div><p class="mut fs85">Projection assumes the weekly payment goes out every week and only the scheduled charges below are added. Every new purchase moves the green dot to the right.</p>` : ''}
     <p class="mut fs90">Want to finish sooner? <button class="linkbtn" data-act="tab" data-to="plan">Plan</button> shows what paying a bit more each week does.</p>
@@ -334,7 +335,7 @@ function cardForms(){
       <div class="formbox"><h3>Log an extra payment or refund</h3><p class="mut fs90">Weekly payments are logged in Pay or Week → Transfers. Use this for anything paid on top (like money from a sale), or money coming back to the card.</p><div class="form">${field('pay', 'date', 'Date', {type:'date'})}${field('pay', 'amount', 'Amount (€)', {money:true, ph:'400'})}${field('pay', 'note', 'What was it', {ph:'Extra payment'})}</div><div class="actions"><button class="btn strong" data-act="cardPay" data-type="payment">Log payment</button><button class="btn" data-act="cardPay" data-type="refund">Log refund</button></div></div>
     </div>
     ${cardIntForm()}
-    <div class="formbox"><h3>Add another charge that is coming</h3><p class="mut fs90">Pre-orders, or anything else already agreed that will hit the card on a known date. A pre-order is a purchase, so it is logged as one too: it shows in Rory’s report this week and on the card on its date. Klarna purchases go in Klarna plans above.</p><div class="form">${field('sch', 'date', 'Date it hits the card', {type:'date'})}${field('sch', 'amount', 'Amount (€)', {money:true, ph:'60.00'})}${field('sch', 'note', 'What is it', {ph:'Game pre-order'})}${field('sch', 'cat', 'Category', {select: [['','Choose…'], ...CATS.map(c => [c, c])]})}</div>
+    <div class="formbox"><h3>Add another charge that is coming</h3><p class="mut fs90">Pre-orders, or anything else already agreed that will hit the card on a known date. A pre-order is a purchase, so it is logged as one too: it shows in Rory’s report this week and on the card on its date. Klarna purchases go in Klarna plans below.</p><div class="form">${field('sch', 'date', 'Date it hits the card', {type:'date'})}${field('sch', 'amount', 'Amount (€)', {money:true, ph:'60.00'})}${field('sch', 'note', 'What is it', {ph:'Game pre-order'})}${field('sch', 'cat', 'Category', {select: [['','Choose…'], ...CATS.map(c => [c, c])]})}</div>
       <div class="fld"><span class="label">Who is it for?</span>${seg('sch', 'who', Object.entries(WHO))}</div>
       <div class="fld"><span class="label">What kind</span>${seg('sch', 'kind', [['need', 'Need'], ['planned', 'Planned want'], ['impulse', 'Impulse']])}</div>
       <div class="fld"><span class="label">Did Rory know before?</span>${seg('sch', 'told', Object.entries(TOLD))}</div>
@@ -346,15 +347,14 @@ function cardLogPanel(){
   const log = sortedCardlog().reverse();
   const T = {balance:'Balance from AIB', payment:'Extra payment', refund:'Refund', scheduled:'Upcoming charge', interest:'Interest (statement)'};
   return log.length ? `<section class="panel"><header><h2>Card log</h2></header>${entryWeeks('card', log.filter(e => pd(e.date)).map(e => ({id: e.id, d: pd(e.date), draw: () => ({
-    what: `${T[e.type] || esc(e.type)}${e.note ? ` · ${esc(e.note)}` : ''}`, amt: `${e.type === 'payment' || e.type === 'refund' ? '−' : ''}${money(e.amount)}`,
+    what: e.type === 'payment' && e.note ? esc(e.note) : `${T[e.type] || esc(e.type)}${e.note && ['refund', 'scheduled'].includes(e.type) ? ` · ${esc(e.note)}` : ''}`, amt: `${e.type === 'payment' || e.type === 'refund' ? '−' : ''}${money(e.amount)}`,
     body: `<div class="kv"><span>Entry</span><span>${T[e.type] || esc(e.type)}</span>${e.note ? `<span>Note</span><span>${esc(e.note)}</span>` : ''}</div>${S.canWrite ? `<button class="btn small danger" data-act="cardDel" data-id="${esc(e.id)}">Delete</button>` : ''}`})})))}</section>` : '';
 }
 function vCard(){
   const cs = cardState(), pr = project(0), s = st();
   const extra = num(S.f.what.extra);
   const prX = extra > 0 ? project(extra) : null;
-  const lim = num(s.cardLimit);
-  const summary = cardNowPanel(cs, pr, s, lim);
+  const summary = cardNowPanel(cs, pr, s);
 
   const forms = cardForms();
 

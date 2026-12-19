@@ -70,7 +70,7 @@ function resultColsSVG(list, C){ // monthly result, above or below zero
         ${monoText(cx.toFixed(1), (up ? top - 5 : top + h + 13).toFixed(1), `${m.v >= 0 ? '+' : '−'}${esc(shortMoney(Math.abs(m.v)))}`, C.ink, {anchor: 'middle', fs: 11.5})}${lab}</g>`; }).join('')}
   </svg>`;
 }
-function sixResults(){ const t = today(); return Array.from({length: 6}, (_, i) => { const m = new Date(t.getFullYear(), t.getMonth() - 5 + i, 1), r = monthResult(m); return {a: m, v: r && !r.partial ? monthEnding(r) : null, proj: !!(r && r.isCur && r.proj != null), r}; }); }
+function sixResults(){ const t = today(); return fromFirst(Array.from({length: 6}, (_, i) => { const m = new Date(t.getFullYear(), t.getMonth() - 5 + i, 1), r = monthResult(m); return {a: m, v: r && !r.partial ? monthEnding(r) : null, proj: !!(r && r.isCur && r.proj != null), r}; }), x => x.v != null); }
 function ledgerList(list, total, label){
   return `<div class="ledger">${list.map(x => `<div class="lrow"><span class="d"></span><span class="n">${esc(x.n)} <small>${esc(x.why || '')}</small></span><span class="a">${money(x.v)}</span></div>`).join('')}<div class="lrow tot"><span class="d"></span><span class="n"><b>${label}</b></span><span class="a"><b>${money(total)}</b></span></div></div>`;
 }
@@ -102,7 +102,7 @@ function monthStatement(r){
 }
 function balNow(B, C){
   return `<section class="panel"><header><h2>Where we stand</h2><span class="mut fs85">From the money check of ${dlong(B.d)}${B.age > 7 ? ` <span class="chip warn">${B.age} days old</span>` : ''}</span></header>
-    <div class="bighead"><b class="${B.shared < 0 ? 'neg' : 'pos'}">${B.shared < 0 ? '−' : ''}${money(Math.abs(B.shared))}</b><span>${B.shared < 0 ? 'our accounts minus our debts: we owe more than we have' : 'our accounts minus our debts'}</span></div>
+    <div class="bighead"><b class="${B.shared < 0 ? 'neg' : 'pos'}">${B.shared < 0 ? '−' : ''}${money(Math.abs(B.shared))}</b><span class="mut">our accounts minus our debts</span></div>
     ${balanceBars(B, C)}
     <div class="two">
       <div><h3>What we have</h3>${ledgerList(B.own, B.ownS, 'Total in our accounts')}</div>
@@ -115,7 +115,7 @@ function balNow(B, C){
 function balPast(six, C, ss, B, last){
   return `<section class="panel"><header><h2>Before, now and next</h2><span class="mut fs85">Our shared money: accounts minus debts</span></header>
     <h3>Each month’s result</h3><div class="chartwrap">${resultColsSVG(six.map(x => ({a: x.a, v: x.v, proj: x.proj})), C)}</div><p class="mut fs85">Green: more came in than went out. Red: the month ended in the red. * projected to the end of the month.</p>
-    ${(() => { const st6 = Array.from({length: 6}, (_, i) => monthStats(new Date(today().getFullYear(), today().getMonth() - 5 + i, 1), null)), svg = debtMonthsSVG(st6); return svg ? `<h3>Debt at the end of each month</h3><div class="chartwrap">${svg}</div>
+    ${(() => { const st6 = fromFirst(Array.from({length: 6}, (_, i) => monthStats(new Date(today().getFullYear(), today().getMonth() - 5 + i, 1), null)), x => x.debt != null || x.card != null), svg = debtMonthsSVG(st6); return svg ? `<h3>Debt at the end of each month</h3><div class="chartwrap">${svg}</div>
       <div class="clegend fit140"><span><i class="sw c-s4"></i>All debts</span><span><i class="sw c-s5"></i>AIB card</span></div>` : ''; })()}
     <h3>Where it’s heading</h3>${ss.past.length + ss.future.length >= 2 ? `<div class="chartwrap">${lineChartSVG(ss.past.length ? ss.past : [{d: today(), v: B.shared}], ss.future, C, {label: 'Shared money over time', color: C.s1, endLabel: last ? shortMoney(last.v) : ''})}</div>
       <p class="mut fs85">The solid line is from our money checks. The faint line follows the plan: debts paid down, then the emergency fund growing. It assumes the free money each week gets spent.</p>` : '<p class="mut">Two money checks draw the line.</p>'}
@@ -123,12 +123,12 @@ function balPast(six, C, ss, B, last){
 }
 function balLong(){
   const f = S.f.as || {};
-  return foldQuiet(S.assets.length > 0, !!(f.name || f.value) || S.errAt === 'as', `＋ Long-term things <span class="mut">· the home, pensions, money abroad</span>`, `<section class="panel"><header><h2>Long-term things</h2><span class="mut fs85">Optional. Update them a few times a year.</span></header>
-    <p class="mut">The home and the mortgage, Rory’s pension, money in Nubank or your personal accounts. They change the full picture but not the weekly plan.</p>
+  return `<section class="panel"><header><h2>Long-term things</h2><span class="mut fs85">The home, pensions, money abroad</span></header>
+    <p class="mut">Optional, updated a few times a year: the home and the mortgage, Rory’s pension, money in Nubank or your personal accounts. They change the full picture but not the weekly plan.</p>
     ${S.assets.length ? `<div class="ledger">${S.assets.slice().sort((a, b) => (a.side > b.side) - (a.side < b.side) || num(b.value) - num(a.value)).map(a => `<div class="lrow"><span class="d">${a.side === 'own' ? 'Own' : 'Owe'}</span><span class="n">${esc(a.name)} <small>${esc(ASSET_KIND[a.kind] || 'Other')} · ${dlong(pd(a.date))}</small></span><span class="a">${money(a.value)} ${S.canWrite ? `<button class="btn small danger" data-act="asDel" data-id="${esc(a.id)}">Delete</button>` : ''}</span></div>`).join('')}</div>` : ''}
     ${S.canWrite ? `<div class="formbox"><h3>Add or update one</h3><div class="form">${field('as', 'name', 'What', {ph: 'Rory’s pension'})}${field('as', 'kind', 'Type', {select: Object.entries(ASSET_KIND)})}${field('as', 'value', 'Value or balance (€)', {money: true, ph: '8400'})}${field('as', 'date', 'As of', {type: 'date'})}</div>
       <div class="fld"><span class="label">Is it something we own or owe?</span>${seg('as', 'side', [['own', 'We own it'], ['owe', 'We owe it']])}</div>
-      ${formEnd(S.errAt === 'as', 'asSave', 'Save')}<p class="mut fs85">Same name again updates it. The car, the TV and other things we use aren’t counted: they lose value and can’t pay a bill.</p></div>` : ''}</section>`);
+      ${formEnd(S.errAt === 'as', 'asSave', 'Save')}<p class="mut fs85">Same name again updates it. The car, the TV and other things we use aren’t counted: they lose value and can’t pay a bill.</p></div>` : ''}</section>`;
 }
 function vBalance(){
   const B = balanceSheet(), C = RC_LIVE;

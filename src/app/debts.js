@@ -87,10 +87,10 @@ function vKlarna(){
     <div class="fld"><span class="label">Who bought it?</span>${seg('kl', 'who', Object.entries(WHO))}</div>
     ${tot > 0 ? `<p class="tip">${n} instalments of about <b>${money(tot / n)}</b>${pd(f.first || f.date) ? `, from ${dlong(pd(f.first || f.date))}` : ''}.</p>` : ''}
     ${formEnd(S.tab === 'money', 'klSave', 'Save Klarna plan')}</div>` : '';
-  return foldQuiet(active.length > 0, !!(f.what || f.total), `＋ Klarna <span class="mut">· no plans running</span>`, `<section class="panel"><header><h2>Klarna plans</h2>${left ? `<span class="mono">${money(left)} still to pay</span>` : ''}</header>
+  return `<section class="panel"><header><h2>Klarna plans</h2>${left ? `<span class="mono">${money(left)} still to pay</span>` : '<span class="mut fs85">None running</span>'}</header>
+    ${active.length ? `<div class="stack">${active.map(p => klarnaPlanHtml(p, {del: true, week: weekStartOf(today())})).join('')}</div>` : ''}
     ${form}
-    ${active.length ? `<div class="stack">${active.map(p => klarnaPlanHtml(p, {del: true, week: weekStartOf(today())})).join('')}</div>` : '<p class="mut">No Klarna plans running.</p>'}
-    ${finished.length ? `<details><summary>Finished plans (${finished.length})</summary><div class="stack mt10">${finished.map(p => klarnaPlanHtml(p, {del: true})).join('')}</div></details>` : ''}</section>`);
+    ${finished.length ? `<details><summary>Finished plans (${finished.length})</summary><div class="stack mt10">${finished.map(p => klarnaPlanHtml(p, {del: true})).join('')}</div></details>` : ''}</section>`;
 }
 async function klSave(){
   const f = S.f.kl, total = Math.round(num(f.total) * 100) / 100, n = Math.round(num(f.n) || 3);
@@ -133,8 +133,8 @@ function vLoans(){
     <div class="fld"><span class="label">Whose purchase?</span>${seg('ln', 'who', Object.entries(WHO))}</div>
     ${preview}${formEnd(S.tab === 'money', 'lnSave', 'Save loan')}</div>` : '';
   return `<section class="panel"><header><h2>Loans and finance</h2>${left ? `<span class="mono">${money(left)} still to pay</span>` : ''}</header>
-    ${form}
     ${active.length ? `<div class="stack">${active.map(l => loanHtml(l, {del: true, week: weekStartOf(today())})).join('')}</div>` : '<p class="mut">No loans running.</p>'}
+    ${form}
     ${finished.length ? `<details><summary>Finished loans (${finished.length})</summary><div class="stack mt10">${finished.map(l => loanHtml(l, {del: true})).join('')}</div></details>` : ''}</section>`;
 }
 async function lnSave(){

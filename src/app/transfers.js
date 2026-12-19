@@ -44,9 +44,6 @@ function entryWeeks(list, rows){   // a list that only grows (purchases, the car
   const dated = rows.filter(r => r.d), older = dated.filter(r => r.d < cut);
   return `<div class="elist" data-list="${list}">${group(dated.filter(r => r.d >= cut), r => iso(weekStartOf(r.d))).map(([k, a]) => fold(k, weekLabel(pd(k)), a, lines, k === now)).join('')}${months(older.filter(r => r.d.getFullYear() === y0))}${group(older.filter(r => r.d.getFullYear() < y0), r => String(r.d.getFullYear())).map(([k, a]) => fold(k, k, a, months, false)).join('')}</div>`;
 }
-function foldQuiet(busy, open, line, html){   // a card with nothing running or due folds to one line; tapping it opens the same card in place
-  return busy ? html : `<section class="panel"><details${open ? ' open' : ''}><summary>${line}</summary><div class="nest">${html}</div></details></section>`;
-}
 /* ---------- what was really transferred (when a week doesn't follow the plan) ---------- */
 const STEP_IN = {rory: 'Rory', thiago: 'Thiago'};
 const weekAmounts = wsI => (S.weeks[wsI] || {}).amounts || {};
@@ -286,7 +283,7 @@ function addPanel(){
 function addLine(){   // Money → Transfers: what was added this month, and the Add money sheet one tap away
   if (!S.canWrite) return '';
   const month = addsIn(new Date(today().getFullYear(), today().getMonth(), 1), today());
-  return `<section class="panel"><header><h2>Add money</h2><span class="mut fs85">${month.length ? `Added this month ${money(sumAmt(month))} · ${esc(addsWhoText(month))}` : 'Nothing added this month'}</span></header>
+  return `<section class="panel"><header><h2>Added this month</h2><span class="mut fs85">${month.length ? `${money(sumAmt(month))} · ${esc(addsWhoText(month))}` : 'Nothing yet'}</span></header>
     <div class="actions"><button class="btn strong" data-act="todayOpen" data-v="add">＋ Add money</button></div></section>`;
 }
 async function addSave(){
@@ -359,14 +356,14 @@ function vWise(){
   const form = S.canWrite ? `<div class="formbox"><h3>Log a transfer to Nubank</h3><p class="mut fs90">Copy the numbers from the Wise receipt.</p>
     <div class="form">${field('wise', 'date', 'Date', {type:'date'})}${field('wise', 'eur', 'Euros sent (€)', {money:true, ph:'161.00', hint:'Fee included'})}${field('wise', 'fee', 'Wise fee (€)', {money:true, ph:'1.20'})}${field('wise', 'brl', 'Reais received (R$)', {money:true, ph:'950.00'})}${field('wise', 'purpose', 'What for', {ph:'Psychologist'})}</div>
     <div class="actions"><button class="btn strong" data-act="wiseSave">Log transfer</button></div></div>` : '';
-  const due = dueMoves(addDays(today(), -14), 21).some(m => m.abroad && !moveDone(m)), unl = wiseUnlinked();
-  return foldQuiet(due || warns.length > 0 || unl.length > 0, !!(S.f.wise || {}).eur || S.errAt === 'wise', `Transfers to Brazil <span class="mut">· ${list.length ? `${list.length} logged` : 'none yet'} ›</span>`, `<section class="panel"><header><h2>Transfers to Brazil</h2><span class="mut fs85">Revolut → Wise → Nubank</span></header>
+  const unl = wiseUnlinked();
+  return `<section class="panel"><header><h2>Transfers to Brazil</h2><span class="mut fs85">Revolut → Wise → Nubank · ${list.length ? `${list.length} logged` : 'none yet'}</span></header>
     ${warns.map(w => `<div class="banner">${esc(w)}</div>`).join('')}
     ${unl.map(w => `<div class="banner"><b>${esc(w.purpose || 'This transfer')} isn’t a bill yet</b>, so nothing is being saved for the next transfer. Add it as a bill: the Vault then saves for it every week, Pay shows the next transfer 3 days before it’s due, and this transfer (${dshort(pd(w.date))}, ${money(w.eur)}) goes into its history.${S.canWrite ? `<div class="actions"><button class="btn strong" data-act="wiseToBill" data-id="${esc(w.id)}">Add it as a bill</button></div>` : ''}</div>`).join('')}
     ${form}${errLine(S.errAt === 'wise')}
     ${list.length ? `${entryWeeks('wise', list.map(w => { const net = num(w.eur) - num(w.fee); return {id: w.id, d: pd(w.date), sum: num(w.eur), draw: () => ({what: esc(w.purpose || 'Transfer'), amt: money(w.eur),
       body: `<div class="kv"><span>Wise fee</span><span>${w.fee ? money(w.fee) : '—'}</span><span>Received</span><span>${w.brl ? reais(w.brl) : '—'}</span><span>Rate</span><span>${w.brl && net > 0 ? `R$ ${(num(w.brl) / net).toFixed(3)}` : '—'}</span></div>${S.canWrite ? `<button class="btn small danger" data-act="wiseDel" data-id="${esc(w.id)}">Delete</button>` : ''}`})}; }))}<p class="mut fs85">Rate is reais received for each euro after the Wise fee. Fees so far: ${money(list.reduce((a, w) => a + num(w.fee), 0))}.</p>` : '<p class="mut">No transfers logged yet.</p>'}
-  </section>`);
+  </section>`;
 }
 function vTransfersPage(){
   const fl = flow();
@@ -375,9 +372,9 @@ function vTransfersPage(){
   return `<div class="stack">
     ${addLine()}
     ${movesPanel()}
-    <section class="panel"><header><h2>Coming up: money to move before a bill</h2><span class="mut fs85">Next 4 weeks</span></header>
+    <section class="panel"><header><h2>Money to move before a bill</h2><span class="mut fs85">Next 4 weeks</span></header>
       <p class="mut">Bills saved in a Vault, or paid in Brazil, need one extra move before they are due.</p>
-      ${mv.length ? `<ul class="xsteps nonum">${mv.map(m => `<li class="xstep${moveDone(m) ? ' done' : ''}"><div class="route">${esc(m.from)} <span aria-hidden="true">→</span> <span class="acc c-${m.abroad ? 'personal' : 'bills'}">${esc(m.to)}</span></div><div class="amt">${money(m.amount)}</div>
+      ${mv.length ? `<ul class="xsteps nonum">${mv.map(m => `<li class="xstep${moveDone(m) ? ' done' : ''}">${xRoute(m.from, m.to, m.abroad ? 'personal' : 'bills')}<div class="amt">${money(m.amount)}</div>
         <div class="when">Send by ${fWD.format(m.sendBy)} ${dshort(m.sendBy)} · ${esc(m.b.name)} due ${dshort(m.due)}</div>
         <div class="note">${m.toCard ? 'Charged straight to the card: send the Vault money to AIB savings and pay it off the card.' : m.abroad ? `Wise converts it to reais${m.b.brlAmount ? ` (the bill is ${reais(m.b.brlAmount)})` : ''}. Send it 3 days early, then log it below.` : 'Move it the day before, so the direct debit finds the money.'}</div>
         <label class="chk"><input type="checkbox" data-act="wkToggle" data-k="${esc(m.id)}" data-w="${m.w}"${moveDone(m) ? ' checked' : ''}${S.canWrite ? '' : ' disabled'}> Done</label></li>`).join('')}</ul>` : '<p class="mut">Nothing to move in the next four weeks. Bills that come every 2 months or once a year, and bills paid in Brazil, show up here when they are close.</p>'}</section>

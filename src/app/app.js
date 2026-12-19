@@ -59,6 +59,7 @@ function iosSheet(){
 }
 function iosCards(){   // on the iPhone, every table reads as one card per row
   for (const r of document.querySelectorAll('#view .lrow')){ const x = r.querySelector('.a'); if (x && x.textContent.trim().length > 24 && / /.test(x.textContent.trim())) r.classList.add('lwide'); }   // a long answer goes under the name
+  for (const b of document.querySelectorAll('#view .ios-tile > b')) if (b.textContent.trim().length > 9) b.classList.add('lg');   // ten thousand and more: one line, a size smaller
   for (const d of document.querySelectorAll('#view .dleg .dl')) if (d.textContent.trim().length > 30) d.classList.add('dwide');   // a long legend label gets its own line
   for (const t of document.querySelectorAll('#view table')){
     const heads = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
@@ -77,9 +78,9 @@ function iosFolds(){   // in Week, Pay and every section: the first card stays o
   const where = `${S.tab}/${S.sub[S.tab] || ''}`, root = document.querySelector('#view > .stack'); if (!root || S.tab === 'today') return;
   [...root.children].filter(p => p.matches('section.panel')).slice(1).forEach(p => {
     const h = p.querySelector(':scope > header'), t = h && h.querySelector('h2'); if (!t) return;
-    const key = `fold:${where}:${t.textContent.trim().slice(0, 40)}`, busy = !!p.querySelector('.err'), out = q => [...h.querySelectorAll(q)].find(x => !t.contains(x)), chip = out('.chip'), small = out('.mut'), open = (S.eOpen || {})[key] ?? busy;
+    const key = `fold:${where}:${t.textContent.trim().slice(0, 40)}`, busy = !!p.querySelector('.err'), out = q => [...h.querySelectorAll(q)].find(x => !t.contains(x)), chip = out('.chip'), small = out('.mut, .mono'), open = (S.eOpen || {})[key] ?? busy;
     const d = document.createElement('details'), sm = document.createElement('summary'); d.className = 'fold'; d.dataset.fold = key; d.open = open;
-    t.querySelector('.stepn')?.remove(); sm.innerHTML = `<span class="txt"><b>${t.innerHTML}</b>${small && small.textContent.length < 60 ? `<small>${small.innerHTML}</small>` : ''}</span>${chip ? chip.outerHTML : ''}${ico('chev')}`;
+    t.querySelector('.stepn')?.remove(); sm.innerHTML = `<span class="txt"><b>${t.innerHTML}</b>${small && small.textContent.length < 70 ? `<small>${small.innerHTML}</small>` : ''}</span>${chip ? chip.outerHTML : ''}${ico('chev')}`;
     for (const x of [t, chip, small]) if (x) x.classList.add('said'); if ([...h.children].every(x => x.matches('.said'))) h.classList.add('said');   // the line already says it
     p.replaceWith(d); d.append(sm, p);
   });

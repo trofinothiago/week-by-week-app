@@ -83,6 +83,8 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .nest{margin-top:10px}.nest .panel{padding:0;border:0;border-radius:0;background:none}   /* a whole section folded inside a card: its cards lose their frame, so nothing is squeezed */
 [data-look="ios"] .panel > header h2{font-size:1.25rem;font-weight:700}
 [data-look="ios"] .stack{gap:var(--gap)}
+[data-look="ios"] .hbars{grid-template-columns:fit-content(45%) minmax(0,1fr) auto}[data-look="ios"] .hb{grid-column:1/-1;grid-template-columns:subgrid;font-size:var(--fs-text)}[data-look="ios"] .hb .ht{height:10px;border-radius:999px}[data-look="ios"] .hb .ht i{border-radius:999px}   /* names, bars and numbers each in one column */
+[data-look="ios"] .panel > * + .two{margin-top:8px}[data-look="ios"] .kplan{border:0;border-radius:0;background:none;padding:0}
 [data-look="ios"] .gt{border:0;border-radius:16px;background:var(--sheet)}
 [data-look="ios"] .verdict{border:0;border-radius:14px}
 [data-look="ios"] .banner{border:0;border-radius:14px;background:var(--warn-t)}
@@ -102,7 +104,13 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] input:not([type=checkbox]):not([type=radio]),[data-look="ios"] select,[data-look="ios"] textarea{border:0;border-radius:10px;background:var(--fill);font-size:17px;min-height:44px;padding:10px 12px}
 [data-look="ios"] input:focus,[data-look="ios"] select:focus,[data-look="ios"] textarea:focus{outline:2px solid var(--accent);outline-offset:0}
 [data-look="ios"] .seg{background:var(--fill);border:0;border-radius:9px;padding:2px;gap:2px}
-[data-look="ios"] .seg button{border:0;border-radius:7px;background:transparent;color:var(--ink);font:500 .9rem var(--f-body);min-height:32px}
+[data-look="ios"] .seg button{flex:1 1 auto;border:0;border-radius:7px;background:transparent;color:var(--ink);font:500 .9rem var(--f-body);min-height:36px;padding:6px 8px}[data-look="ios"] .actions > .seg,[data-look="ios"] .stack > .actions > .btn{flex:1 1 auto}[data-look="ios"] .panel > header > .seg{flex:1 1 100%}   /* the choices share the whole line */
+[data-look="ios"] .chk input{flex:none}
+[data-look="ios"] :is(.txt,.ios-tile,.gt,.kv,.lrow .n,.fold > summary) small:not(.src)::first-letter{text-transform:uppercase}   /* the small note under a name always starts with a capital */
+[data-look="ios"] a:not(.ios-row,.btn){color:var(--accent);text-decoration:none}
+[data-look="ios"] .cats{gap:14px}[data-look="ios"] .catrow,[data-look="ios"] .prow{row-gap:6px}
+/* a form inside a card is part of it: no box in a box, a thin line before it */
+[data-look="ios"] .panel .formbox{border:0;border-radius:0;padding:0}[data-look="ios"] .panel > * + .formbox:not(.mt8),[data-look="ios"] .two > * + .formbox{border-top:.5px solid var(--rule);padding-top:var(--pad);margin-top:4px}
 
 [data-look="ios"] input[type=checkbox]{accent-color:var(--okf);width:22px;height:22px}
 
@@ -138,12 +146,12 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .ios-tile{background:var(--sheet);border:0;border-radius:18px;padding:14px;text-align:left;display:grid;gap:4px;cursor:pointer;min-width:0;color:var(--ink)}
 .ios-tile .t{display:flex;align-items:center;gap:6px;font:600 .82rem var(--f-body);color:var(--muted)}
 .ios-tile .t svg{width:16px;height:16px}
-.ios-tile > b{font:700 1.6rem/1.15 var(--f-display);font-variant-numeric:tabular-nums;letter-spacing:-.02em;overflow-wrap:anywhere}
-.ios-tile small{color:var(--muted);font-size:.8rem;line-height:1.3}
+.ios-tile > b{font:700 1.6rem/1.15 var(--f-display);font-variant-numeric:tabular-nums;letter-spacing:-.02em;overflow-wrap:anywhere}.ios-tile > b.lg{font-size:var(--fs-head);line-height:1.84rem}
+.ios-tile small{color:var(--muted);font-size:var(--fs-note);line-height:1.3}
 .ios-tile .bar{height:6px;border-radius:3px;background:var(--fill);overflow:hidden}.ios-tile .bar i{display:block;height:100%;background:var(--okf);border-radius:3px}
 .bigline{font-size:1.05rem;margin:0 0 8px}ul.plain{margin:4px 0 10px;padding-left:18px;display:grid;gap:4px}ul.plain li{font-size:.9rem;line-height:1.4}
-.ios-sec{display:grid;gap:8px}
-.ios-sec > h2{font:700 1.3rem var(--f-display);padding:0 4px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ios-sec{display:grid;gap:var(--col)}.ios-sec + .ios-sec{margin-top:8px}
+.ios-sec > h2{font:700 var(--fs-head) var(--f-display);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .ios-sec > h2 small{font:500 .9rem var(--f-body);color:var(--muted)}
 .ios-list{background:var(--sheet);border-radius:16px;overflow:hidden}
 .ios-row{--lead:22px;--in:var(--pad);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--col);align-items:center;padding:12px var(--in);min-height:52px;border:0;background:none;width:100%;text-align:left;color:var(--ink);font:inherit;cursor:pointer;position:relative}
@@ -156,13 +164,13 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .ios-row .txt small{display:block;color:var(--muted);font-size:var(--fs-note);text-wrap:pretty}
 .ios-row .end{display:flex;align-items:center;gap:6px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ios-row .end svg{width:14px;height:14px;opacity:.5}
-.ios-row:has(.billamt){gap:9px;padding-left:12px;padding-right:10px}.ios-row:has(.billamt) .end{gap:3px}
+.panel .ios-list{border-radius:0;overflow:visible}.panel .ios-list .ios-row{--in:0px}.panel .ios-list .rowbody{padding:2px 0 16px 34px}   /* inside a card the rows use the card's own edges */
 .ios-list > details > summary.ios-row{list-style:none}.ios-list > details > summary.ios-row::-webkit-details-marker{display:none}
 .ios-list > details[open] > summary.ios-row .end svg{transform:rotate(90deg)}
 .ios-list .rowbody{padding:2px 16px 16px 50px;display:grid;gap:10px}.ios-list .rowbody p{margin:0;line-height:1.45}.ios-list .rowbody .rules{padding-left:20px}
 .taxitem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:baseline;font-size:.95rem}.taxitem small{display:block;color:var(--muted);font-size:.82rem;margin-top:2px}.taxitem b{font-weight:600;font-variant-numeric:tabular-nums}
-.tnote{padding:0 6px;margin:2px 0 0}
-.ios-list.pad{padding:12px 14px}
+.tnote{margin:0}
+.ios-list.pad{padding:var(--pad)}
 .ios-list .rowbody.full{padding:0 10px 12px}
 a.ios-row{text-decoration:none}
 .ios-row.done .txt{color:var(--muted)} .ios-row.done .end{color:var(--ok)}
@@ -198,9 +206,8 @@ a.ios-row{text-decoration:none}
 .foldbody p{font-size:var(--fs-text);line-height:1.45;text-wrap:pretty}.foldbody .txt > b{font-size:var(--fs-text)}
 /* rows inside an opened line: the same text column, and the numbers in one column with the line's own */
 .foldbody .ios-row{--lead:34px;--in:0px}.foldbody .ios-row .dot{margin-left:12px;margin-right:12px}.foldbody > .ios-row + *{margin-top:0}.foldbody div.ios-row{padding-right:20px}.foldbody .ios-more{margin-left:calc(34px + var(--col))}
-.ios-tile.hub{align-content:start;min-height:126px;gap:3px}
+.ios-tile.hub{align-content:start;gap:3px}
 .ios-tile.hub .t{color:var(--ink);font-size:.95rem;gap:8px;margin-bottom:8px}.ios-tile.hub .ios-chip{width:30px;height:30px;border-radius:9px}
-.ios-tile.hub.fullrow{min-height:0}
 .fold{background:var(--sheet);border-radius:16px;min-width:0}
 .fold > summary{display:flex;align-items:center;gap:10px;min-height:60px;padding:10px 14px 10px 16px;list-style:none}
 .fold > summary::-webkit-details-marker{display:none}
@@ -248,7 +255,6 @@ body.sheet-open{overflow:hidden}
   [data-look="ios"] .form{grid-template-columns:minmax(0,1fr);gap:12px}
   [data-look="ios"] .form > .fld{grid-column:1/-1}
   [data-look="ios"] .actions > .btn.strong{flex:1 1 100%}
-  [data-look="ios"] .year{grid-template-columns:repeat(2,minmax(0,1fr))}
   [data-look="ios"] .gtiles{grid-template-columns:repeat(2,minmax(0,1fr))}
   [data-look="ios"] .two{grid-template-columns:minmax(0,1fr)}
   /* tables become one card per row: the first column is the title, the rest label + value */
@@ -264,7 +270,9 @@ body.sheet-open{overflow:hidden}
   [data-look="ios"] table.cards td.c-empty{display:none}
   [data-look="ios"] table.cards td.c-wide{grid-column:1/-1}
   [data-look="ios"] table.cards td.c-act{grid-column:1/-1}
-  [data-look="ios"] table.cards td.c-act .btn{width:100%}
+  [data-look="ios"] table.cards td.c-act .btn{width:100%}[data-look="ios"] table.cards td.c-act:has(> .btn.small:only-child){grid-column:auto;align-self:end}[data-look="ios"] table.cards td.c-act > .btn.small:only-child{width:auto}
+  [data-look="ios"] table.cards td:has(> .vsave){grid-column:1/-1}
+  [data-look="ios"] table.cards.trio tr{grid-template-columns:repeat(3,minmax(0,1fr))}   /* three short values: one line */
   [data-look="ios"] table.cards tfoot,[data-look="ios"] table.cards tfoot tr{display:block}
 }
 /* Compare: plans side by side, one card each */
@@ -304,6 +312,11 @@ body.sheet-open{overflow:hidden}
 @media (max-width:700px){
   .kv{grid-template-columns:minmax(0,1fr) fit-content(50%);gap:6px 12px;align-items:baseline}
   .kv span:nth-child(odd) small{display:block;font-size:.78rem}
+  [data-look="ios"] .pairs{gap:14px}[data-look="ios"] .prow .pv{display:grid;grid-template-columns:auto minmax(4.75rem,auto);align-items:baseline;gap:8px}[data-look="ios"] .prow .pv small{order:-1}[data-look="ios"] .prow .pv br{display:none}
+  /* a plan's payments: one line each */
+  [data-look="ios"] .kinst{grid-template-columns:auto minmax(0,1fr) auto auto;gap:0}[data-look="ios"] .ki{grid-column:1/-1;grid-template-columns:subgrid;column-gap:var(--col);align-items:center;border:0;border-radius:0;padding:8px 0}[data-look="ios"] .ki + .ki{border-top:.5px solid var(--rule)}[data-look="ios"] .ki b{order:1}[data-look="ios"] .ki .chip{order:2}
+  [data-look="ios"] .vweek{border:0;background:var(--fill2)}[data-look="ios"] .vweek:has(> .linkbtn,> .chip){grid-template-columns:minmax(0,1fr) auto}
+  [data-look="ios"] .vsave input{flex:1 1 auto;width:0}[data-look="ios"] .vbar{margin-top:6px}[data-look="ios"] table.cards .mw150{min-width:0!important}[data-look="ios"] table.cards br + .chip{margin-top:4px}
   .kv span:nth-child(even){overflow-wrap:anywhere}
   .lrow{grid-template-columns:minmax(0,1fr) fit-content(48%);grid-template-areas:"d d" "n a";row-gap:3px}
   [data-look="ios"] .lrow{padding-left:0;padding-right:0}

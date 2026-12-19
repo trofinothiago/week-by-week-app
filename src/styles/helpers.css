@@ -6,7 +6,6 @@
 .clegend.fit200{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 .clegend.fit150{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .clegend.fit140{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
-.acc.head{font-size:.8rem;vertical-align:3px}
 .billamt{display:grid;justify-items:end;line-height:1.2}
 .billamt b{color:var(--ink);font-weight:600}
 .ios-row .dot.bill{background:var(--accent)} .ios-row .dot.bill.idle{background:var(--rule)}
@@ -29,7 +28,7 @@
 .elist{display:grid;gap:4px}
 .eweek>summary{font-size:.95rem}
 .eweek .eweek{margin-left:16px}
-.eline{border-bottom:.5px solid var(--rule)}
+.eline{border-bottom:.5px solid var(--rule)}.eline:last-child{border-bottom:0}
 .eline>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;font:400 .92rem var(--f-body);list-style:none}
 .eline>summary::-webkit-details-marker{display:none}
 .eline[open]>summary{font-weight:600}

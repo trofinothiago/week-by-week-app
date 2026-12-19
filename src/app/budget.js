@@ -168,10 +168,11 @@ function catPairs(cur, prev, limit){
   return `<div class="pairs"><div class="pkey"><span><i class="sw c-s1"></i>${esc(fMon.format(cur.a))}</span><span><i class="sw c-muted"></i>${esc(fMon.format(prev.a))}</span></div>
     ${keys.map(k => { const c = cur.cats[k] || 0, p = prev.cats[k] || 0; return `<div class="prow"><span class="pl">${esc(k)}</span><span class="pbars"><span class="gbar"><i class="bgs1" style="width:${(c / max * 100).toFixed(1)}%"></i></span><span class="gbar"><i class="bgmut" style="width:${(p / max * 100).toFixed(1)}%"></i></span></span><span class="pv mono">${money(c)}<br><small class="mut">${money(p)}</small></span></div>`; }).join('')}</div>`;
 }
+const fromFirst = (list, ok) => list.slice(Math.max(0, list.findIndex(ok)));   // a chart starts at the first month it knows, with no empty months in front
 function debtMonthsSVG(stats){
   const pts = stats.filter(s => s.debt != null || s.card != null);
   if (pts.length < 2) return '';
-  const W = 680, H = 200, L = 66, R = 14, T = 14, B = 28, n = stats.length;
+  const W = chartW(680), H = 200, L = W < 600 ? 50 : 66, R = 14, T = 14, B = 28, n = stats.length;
   const max = Math.max(1, ...stats.map(s => Math.max(s.debt || 0, s.card || 0))) * 1.1, x = i => L + (W - L - R) * (n > 1 ? i / (n - 1) : 0), y = v => T + (H - T - B) * (1 - v / max);
   const line = (key, col) => { const p = stats.map((s, i) => s[key] == null ? null : [x(i), y(s[key]), s]).filter(Boolean); if (p.length < 2) return ''; return `<path d="${p.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join('')}" fill="none" stroke="${col}" stroke-width="2.2"/>${p.map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4" fill="${col}"><title>${esc(fMon.format(q[2].a))}: ${esc(money(q[2][key]))}</title></circle>`).join('')}`; };
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Debt at the end of each month">

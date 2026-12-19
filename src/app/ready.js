@@ -185,7 +185,7 @@ function readyHead(cfg, P, cp){
 function readyNews(chk, cfg, al, here){
   const lvlDot = l => l === 'act' ? 'bad' : l === 'watch' ? 'warn' : 'idle';
   return `<section class="panel"><header><h2>What’s happening</h2><span class="mut fs85">${chk == null ? 'Not checked yet' : `News checked ${chk === 0 ? 'today' : chk === 1 ? 'yesterday' : `${chk} days ago`}${chk <= 1 ? ` at ${fHM.format(new Date(cfg.checkedAt))}` : ''}`}</span></header>
-    ${al.length ? `<div class="ledger">${al.slice(0, 8).map(a => `<div class="lrow"><span class="d"><span class="dot ${lvlDot(a.level)}"></span> ${esc(PREP_LVL[a.level] || 'Background')}${(a.country || HOME) !== HOME ? ` · ${esc(PLACES[a.country].name)}` : ''}${a.date ? ` · ${prepDate(a.date)}` : ''}</span><span class="n"><b>${esc(a.t)}</b>${a.when ? `<small><b>${esc(a.when)}</b></small>` : ''}${a.what ? `<small class="prewrap">${esc(a.what)}</small>` : ''}<small>${prepSrc(a.url)}</small></span></div>`).join('')}</div>` : `<p class="mut">No official warning for ${esc(cfg.county)} or Ireland${here.home ? '' : ` or ${esc(here.name)}`} right now.</p>`}
+    ${al.length ? `<div class="ledger">${al.slice(0, 8).map(a => `<div class="lrow"><span class="d"><span class="dot ${lvlDot(a.level)}"></span> ${esc(PREP_LVL[a.level] || 'Background')}${(a.country || HOME) !== HOME ? ` · ${esc(PLACES[a.country].name)}` : ''}${a.date ? ` · ${prepDate(a.date)}` : ''}</span><span class="n"><b>${esc(a.t)}</b>${a.when ? `<small><b>${esc(a.when)}</b></small>` : ''}${a.what ? `<small class="prewrap">${esc(a.what)}</small>` : ''}<small class="src">${prepSrc(a.url)}</small></span></div>`).join('')}</div>` : `<p class="mut">No official warning for ${esc(cfg.county)} or Ireland${here.home ? '' : ` or ${esc(here.name)}`} right now.</p>`}
     ${cfg.summary ? `<p class="fs92">${esc(cfg.summary)}</p>` : ''}
     ${(S.weather || {}).at ? `<p class="mut fs85">Weather: ${wxAlerts().some(a => a.level !== 'info' && prepLive(a)) ? '' : `no warning for ${esc(cfg.county)}. `}Met Éireann’s own warnings, read every 30 minutes; orange and red ones reach Thiago’s phone.</p>` : ''}</section>`;
 }
@@ -208,7 +208,7 @@ function vReady(){
   const head = readyHead(cfg, P, cp);
   const news = readyNews(chk, cfg, al, here);
   const whyP = `<section class="panel"><header><h2>Why the warnings</h2><span class="mut fs85">Official sources, and centre-right news backed by them</span></header>
-    ${why.length ? `<div class="ledger">${why.slice(0, 10).map(a => `<div class="lrow"><span class="d">${a.date ? prepDate(a.date) : ''}</span><span class="n"><b>${esc(a.t)}</b>${a.what ? `<small>${esc(a.what)}</small>` : ''}<small>${prepSrc(a.url)}</small></span></div>`).join('')}</div>` : '<p class="mut">Nothing saved yet.</p>'}</section>`;
+    ${why.length ? `<div class="ledger">${why.slice(0, 10).map(a => `<div class="lrow"><span class="d">${a.date ? prepDate(a.date) : ''}</span><span class="n"><b>${esc(a.t)}</b>${a.what ? `<small>${esc(a.what)}</small>` : ''}<small class="src">${prepSrc(a.url)}</small></span></div>`).join('')}</div>` : '<p class="mut">Nothing saved yet.</p>'}</section>`;
   const stages = [1, 2, 3, 4].map(n => prepStageHTML(n)).join('');
   const cash = prepCashHTML(cp);
   const sl = readyStarlink(cfg, pw);

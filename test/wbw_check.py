@@ -232,7 +232,7 @@ with sync_playwright() as p:
       S.health = {...(keep || {}), suggestions: []}; render(); r.noIdeas = !document.getElementById('view').innerText.includes('Ideas waiting'); S.health = keep; S.tab = 'week'; render(); return r; }""")
     hw = ev("() => { S.tab = 'settings'; S.sub.settings = 'setup'; render(); const t = document.getElementById('view').innerText, r = {gone: !/How it works|What updates on its own/.test(t), setup: t.includes('Save setup') && t.includes('Backup')}; S.tab = 'week'; render(); return r; }")
     check('Setup (cleaner): the two long explanations are gone; the setup form and the backup stay', hw['gone'] and hw['setup'], hw)
-    tp = ev("() => { S.tab = 'money'; S.sub.money = 'transfers'; render(); const t = document.getElementById('view').innerText, r = {gone: !/Set up in Revolut and AIB|How money moves between our accounts/.test(t), kept: ['Add money', 'Move money', 'Coming up', 'Transfers to Brazil'].every(x => t.includes(x))}; S.tab = 'week'; render(); return r; }")
+    tp = ev("() => { S.tab = 'money'; S.sub.money = 'transfers'; render(); const t = document.getElementById('view').innerText, r = {gone: !/Set up in Revolut and AIB|How money moves between our accounts/.test(t), kept: ['Add money', 'Move money', 'Money to move before a bill', 'Transfers to Brazil'].every(x => t.includes(x))}; S.tab = 'week'; render(); return r; }")
     check('Transfers (cleaner): the set-up table and the money map are gone; Add money, moves, money before a bill and Brazil stay', tp['gone'] and tp['kept'], tp)
     tr5 = ev("""() => { const r = {}; S.tab = 'plan'; render(); r.noTrends = !document.querySelector('[data-act=sub][data-v=trends]');
       S.tab = 'week'; render(); const list = () => [...document.querySelectorAll('#view details')].find(x => /Every money check/.test(x.querySelector('summary').innerText)), d = list(); r.checks = !!d && !d.open;
@@ -253,18 +253,16 @@ with sync_playwright() as p:
         r7[where] = ev(f"""() => {{ S.tab = 'money'; S.sub.money = '{sub}'; S.todayOpen = ''; render(); const v = document.getElementById('view'), noForm = !v.querySelector('#f_spend_what, #f_add_amount'), b = v.querySelector('[data-act=todayOpen][data-v={v}]');
           if (!b) return {{noForm, btn: false}}; b.click(); const sh = document.querySelector('.ios-sheet'); const r = {{noForm, btn: true, tab: S.tab, sheet: !!sh && !!sh.querySelector('{'#f_spend_what' if v == 'log' else '#f_add_amount'}')}}; S.todayOpen = ''; S.tab = 'week'; render(); return r; }}""")
     check('Repeated forms (cleaner): Spending and Transfers have no form of their own; their button opens the one Today sheet', all(x['noForm'] and x['btn'] and x['tab'] == 'today' and x['sheet'] for x in r7.values()), r7)
-    q8 = ev("""() => { const line = (sub, re) => { S.tab = 'money'; S.sub.money = sub; render(); const d = [...document.querySelectorAll('#view .panel > details')].find(x => re.test(x.querySelector('summary').innerText)); return d ? (d.open ? 'open' : 'folded') : (re.test(document.getElementById('view').innerText) ? 'card' : 'missing'); };
+    q8 = ev("""() => { const line = (sub, re) => { S.tab = 'money'; S.sub.money = sub; S.eOpen = {}; S.err = ''; render(); const d = [...document.querySelectorAll('#view > .stack > .fold')].find(x => re.test(x.querySelector('summary b').innerText)); return d ? d.querySelector('summary small')?.innerText || '' : 'missing'; };
         const r = {};
-        const kl = S.klarna, as = S.assets, bl = S.bills;
+        const kl = S.klarna, as = S.assets;
         S.klarna = []; S.assets = []; r.klNone = line('debts', /Klarna/); r.asNone = line('balance', /Long-term things/);
         S.klarna = [{id: 'kitkl', what: 'Kit phone', total: 300, n: 3, date: iso(today()), first: iso(today()), who: 'thiago'}]; r.klBusy = line('debts', /Klarna plans/);
         S.assets = [{id: 'kitas', name: 'Kit pension', kind: 'pension', value: 1000, date: iso(today()), side: 'own'}]; r.asBusy = line('balance', /Long-term things/);
         S.klarna = kl; S.assets = as;
-        const quiet = !dueMoves(addDays(today(), -14), 21).some(m => m.abroad && !moveDone(m)) && !wiseWarnings().length && !wiseUnlinked().length;
-        r.brQuiet = quiet ? line('transfers', /Transfers to Brazil/) : 'folded';
-        const d5 = addDays(today(), 5); S.bills = bl.concat([{id: 'kitnb', name: 'Kit Brazil', account: 'nubank', amount: 100, freq: 'monthly', dueDay: d5.getDate(), active: true, cat: 'Health'}]); r.brDue = line('transfers', /Transfers to Brazil/);
-        S.bills = bl; S.tab = 'week'; render(); return r; }""")
-    check('Quiet cards (cleaner): Klarna, Long-term things and Brazil fold to one line when nothing runs or is due, and show in full when something does', q8 == {'klNone': 'folded', 'asNone': 'folded', 'klBusy': 'card', 'asBusy': 'card', 'brQuiet': 'folded', 'brDue': 'card'}, q8)
+        r.br = line('transfers', /Transfers to Brazil/);
+        S.tab = 'week'; render(); return r; }""")
+    check('Quiet cards: Klarna, Long-term things and Brazil are one line like every other, and the line says what is in it', q8['klNone'] == 'None running' and q8['klBusy'].startswith('€') and 'still to pay' in q8['klBusy'] and q8['asNone'] == q8['asBusy'] == 'The home, pensions, money abroad' and ('logged' in q8['br'] or 'none yet' in q8['br']), q8)
     cb = ev("""() => { const bl = S.bills, d2 = addDays(today(), -2); S.bills = bl.concat([{id: 'kitcardbill', name: 'Kit card bill', account: 'card', amount: 22.14, freq: 'monthly', dueDay: d2.getDate(), active: true, cat: 'Apps & cloud'}]);
         S.f.chk = {...(S.f.chk || {}), date: iso(today()), card: '1000'}; S.tab = 'week'; render(); const I = cardPendItems('chk'), it = I.buys.find(x => /Kit card bill/.test(x.n));
         const r = {listed: !!it, shown: document.getElementById('view').innerText.includes('Kit card bill')}; if (it){ S.f.chk['p_' + it.id] = true; r.owed = cardOwedFrom('chk', 'card').owed; }
@@ -594,6 +592,19 @@ with sync_playwright() as p:
           S.tab = 'money'; S.sub.money = 'bills'; render(); out.bar = document.getElementById('iosnav').textContent; S.sub.money = ''; render();
           out.ok = out.dates && out.state.length === 3 && out.state.every(Boolean) && out.past && one(out.undo) && one(out.sums) && out.main.every(h => h >= 44) && out.bar === 'Bills'; return out; }""")
         check('Layout: Week shows its dates once and each step its own state; in Pay the amounts and the Undo each end on one line and the buttons are 44 px; the small bar on top says the name of the screen', wk['ok'], wk)
+        mn = ev("""() => { const V = document.getElementById('view'), q = s => [...V.querySelectorAll(s)], L = e => Math.round(e.getBoundingClientRect().left), R = e => Math.round(e.getBoundingClientRect().right), one = a => new Set(a).size <= 1, out = {bad: []}, bad = (c, t) => { if (!c) out.bad.push(t); };
+          for (const [s] of SUBS.money){ S.tab = 'money'; S.sub.money = s; S.eOpen = {}; render();
+            bad(one(q('.stack > .fold > summary b').map(L)) && one(q('.stack > .fold > summary > svg').map(R)), `${s}: lines`);
+            bad(!q('.fold > summary b').some(b => b.getClientRects().length > 1 && b.textContent.length < 34), `${s}: a title on two lines`);
+            q('details').forEach(d => d.open = true);
+            bad(!q('.fold > .panel > header > .mono').some(m => m.offsetParent), `${s}: a figure left alone under its title`);
+            bad(one(q('.hbars').map(h => new Set([...h.querySelectorAll('.ht')].map(L)).size)) , `${s}: bars`);
+            bad(q('div.seg').every(g => { const b = [...g.children]; return Math.abs(Math.max(...b.map(R)) - R(g)) <= 3; }), `${s}: choices do not fill their line`);
+            bad(q('.vsave input').every(i => i.clientWidth > 120), `${s}: the Vault box`);
+            bad(q('svg.chart').filter(c => !c.closest('.preview')).every(c => { const k = c.getBoundingClientRect().width / c.viewBox.baseVal.width; return [...c.querySelectorAll('text')].every(t => !t.textContent || parseFloat(t.getAttribute('font-size')) * k >= 8.5); }), `${s}: letters of a chart too small`); }
+          const b = document.createElement('div'); b.className = 'ios-tile'; b.style.width = '165px'; b.innerHTML = '<b>€110,451.90</b>'; document.querySelector('#view > .stack').append(b); iosCards(); bad(b.firstChild.getClientRects().length && b.firstChild.offsetHeight < 34, 'a big amount breaks in a tile');
+          S.eOpen = {}; S.sub.money = ''; render(); return out; }""")
+        check('Layout: in Money every line starts and ends in one column with its figure on it, choices fill their line, bars share one column, charts can be read and a big amount stays on one line', not mn['bad'], mn['bad'])
         check('Layout: Money, Plan and Settings open on an overview with every section in it, each with its number', all(r['hubs'].values()), r['hubs'])
         check('Layout: in every section the first card is open and each other card is one line that opens, with the way back on top', not r['bad'], r['bad'])
         f = ev("""() => { S.tab = 'money'; S.sub.money = ''; S.eOpen = {}; render(); document.querySelector('#view [data-v=debts]').click(); const a = S.sub.money === 'debts';
