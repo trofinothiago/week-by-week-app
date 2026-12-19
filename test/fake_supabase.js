@@ -12,6 +12,9 @@
   const URL0 = 'https://test.supabase.co', KEY = 'sb_publishable_test', SKEY = 'sb-test-auth-token';
   const store = {};
   for (const [c, docs] of Object.entries(window.__SEED__ || {})) { store[c] = {}; for (const [id, d] of Object.entries(docs)) store[c][id] = {data: JSON.parse(JSON.stringify(d)), at: '2026-01-01T00:00:00.000Z'}; }
+  // smoke.py opens the app again and again against the same server: __other.keep() leaves the server as it is for the next opening (localStorage), __net says how it answers then: 'slow' (1.5 s), 'off' (no connection), 'out' (signed out everywhere)
+  const net = localStorage.getItem('__net'), kept = localStorage.getItem('__server');
+  if (kept){ for (const k of Object.keys(store)) delete store[k]; Object.assign(store, JSON.parse(kept)); }
   window.__store = new Proxy({}, {get: (_, c) => Object.fromEntries(Object.entries(store[c] || {}).map(([k, v]) => [k, v.data])), ownKeys: () => Object.keys(store), getOwnPropertyDescriptor: () => ({enumerable: true, configurable: true})});
   window.__writes = []; window.__saved = []; window.__calls = [];
   window.__pushDevices = {}; window.__pushPrefs = {}; window.__pushTests = [];
@@ -26,7 +29,9 @@
       token_type: 'bearer', expires_in: 3e8, expires_at: exp, refresh_token: 'refresh-' + u.id, user};
   };
   const start = USERS.find(u => u.role === (window.__ROLE__ || 'editor'));
-  try { if (start) localStorage.setItem(SKEY, JSON.stringify(session(start))); else localStorage.removeItem(SKEY); } catch (e) {}
+  try { if (start && net !== 'out') localStorage.setItem(SKEY, JSON.stringify(session(start))); else localStorage.removeItem(SKEY); } catch (e) {}
+
+  try { if (localStorage.getItem('__gone')) USERS[0].role = null; } catch (e) {}   // Thiago's account isn't one of the two any more
 
   const res = (status, body) => new Response(status === 204 ? null : JSON.stringify(body), {status, headers: {'content-type': 'application/json'}});
   const denied = () => res(403, {code: '42501', message: 'new row violates row-level security policy for table "docs"', details: null, hint: null});
@@ -43,7 +48,10 @@
   let last = 0;
   const now = () => { last = Math.max(last + 1, Date.now()); return new Date(last).toISOString(); };
 
+  window.__net = net;
   async function fakeFetch(input, init = {}){
+    if (window.__net === 'slow') await new Promise(r => setTimeout(r, 1500));
+    if (window.__net === 'off') throw new TypeError('Failed to fetch');
     const u = new URL(typeof input === 'string' ? input : input.url), q = u.searchParams, m = (init.method || 'GET').toUpperCase();
     const h = new Headers(init.headers || {}), body = init.body ? JSON.parse(init.body) : null, me = who(h), role = me && me.role;
     window.__calls.push(m + ' ' + u.pathname + u.search);
@@ -166,8 +174,9 @@
 
   window.__other = {   // what the other phone (or Claude) writes meanwhile: straight to the server, with no word to this page
     set: (c, id, data) => { (store[c] ||= {})[id] = {data: JSON.parse(JSON.stringify(data)), at: now()}; },
-    del: (c, id) => { delete store[c][id]; }
+    del: (c, id) => { delete store[c][id]; },
+    keep: () => localStorage.setItem('__server', JSON.stringify(store))
   };
   window.__USERS = USERS;
-  window.WBW_CONFIG = {url: URL0, key: KEY, live: false, client: {global: {fetch: fakeFetch}}};
+  window.WBW_CONFIG = {url: URL0, key: KEY, live: false, copy: !!window.__COPY__, client: {global: {fetch: fakeFetch}}};
 })();

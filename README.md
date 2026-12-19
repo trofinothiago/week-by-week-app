@@ -15,7 +15,9 @@ Thiago and Rory's household money system, as an app of our own. Not for sale.
   `import.html` (the account page); both are committed. `--page OUT` writes only the joined page, for the kit. A new file goes
   in that list, or the build stops.
 - `app/bridge.js` gives the page what it asks for (`window.wbw.use('db' | 'user' | 'downloads' | 'account' | 'notify')`) from Supabase:
-  sign-in, the `docs` table, live updates, and notifications on this phone. `sw.js` only shows pushed notifications and
+  sign-in, the `docs` table, live updates, and notifications on this phone. It keeps the last copy of the data on the phone
+  (IndexedDB, only for the account signed in there; signing out deletes it), so the app opens at once and then asks only for what
+  changed; until the server has answered, a change waits, and is refused if newer numbers had arrived. `sw.js` only shows pushed notifications and
   opens the app on a tap (it caches nothing). The sender is the Edge Function in `supabase/functions/push`. `app/config.js` holds the project URL and the publishable key (public by design).
 - `supabase/001_base.sql`: the tables and the locks (Row Level Security). Thiago (editor) writes; Rory (viewer) reads;
   nobody else sees anything. `002_rory_answers.sql`: Rory's own answers. `003_notifications.sql` and `004_push_sender.sql`:

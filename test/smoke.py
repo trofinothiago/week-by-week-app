@@ -5,7 +5,7 @@ the backup import, and the phone fit of the new screens (375 and 430 px, light a
 
 usage: python3 test/smoke.py [--backup FILE.json] [--shots DIR]
 """
-import argparse, json, os, sys, threading, http.server, functools
+import argparse, json, os, re, sys, threading, http.server, functools
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -32,7 +32,7 @@ srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, dir
 BASE = f'http://127.0.0.1:{srv.server_port}/'
 res = []
 def check(name, ok, info=''):
-    res.append(ok); print(('PASS ' if ok else 'FAIL ') + name + (f'  [{str(info)[:240]}]' if info != '' and not ok else ''), flush=True)
+    res.append(bool(ok)); print(('PASS ' if ok else 'FAIL ') + name + (f'  [{str(info)[:240]}]' if info != '' and not ok else ''), flush=True)
 
 with sync_playwright() as p:
     br = p.chromium.launch()
@@ -190,6 +190,52 @@ with sync_playwright() as p:
     check('the service worker registers for the whole app and starts', st['active'] and st['scope'] == BASE, st)
     check('no errors with the service worker', not errs, errs)
     ctx.close()
+
+    # 9. opening from the last copy on the phone: at once, then what changed since; a change is never worked out from old numbers
+    def again(net='', wait=1200):   # close the app and open it again, against the same server
+        ev(pg, "net => { __other.keep(); net ? localStorage.setItem('__net', net) : localStorage.removeItem('__net'); }", net) if not pg.is_closed() else None
+        pg.reload(); pg.wait_for_timeout(wait)
+    ev = lambda pg, js, *a: pg.evaluate(js, *a)
+    pill = lambda: ev(pg, "() => (document.getElementById('app-pill') || {}).textContent || ''")
+    saved = lambda: ev(pg, "() => new Promise(ok => { const r = indexedDB.open('week-by-week', 1); r.onupgradeneeded = () => r.result.createObjectStore('copy'); r.onsuccess = () => { const q = r.result.transaction('copy').objectStore('copy').get('last'); q.onsuccess = () => { ok(q.result ? {role: q.result.me.role, n: Object.values(q.result.store).reduce((n, s) => n + Object.keys(s).length, 0)} : null); r.result.close(); }; }; })")
+    N = sum(len(v) for v in seed.values())
+    ctx, pg, errs = open_as('editor', init='window.__COPY__ = true;')
+    pg.wait_for_timeout(1200); c = saved(); check('the copy: after opening, everything is kept on the phone, for who is signed in', c and c['role'] == 'editor' and c['n'] == N, [c, N])
+    again('slow', 1000)
+    r = ev(pg, "() => ({bills: S.bills.length, can: S.canWrite, calls: __calls.length, text: document.getElementById('view').innerText, gate: !!document.getElementById('app-gate')})")
+    check('the copy: with a slow connection the numbers are there before the server has answered anything', r['bills'] == len(seed['bills']) and r['can'] and not r['gate'] and r['calls'] == 0 and 'Joint' in r['text'], {**r, 'text': r['text'][:80]})
+    check('the copy: meanwhile a small line says from when the numbers are', re.match(r'Updating · numbers from today \d\d:\d\d$', pill()), pill()); shot(pg, 'copy-updating')
+    over = ev(pg, "() => { const a = document.getElementById('app-pill').getBoundingClientRect(), b = document.getElementById('iostabs').getBoundingClientRect(); return a.bottom <= b.top && a.left >= 0 && a.right <= innerWidth; }")
+    check('the copy: the line sits above the tab bar and fits the screen', over)
+    ev(pg, "() => { __net = ''; }"); pg.wait_for_timeout(4500); check('the copy: the line goes once the server has answered', pill() == '', pill())
+    ev(pg, "() => { __other.set('spending', 'sNew', {...S.spending[0], id: undefined, what: 'From elsewhere'}); __other.set('bills', S.bills[0].id, {...S.bills[0], id: undefined, amount: 950}); __other.keep(); }"); again()
+    r = ev(pg, "() => ({add: S.spending.some(x => x.id === 'sNew'), amt: S.bills[0].amount})"); check('the copy: what changed while the app was closed arrives by itself', r['add'] and r['amt'] == 950, r)
+    ev(pg, "() => { __other.del('spending', 'sNew'); }"); again(); check('the copy: what was deleted while the app was closed goes', ev(pg, "() => !S.spending.some(x => x.id === 'sNew')"))
+    reads = ev(pg, "() => __calls.filter(x => /GET .*docs/.test(x) && !/updated_at=gte/.test(x) && !/select=coll%2Cid&/.test(x))"); check('the copy: opening asks only for what changed, never for everything again', not reads, reads[:2])
+    # a tap made before the server has answered
+    SAVE = "async id => { try { await S.db.doc('weeks/2026-11-02').set({note: id}); return 'saved'; } catch (e) { return e.code; } }"
+    again('slow', 700); x = ev(pg, SAVE, 'a'); check('a tap before the server has answered waits for it, and is saved when nothing had changed', x == 'saved' and ev(pg, "() => __store.weeks['2026-11-02'].note") == 'a', x)
+    pg.wait_for_timeout(300); ev(pg, "() => { __other.set('bills', S.bills[0].id, {...S.bills[0], id: undefined, amount: 970}); }"); again('slow', 700); x = ev(pg, SAVE, 'b')
+    check('a tap worked out from old numbers is refused, nothing is saved, and the new numbers are on the screen', x == 'newer' and ev(pg, "() => __store.weeks['2026-11-02'].note") == 'a' and (pg.wait_for_timeout(200), ev(pg, "() => S.bills[0].amount"))[1] == 970, x)
+    ev(pg, "() => { __net = ''; }"); x = ev(pg, SAVE, 'c'); check('and the next tap is saved', x == 'saved', x)
+    ev(pg, "() => { const e = new Error('x'); e.code = 'newer'; writeErr(e); }"); check('the refused tap says why', 'Newer numbers' in ev(pg, "() => document.getElementById('toast').textContent"))
+    # no connection
+    pg.wait_for_timeout(1300); again('off', 9000); check('no connection: the app opens with the last numbers and says so', ev(pg, "() => S.bills.length") == len(seed['bills']) and re.match(r'No connection · numbers from today', pill()) and not gate(pg), [pill(), gate(pg)]); shot(pg, 'copy-off')
+    x = ev(pg, SAVE, 'd'); check('no connection: a change is refused and what is on the screen goes back to what is saved', x == 'unavailable' and (pg.wait_for_timeout(100), ev(pg, "() => S.weeks['2026-11-02'].note"))[1] == 'c', x)
+    ev(pg, "async () => { await backupDownload(); }"); check('no connection: no backup is made from old numbers', 'Couldn’t load' in ev(pg, "() => document.getElementById('toast').textContent"))
+    ev(pg, "() => { __net = ''; window.dispatchEvent(new Event('online')); }"); pg.wait_for_timeout(600); check('the connection comes back: the line goes and changes are saved again', pill() == '' and ev(pg, SAVE, 'e') == 'saved', pill())
+    # whose copy it is
+    pg.wait_for_timeout(1200); again('out'); check('signed out: the copy is never shown', 'Sign in' in gate(pg) and ev(pg, "() => !(S.bills || []).length"), gate(pg))
+    check('signed out: nothing stays on the phone', saved() is None, saved())
+    pg.fill('#gEmail', 'rory@example.test'); pg.fill('#gPass', 'test-password-2'); pg.click('.app-form button[type=submit]'); pg.wait_for_timeout(2600); c = saved()
+    check('another account on the same phone: it sees its own view and the copy becomes its own', c and c['role'] == 'viewer' and ev(pg, "() => !S.canWrite && document.body.classList.contains('rorymode')"), c)
+    check('no errors on the page with the copy', not errs, errs); ctx.close()
+    ctx, pg, errs = open_as('editor', init='window.__COPY__ = true;'); pg.wait_for_timeout(1200);
+    pg.goto(BASE + 'import.html'); pg.wait_for_timeout(900); pg.click('[data-a=out]'); pg.wait_for_timeout(900); check('signing out deletes the copy from the phone', saved() is None, saved()); ctx.close()
+    ctx, pg, errs = open_as('editor', init='window.__COPY__ = true;'); pg.wait_for_timeout(1200); ev(pg, "() => localStorage.setItem('__gone', '1')"); pg.reload(); pg.wait_for_timeout(2500)
+    check('an account that isn’t one of us any more: the copy is deleted and the app closes', 'isn’t one of the two' in gate(pg), gate(pg)); check('…and nothing stays on the phone', saved() is None, saved()); ctx.close()
+    ctx, pg, errs = open_as('editor', init="window.__COPY__ = true; indexedDB.open = () => ({});"); pg.wait_for_timeout(1500)
+    check('a phone that can’t read its copy opens the old way', gate(pg) == '' and ev(pg, "() => S.bills.length") == len(seed['bills']), gate(pg)); ctx.close()
 
     br.close()
 srv.shutdown()

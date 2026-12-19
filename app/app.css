@@ -1,4 +1,4 @@
-/* Week by Week app: only what the page itself doesn't have (the sign-in screens and the account page).
+/* Week by Week app: only what the page itself doesn't have (the sign-in screens, the account page and the line that says the numbers are from the last time).
    Everything else (colours, type, cards, buttons, fields) is the page's own iPhone look. */
 .app-brand{display:flex;align-items:center;gap:14px;min-width:0}
 .app-mark img{display:block;width:56px;height:56px;border-radius:13px;box-shadow:0 0 0 1px var(--rule2)}
@@ -14,3 +14,5 @@
 .app-acct .app-kv span:first-child{color:var(--muted)}
 .app-acct input[type=file]{width:100%;min-width:0}
 .app-acct a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.app-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:29;max-width:calc(100% - 32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:6px 14px;border-radius:999px;background:var(--sheet);color:var(--muted);font-size:.82rem;box-shadow:0 4px 16px rgba(0,0,0,.13),0 0 0 .5px var(--rule)}
+[data-look="ios"] .app-pill{bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:44}

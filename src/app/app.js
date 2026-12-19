@@ -147,7 +147,7 @@ const TELL = {spending: 'buys', transfer: 'moves', card: 'moves', bill: 'moves',
 const tellOf = (kind, text, x) => 'tell' in x ? x.tell : x.step === 'ask' ? 'asks' : x.rory ? 'decided' : /^(Deleted|Undid|Undone|Removed)\b/.test(text) ? 'edits' : TELL[kind] || '';
 const spendTell = (lines, from) => from === 'bills' ? {tell: 'pots'} : from !== 'card' && lines.every(([c]) => ESS_CATS.includes(c))   // the shop, cigarettes and drinks wait for Rory's evening summary, with their totals
   ? {tell: 'shop', cats: lines.reduce((o, [c, a]) => ({...o, [c]: Math.round(((o[c] || 0) + num(a)) * 100) / 100}), {})} : {tell: 'buys'};
-function writeErr(e){ console.warn(e); const c = e && e.code; S.err = c === 'quota_exceeded' ? 'The store is full. Delete old entries to make room.' : c === 'invalid_argument' ? 'This view can’t save changes.' : 'Couldn’t save. Check the connection and try again.'; if (c === 'invalid_argument') S.canWrite = false; render(); }
+function writeErr(e){ console.warn(e); const c = e && e.code; if (c === 'newer') toast('Newer numbers had just arrived, so nothing was saved. Check them and try again.'); S.err = c === 'newer' ? '' : c === 'quota_exceeded' ? 'The store is full. Delete old entries to make room.' : c === 'invalid_argument' ? 'This view can’t save changes.' : 'Couldn’t save. Check the connection and try again.'; if (c === 'invalid_argument') S.canWrite = false; render(); }
 const needDb = () => { if (!S.db){ toast('Not connected. Close the app and open it again.'); return false; } return true; };
 /* ---------- events ---------- */
 document.addEventListener('input', e => {

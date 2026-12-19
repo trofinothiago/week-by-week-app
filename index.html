@@ -828,7 +828,7 @@ body.sheet-open{overflow:hidden}
 .l0{left:0!important} .l30{left:30%!important} .l80{left:80%!important} .l100{left:100%!important}
 .bgs1{background:var(--s1)!important} .bgmut{background:var(--muted)!important}
 </style>
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><script src="app/icon.js?v=f8b5431404"></script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Week by Week"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="stylesheet" href="app/app.css?v=0e46aebe64"></head><body><script src="app/config.js?v=8cddd8ecdf"></script><script src="app/vendor/supabase.js?v=4bc1644cb4"></script><script src="app/bridge.js?v=ec37b42ac2"></script>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><script src="app/icon.js?v=f8b5431404"></script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Week by Week"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="stylesheet" href="app/app.css?v=255bf8327a"></head><body><script src="app/config.js?v=8cddd8ecdf"></script><script src="app/vendor/supabase.js?v=4bc1644cb4"></script><script src="app/bridge.js?v=d93f598b8b"></script>
 
 <div class="wrap">
   <header class="top">
@@ -6853,7 +6853,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.19-2';
+const APP_VERSION = '2026.12.19-3';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);
@@ -7213,7 +7213,7 @@ const TELL = {spending: 'buys', transfer: 'moves', card: 'moves', bill: 'moves',
 const tellOf = (kind, text, x) => 'tell' in x ? x.tell : x.step === 'ask' ? 'asks' : x.rory ? 'decided' : /^(Deleted|Undid|Undone|Removed)\b/.test(text) ? 'edits' : TELL[kind] || '';
 const spendTell = (lines, from) => from === 'bills' ? {tell: 'pots'} : from !== 'card' && lines.every(([c]) => ESS_CATS.includes(c))   // the shop, cigarettes and drinks wait for Rory's evening summary, with their totals
   ? {tell: 'shop', cats: lines.reduce((o, [c, a]) => ({...o, [c]: Math.round(((o[c] || 0) + num(a)) * 100) / 100}), {})} : {tell: 'buys'};
-function writeErr(e){ console.warn(e); const c = e && e.code; S.err = c === 'quota_exceeded' ? 'The store is full. Delete old entries to make room.' : c === 'invalid_argument' ? 'This view can’t save changes.' : 'Couldn’t save. Check the connection and try again.'; if (c === 'invalid_argument') S.canWrite = false; render(); }
+function writeErr(e){ console.warn(e); const c = e && e.code; if (c === 'newer') toast('Newer numbers had just arrived, so nothing was saved. Check them and try again.'); S.err = c === 'newer' ? '' : c === 'quota_exceeded' ? 'The store is full. Delete old entries to make room.' : c === 'invalid_argument' ? 'This view can’t save changes.' : 'Couldn’t save. Check the connection and try again.'; if (c === 'invalid_argument') S.canWrite = false; render(); }
 const needDb = () => { if (!S.db){ toast('Not connected. Close the app and open it again.'); return false; } return true; };
 /* ---------- events ---------- */
 document.addEventListener('input', e => {

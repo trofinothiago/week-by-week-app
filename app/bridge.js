@@ -9,6 +9,7 @@
   const store = {};                                    // coll -> {id: {data, at}}
   const subs = [];                                     // {coll, id (null: the whole collection), cb}
   let sb = null, me = null, ready = null, hiddenAt = 0;
+  let fresh = true, asking = null, okAt = 0;           // has the server confirmed what we hold since the app opened or woke up; the question on its way; when it last did
   let histFrom = null;                                 // History is loaded from this day on, plus every decision; null: all of it
   let seen = '', edits = 0;                            // the newest server stamp of the last full read or catch-up; how many times the copy changed since the start
 
@@ -29,10 +30,10 @@
   const put = (c, id, data, at) => {                   // true when it's news
     const s = store[c] ||= {}, old = s[id];
     if (old && stamp(at) && (stamp(at) < old.at || (stamp(at) === old.at && same(old.data, data)))) return false;   // an older echo never wins over a newer write, and the echo of our own write isn't news
-    s[id] = {data, at: stamp(at) || (old ? old.at : 0)}; edits++;
+    s[id] = {data, at: stamp(at) || (old ? old.at : 0)}; edits++; keepSoon();
     return true;
   };
-  const drop = (c, id) => { if (!(store[c] || {})[id]) return false; delete store[c][id]; edits++; return true; };
+  const drop = (c, id) => { if (!(store[c] || {})[id]) return false; delete store[c][id]; edits++; keepSoon(); return true; };
   const snap = (c, id) => {                            // the page only reads what it's given: it never changes a document in place
     if (id == null) return {docs: Object.entries(store[c] || {}).map(([k, v]) => ({id: k, data: () => v.data}))};
     const v = (store[c] || {})[id];
@@ -43,6 +44,29 @@
   }, 0);
   const watch = (coll, id, cb) => { const s = {coll, id, cb}; subs.push(s); setTimeout(() => cb(snap(coll, id)), 0); return () => { const i = subs.indexOf(s); if (i >= 0) subs.splice(i, 1); }; };
 
+  /* ---------- the last copy, kept on this phone (IndexedDB), so the app opens at once ---------- */
+  // Only for the account signed in on this phone, next to its sign-in; signing out deletes it.
+  const COPY_V = 1;                                    // the shape of the copy: a new number leaves the old copies unused
+  const copyDo = async (mode, ask) => {
+    const d = await new Promise((ok, no) => { const r = indexedDB.open('week-by-week', 1); r.onupgradeneeded = () => r.result.createObjectStore('copy'); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error); });
+    try { return await new Promise((ok, no) => { const t = d.transaction('copy', mode), q = ask(t.objectStore('copy')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); }
+    finally { d.close(); }
+  };
+  const signedIn = () => { try { return JSON.parse(localStorage.getItem(`sb-${new URL(CFG.url).hostname.split('.')[0]}-auth-token`)).user.id; } catch (e) { return null; } };   // whose sign-in this phone holds, without asking anyone
+  const copyDrop = () => copyDo('readwrite', s => s.delete('last')).catch(e => console.warn(e));
+  async function copyRead(){
+    if (CFG.copy === false) return null;
+    const id = signedIn(); if (!id){ copyDrop(); return null; }   // signed out: nothing of ours stays here
+    const late = new Promise(r => setTimeout(r, 1000, null));   // a phone that can't read it in a second opens the old way
+    const c = await Promise.race([copyDo('readonly', s => s.get('last')), late]).catch(e => { console.warn(e); return null; });
+    return c && c.v === COPY_V && c.me.id === id ? c : null;
+  }
+  let keepT = 0;
+  const keepSoon = () => { if (me && CFG.copy !== false && !keepT) keepT = setTimeout(keep, 1000); };
+  function keep(){                                     // only what the server has confirmed
+    clearTimeout(keepT); keepT = 0;
+    if (me && fresh) copyDo('readwrite', s => s.put({v: COPY_V, me, at: Date.now(), seen, histFrom, store}, 'last')).catch(e => console.warn(e));
+  }
   async function rows(table, cols, order, pick = q => q){   // every row that matches, 1,000 at a time
     const out = [];
     for (let a = 0; ; a += 1000){
@@ -55,6 +79,7 @@
     }
   }
   const DOC = 'coll,id,data,updated_at', BY = ['coll', 'id'];
+  const lastMonth = () => { const t = new Date(); return new Date(Date.UTC(t.getFullYear(), t.getMonth() - 1, 1)).toISOString().slice(0, 10); };
   const wanted = q => histFrom ? q.or(`coll.neq.changelog,data->>date.gte.${histFrom},data->>rory.not.is.null`) : q;   // History only grows: this month's and last month's lines, and every decision (the year report counts them)
   const newest = list => { for (const r of list){ const at = r.updated_at || r.at; if (stamp(at) > stamp(seen)) seen = at; } };
   async function loadAll(){
@@ -66,27 +91,68 @@
     seen = ''; newest(docs); newest(answers);
   }
   /* after the phone slept: only what changed since the last read (two minutes earlier, for a write that was still on its way), and what was deleted when the count says something was.
-     Gives back the collections that changed. */
+     Gives back the collections that changed (null: all of them) and whether it was news for a change being made now. */
   async function catchUp(){
-    const since = new Date(Math.max(0, stamp(seen) - 120000)).toISOString(), changed = new Set(), before = edits;
+    const since = new Date(Math.max(0, stamp(seen) - 120000)).toISOString(), changed = new Set(), before = edits; let news = false;
     const [docs, answers, left] = await Promise.all([rows('docs', DOC, BY, q => wanted(q).gte('updated_at', since)), rows('answers', 'id,data,at', ['id'], q => q.gte('at', since)),
       wanted(client().from('docs').select('id', {count: 'exact', head: true}))]);
     if (left.error) throw fail(left.error);
     if (edits !== before) return catchUp();            // something was saved or arrived meanwhile: read again, so a deleted entry never comes back
-    for (const r of docs) if (put(r.coll, r.id, r.data, r.updated_at)) changed.add(r.coll);
-    for (const r of answers) if (put('answers', r.id, r.data, r.at)) changed.add('answers');
+    for (const r of docs) if (put(r.coll, r.id, r.data, r.updated_at)){ changed.add(r.coll); news ||= !quiet(r.coll, r.id); }
+    for (const r of answers) if (put('answers', r.id, r.data, r.at)){ changed.add('answers'); news = true; }
     const mine = Object.entries(store).filter(([c]) => c !== 'answers');
     if (mine.reduce((n, [, s]) => n + Object.keys(s).length, 0) !== left.count){
       const there = new Set((await rows('docs', 'coll,id', BY, wanted)).map(r => r.coll + '/' + r.id));
-      for (const [c, s] of mine) for (const id of Object.keys(s)) if (!there.delete(c + '/' + id)){ drop(c, id); changed.add(c); }
-      if (there.size){ await loadAll(); return null; }   // something here is missing: read everything again
+      for (const [c, s] of mine) for (const id of Object.keys(s)) if (!there.delete(c + '/' + id)){ drop(c, id); changed.add(c); news ||= !quiet(c, id); }
+      if (there.size){ await loadAll(); return {changed: null, news: true}; }   // something here is missing: read everything again
     }
     newest(docs); newest(answers);
-    return changed;
+    return {changed, news};
+  }
+  const quiet = (c, id) => c === 'changelog' || (c === 'config' && ['weather', 'watch', 'advice', 'health'].includes(id));   // nobody's change is worked out from these
+  /* opened from the copy, or back from sleep or from no internet: ask the server, once at a time, until it has answered */
+  let confirmed, isConfirmed = new Promise(r => { confirmed = r; }), retryT = 0;
+  const refresh = () => asking ||= (async () => {
+    clearTimeout(retryT); pill();
+    try {
+      if (navigator.onLine === false) throw fail();
+      if (confirmed) await stillUs();
+      const {changed, news} = await catchUp();
+      fresh = true; okAt = Date.now(); keepSoon();
+      if (!changed) fire(null); else for (const c of changed) fire(c);
+      if (confirmed){ live(); confirmed(); confirmed = null; }
+      return news;
+    } catch (e) { retryT = setTimeout(() => { if (!document.hidden) refresh().catch(() => {}); }, 15000); throw e; }
+    finally { asking = null; pill(); }
+  })();
+  async function settled(){                            // before any change: never worked out from numbers the server hasn't confirmed
+    if (fresh) return;
+    let news; try { news = await refresh(); } catch (e) { fire(null); throw e.code ? e : fail(e); }   // the screen goes back to what is really saved
+    if (news){ fire(null); const e = new Error('newer numbers arrived'); e.code = 'newer'; throw e; }
+  }
+  async function stillUs(){                            // the copy opened the app: is this sign-in still good, and still one of us?
+    const {data: {session}} = await client().auth.getSession();
+    if (!session && signedIn()) throw fail();          // couldn't be renewed right now, but it's still here
+    const m = session && await member(session.user);
+    if (!m || m.id !== me.id || m.role !== me.role){ await signOut(); return new Promise(() => {}); }
+    me = m;
+  }
+  /* the small line that says the numbers are from the last time, only while they are */
+  let pillT = 0;
+  function pill(){
+    clearTimeout(pillT);
+    const p = document.getElementById('app-pill'); if (fresh){ if (p) p.remove(); return; }
+    pillT = setTimeout(() => {
+      const d = new Date(okAt), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(okAt).setHours(0, 0, 0, 0)) / 864e5);
+      const from = `${days === 0 ? 'today' : days === 1 ? 'yesterday' : new Intl.DateTimeFormat('en-IE', {weekday: 'short', day: 'numeric', month: 'short'}).format(d)} ${new Intl.DateTimeFormat('en-IE', {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(d)}`;
+      const el = document.getElementById('app-pill') || document.body.appendChild(Object.assign(document.createElement('div'), {id: 'app-pill', className: 'app-pill'}));
+      el.setAttribute('role', 'status'); el.textContent = `${asking ? 'Updating' : 'No connection'} · numbers from ${from}`;
+    }, document.getElementById('app-pill') ? 0 : 700);
   }
   const hist = {
     from: () => histFrom,
     all: async () => {                                 // the older lines, when a screen or the backup needs them
+      if (!fresh) await refresh();
       if (!histFrom) return;
       const list = await rows('docs', DOC, BY, q => q.eq('coll', 'changelog'));
       histFrom = null;
@@ -102,6 +168,7 @@
     collection: coll => ({
       onSnapshot: cb => watch(coll, null, cb),
       add: async doc => {
+        await settled();
         const id = newId(), data = copy(doc);
         if (coll === 'answers'){   // Rory's answers: their own table, which only his account can add to (the server stamps the time)
           const {data: r, error} = await client().from('answers').insert({id, data}).select('data,at');
@@ -123,17 +190,20 @@
       return {
         onSnapshot: cb => watch(coll, id, cb),
         set: async d => {
+          await settled();
           const data = copy(d);
           const {data: r, error} = await client().from('docs').upsert({coll, id, data}).select('updated_at');
           if (error) throw fail(error);
           put(coll, id, data, r && r[0] && r[0].updated_at); fire(coll, id);
         },
         update: async d => {
+          await settled();
           const {data: r, error} = await client().rpc('doc_merge', {p_coll: coll, p_id: id, p_patch: copy(d)});
           if (error) throw fail(error);
           put(coll, id, r.data, r.at); fire(coll, id);
         },
         delete: async () => {
+          await settled();
           const {data: r, error} = await client().from('docs').delete().eq('coll', coll).eq('id', id).select('id');
           if (error) throw fail(error);
           if (!(r && r.length) && (store[coll] || {})[id]) throw fail({code: '42501', message: 'read only'});
@@ -156,12 +226,12 @@
     }).subscribe();
   }
   function wake(){                                     // back from sleep or from no internet
-    const refresh = async () => { try { const changed = await catchUp(); if (!changed) fire(null); else for (const c of changed) fire(c); } catch (e) {} };
+    const again = () => { fresh = false; refresh().catch(() => {}); };
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) hiddenAt = Date.now();
-      else if (hiddenAt && Date.now() - hiddenAt > 30000) refresh();
+      if (document.hidden){ hiddenAt = Date.now(); if (fresh) okAt = hiddenAt; if (keepT) keep(); }
+      else if (!fresh || (hiddenAt && Date.now() - hiddenAt > 30000)) again();
     });
-    window.addEventListener('online', refresh);
+    window.addEventListener('online', again);
   }
 
   /* ---------- signing in (the page's own iPhone look) ---------- */
@@ -223,9 +293,16 @@
     return data && data[0] ? {id: user.id, email: user.email, role: data[0].role, name: data[0].name} : null;
   }
 
-  async function signOut(){ await client().auth.signOut(); location.replace(location.pathname); }
+  async function signOut(){ clearTimeout(keepT); me = null; await copyDrop(); await client().auth.signOut(); location.replace(location.pathname); }
 
-  async function start(){
+  async function start(quick){
+    const last = quick && !LINK && !LINK_ERR ? await copyRead() : null;
+    if (last){                                         // the last copy first, then what changed since
+      me = last.me; seen = last.seen; okAt = last.at; fresh = false; Object.assign(store, last.store); histFrom = lastMonth();
+      for (const [id, v] of Object.entries(store.changelog || {})) if (!(v.data.date >= histFrom) && v.data.rory == null) delete store.changelog[id];   // the same lines an opening reads (wanted)
+      wake(); refresh().catch(() => {});
+      return me;
+    }
     const c = client();
     let {data: {session}} = await c.auth.getSession();
     if (session && (LINK === 'invite' || LINK === 'recovery')) await choosePassword();
@@ -241,7 +318,7 @@
           continue;
         }
         gate('Opening', '<section class="panel"><p class="app-note">Getting our numbers…</p></section>');
-        { const t = new Date(); histFrom = new Date(Date.UTC(t.getFullYear(), t.getMonth() - 1, 1)).toISOString().slice(0, 10); }
+        histFrom = lastMonth();
         await loadAll();
         break;
       } catch (e) {
@@ -251,7 +328,7 @@
         });
       }
     }
-    ungate();
+    ungate(); okAt = Date.now(); confirmed(); confirmed = null;
     live(); wake();
     return me;
   }
@@ -328,7 +405,8 @@
   window.wbw = {use: async name => {
     if (name === 'downloads') return downloads;
     if (name !== 'db' && name !== 'user' && name !== 'account' && name !== 'notify') return null;
-    await (ready ||= start());
+    await (ready ||= start(name !== 'account'));      // the account page always reads the server first
+    if (name === 'notify') await isConfirmed;
     if (name === 'account') await hist.all();         // the account page counts everything there is
     return name === 'db' ? db : name === 'account' ? account : name === 'notify' ? notify : {can: async cap => cap === 'data.write' ? me.role === 'editor' : cap === 'answer.own' ? me.role === 'viewer' : false};
   }};
