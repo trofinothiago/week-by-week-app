@@ -63,7 +63,7 @@ function commitTimeline(opt){
   const t0 = monthStart(today()), months = Array.from({length: 24}, (_, i) => new Date(t0.getFullYear(), t0.getMonth() + i, 1));
   const cs = months.map(m => ({m, c: commitAt(m, opt)}));
   const inc = cs[0].c.income; if (!(inc > 0)) return '';
-  const W = 680, H = 230, L = 60, R = 10, T = 12, B = 30, n = cs.length, gap = 3, bw = (W - L - R) / n - gap;
+  const W = chartW(680), nw = W < 600, H = 230, L = nw ? 54 : 60, R = 10, T = 16, B = 30, n = cs.length, gap = nw ? 2 : 3, bw = (W - L - R) / n - gap;
   const max = Math.max(inc, ...cs.map(x => x.c.committed + x.c.g.personal)) * 1.04;
   const y = v => T + (H - T - B) * (1 - v / max);
   const keys = BUD.map(b => b[0]).concat('whatif', 'saving'), col = Object.fromEntries(BUD.map(b => [b[0], b[2]]).concat([['whatif', 'var(--ink)'], ['saving', 'var(--pocket)']]));
@@ -80,7 +80,7 @@ function commitTimeline(opt){
     ${bars}
     <line x1="${L}" x2="${W - R}" y1="${y(inc).toFixed(1)}" y2="${y(inc).toFixed(1)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4"/>
     <text x="${W - R}" y="${(y(inc) - 5).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif">Income</text>
-    ${cs.map(({m}, i) => i % 3 === 0 ? monoText((L + i * (bw + gap) + gap / 2 + bw / 2).toFixed(1), H - 10, esc(fMY.format(m)), 'var(--muted)', {anchor: 'middle'}) : '').join('')}
+    ${cs.map(({m}, i) => i % (nw ? 6 : 3) === 0 ? monoText((L + i * (bw + gap) + gap / 2 + bw / 2).toFixed(1), H - 10, esc(fMY.format(m)), 'var(--muted)', {anchor: 'middle'}) : '').join('')}
   </svg>`;
 }
 function freedoms(pr){
@@ -104,7 +104,7 @@ function budgetNow(now, stt, R){
     <p class="mut fs85">Committed means already promised: bills, Vaults, the weekly shop and cigarettes, loans, Klarna paid from the Joint account and the card payment. Under 65% is comfortable, 65–80% is tight, over 80% leaves no room for surprises. What each of you keeps is shown separately and isn’t counted as committed.</p></section>`;
 }
 function budgetNext(base, now, fr){
-  return `<section class="panel"><header><h2>The next 24 months</h2><span class="mut fs85">Hover a month for its numbers</span></header>
+  return `<section class="panel"><header><h2>The next 24 months</h2><span class="mut fs85">What’s promised, month by month</span></header>
     <div class="chartwrap">${commitTimeline(base)}</div>
     <div class="clegend fit200">${BUD.map(([k, l, col]) => `<span><i class="sw" style="--c:${col}"></i>${esc(l)}</span>`).join('')}${now.g.saving > 0 ? `<span><i class="sw" style="--c:${SAVE_BG}"></i>Emergency fund (saving)</span>` : ''}<span><i class="sw free"></i>Free</span></div>
     <h3 class="mt6">When commitments end</h3>
@@ -113,7 +113,7 @@ function budgetNext(base, now, fr){
 function budgetWhatIf(removable, verdict, changed, after, base, o, wi){
   return `<section class="panel"><header><h2>What if?</h2><span class="mut fs85">Try a decision before making it</span></header>
     <div class="form">${field('wi', 'what', 'New monthly payment for', {ph:'New sofa on finance'})}${field('wi', 'monthly', 'Per month (€)', {money:true, ph:'60'})}${field('wi', 'months', 'For how many months', {money:true, ph:'24'})}${field('wi', 'start', 'Starting', {type:'month'})}${field('wi', 'day', 'Due day of the month', {money:true, ph:'1', hint:'From the Bills Pocket'})}</div>
-    ${removable.length ? `<div class="fld"><span class="label">Or stop paying</span><div class="seg" role="group">${removable.map(([k, l]) => `<button type="button" data-act="wiToggle" data-k="${esc(k)}" aria-pressed="${!!(S.f.wiRm || {})[k]}">${esc(l)}</button>`).join('')}</div></div>` : ''}
+    ${removable.length ? `${pickList('pick:wi', 'Or stop paying', 'wiToggle', removable)}` : ''}
     ${verdict || '<p class="mut">Enter a monthly amount, or pick something to stop paying, to see the effect.</p>'}
     ${changed ? `<h3>With this change</h3>${commitBar(after)}<div class="chartwrap">${commitTimeline({...base, extra: o.extra, remove: o.remove})}</div>` : ''}
     ${wi.monthly || o.remove.length ? '<div class="actions"><button class="btn small" data-act="wiClear">Clear</button></div>' : ''}</section>`;
@@ -130,8 +130,8 @@ function vBudget(){
   const after = commitAt(o.start, {...base, extra: o.extra, remove: o.remove});
   const before = commitAt(o.start, base);
   const changed = o.extra || o.remove.length;
-  const removable = activeBills().filter(b => !b.vault && !['rory', 'thiago'].includes(b.account)).map(b => ['b:' + b.id, `${b.name} ${money(monthlyEq(b)).replace('.00', '')}`])
-    .concat(S.loans.filter(l => loanWeekly(l) > 0).map(l => ['l:' + l.id, `${l.what} ${money(instMonthly(num(l.instalment), l.every)).replace('.00', '')}`]));
+  const removable = activeBills().filter(b => !b.vault && !['rory', 'thiago'].includes(b.account)).map(b => ['b:' + b.id, b.name, monthlyEq(b), (S.f.wiRm || {})['b:' + b.id]])
+    .concat(S.loans.filter(l => loanWeekly(l) > 0).map(l => ['l:' + l.id, l.what, instMonthly(num(l.instalment), l.every), (S.f.wiRm || {})['l:' + l.id]]));
   let verdict = '';
   if (changed){
     const ap = after.pct, cls = after.free < 0 ? 'bad' : commitState(ap);

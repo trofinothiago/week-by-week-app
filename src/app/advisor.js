@@ -282,7 +282,7 @@ function wishPanel(AD, opts = {}){
     <div class="fld"><span class="label">Does Rory know?</span>${seg('wish', 'told', [['yes', 'Yes'], ['no', 'Not yet']])}</div>
     ${formEnd(S.errAt === 'wish', 'wishSave', 'Add to the wishlist')}</details>` : '';
   if (opts.compact){ if (!list.length) return ''; return `<section class="panel"><header><h2>Wishlist</h2><button class="btn small" data-act="tab" data-to="advisor">Open</button></header>${list.slice(0, 3).map(w => wishRow(w, AD, true)).join('')}${list.length > 3 ? `<p class="mut fs88">+ ${list.length - 3} more in Plan → Advisor</p>` : ''}</section>`; }
-  return `<section class="panel" id="wishPanel"><header><h2>Wishlist</h2><span class="mut fs85">Each want gets an honest answer from the whole picture</span></header>
+  return `<section class="panel" id="wishPanel"><header><h2>Wishlist</h2><span class="mut fs85">An honest answer for each want</span></header>
     <p class="mut fs90">Put anything we want here, with its price. The advisor says: buy it, save for it (and for how long), wait, or stay away. It changes on its own as the money changes.</p>
     ${form}${list.length ? list.map(w => wishRow(w, AD)).join('') : '<p class="mut">Nothing on the wishlist.</p>'}
     ${done.length ? `<details><summary class="mut">Decided</summary><div class="ledger">${done.map(w => `<div class="lrow"><span class="d">${w.decidedAt ? dshort(localDay(w.decidedAt)) : ''}</span><span class="n">${esc(w.what)} <small>${w.status === 'bought' ? 'bought' : 'said no: money kept'}</small></span><span class="a">${money(w.price)}</span></div>`).join('')}</div></details>` : ''}</section>`;
@@ -305,7 +305,7 @@ function advPatterns(AD){
   return `<section class="panel"><header><h2>Patterns, and what to cut</h2><span class="mut fs85">From every purchase and bill</span></header>
     ${pat.enough ? '' : `<p class="mut fs90">${pat.weeksIn < 2 ? 'The system is new: the patterns get sharper after 2–4 weeks of purchases.' : 'Log every purchase: the more there is, the sharper this gets.'}</p>`}
     ${pat.list.length ? `<ul class="todo">${pat.list.map(x => `<li class="${x.st}"><span>${esc(x.t)}</span></li>`).join('')}</ul>` : '<p class="mut">Nothing stands out yet.</p>'}
-    ${pat.cuts.length ? `<h3>Worth cutting or trimming</h3><div class="ledger">${pat.cuts.map(c => `<div class="lrow"><span class="d"></span><span class="n"><b>${esc(c.name)}</b> <small>${esc(c.why)}${c.sooner ? ` · the card clear ${c.sooner} days sooner` : ''}</small></span><span class="a">${money(c.monthly)}/mo</span></div>`).join('')}</div><p class="mut fs85">A cut only helps if its money goes to the plan: spend less there or cancel the bill, then send the difference to ${esc(AD.sweepName)}.</p>` : ''}</section>`;
+    ${pat.cuts.length ? `<h3>Worth cutting or trimming</h3><div class="ledger">${pat.cuts.map(c => noteRow(`<b>${esc(c.name)}</b>`, `${money(c.monthly)}/mo`, `${esc(c.why)}${c.sooner ? ` · the card clear ${c.sooner} days sooner` : ''}`)).join('')}</div><p class="mut fs85">A cut only helps if its money goes to the plan: spend less there or cancel the bill, then send the difference to ${esc(AD.sweepName)}.</p>` : ''}</section>`;
 }
 function advWeek(md, AD){
   return `<section class="panel"><header><h2>This week</h2><span class="chip ${md.cls}">${md.label}</span></header>
@@ -324,9 +324,9 @@ function vAdvisor(){
   const md = MODE[AD.mode], P = AD.P, cs = cardState(), adv = S.advice && pd(S.advice.date) && dayDiff(pd(S.advice.date), today()) <= 14 ? S.advice : null;
   const where = advWhere(AD, P);
   const week = advWeek(md, AD);
-  const order = `<section class="panel"><header><h2>In this order</h2><span class="mut fs85">One step at a time; the next starts when the one before is done</span></header>
+  const order = `<section class="panel"><header><h2>In this order</h2><span class="mut fs85">One step at a time</span></header>
     <ol class="advorder">${AD.order.map((x, i) => `<li class="${x.ok ? 'done' : i === AD.nowIdx ? 'now' : ''}"><b>${x.ok ? '✓ ' : i === AD.nowIdx ? '→ ' : ''}${esc(x.t)}</b><small>${esc(x.sub || '')}</small></li>`).join('')}</ol>
-    ${movesHTML(planMoves(P).slice(0, 3))}</section>`;
+    <p class="mut fs85">The next one starts when the one before is done.</p><h3>Our moves now</h3>${movesHTML(planMoves(P).slice(0, 3))}</section>`;
   const donts = `<section class="panel"><header><h2>What not to do</h2></header><ul class="donts">${AD.donts.map(d => `<li>✕ ${esc(d)}</li>`).join('')}</ul></section>`;
   const patterns = advPatterns(AD);
   const claude = adv ? `<section class="panel"><header><h2>Claude’s weekly review</h2><span class="mut fs85">${dlong(pd(adv.date))}</span></header>${adv.headline ? `<p><b>${esc(adv.headline)}</b></p>` : ''}${adv.focus ? `<p><b>Focus this week:</b> ${esc(adv.focus)}</p>` : ''}${(adv.points || []).length ? `<ul class="todo">${adv.points.map(x => `<li class="${esc(x.st || 'idle')}"><span>${esc(x.t || x)}</span></li>`).join('')}</ul>` : ''}</section>` : '';

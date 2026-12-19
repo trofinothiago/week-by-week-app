@@ -605,6 +605,19 @@ with sync_playwright() as p:
           const b = document.createElement('div'); b.className = 'ios-tile'; b.style.width = '165px'; b.innerHTML = '<b>€110,451.90</b>'; document.querySelector('#view > .stack').append(b); iosCards(); bad(b.firstChild.getClientRects().length && b.firstChild.offsetHeight < 34, 'a big amount breaks in a tile');
           S.eOpen = {}; S.sub.money = ''; render(); return out; }""")
         check('Layout: in Money every line starts and ends in one column with its figure on it, choices fill their line, bars share one column, charts can be read and a big amount stays on one line', not mn['bad'], mn['bad'])
+        pn = ev("""() => { const V = document.getElementById('view'), q = s => [...V.querySelectorAll(s)], L = e => Math.round(e.getBoundingClientRect().left), R = e => Math.round(e.getBoundingClientRect().right), one = a => new Set(a).size <= 1, out = {bad: []}, bad = (c, t) => { if (!c) out.bad.push(t); };
+          for (const [s] of SUBS.plan){ S.tab = 'plan'; S.sub.plan = s; S.eOpen = {}; S.err = ''; render();
+            bad(one(q('.stack > .fold > summary b').map(L)) && one(q('.stack > .fold > summary > svg').map(R)), `${s}: lines`);
+            bad(!q('.fold > summary small').some(b => b.offsetHeight > 24), `${s}: a line's note on two lines`);
+            q('details').forEach(d => d.open = true);
+            bad(q('svg.chart').every(c => { const k = c.getBoundingClientRect().width / c.viewBox.baseVal.width; return [...c.querySelectorAll('text')].every(t => !t.textContent || parseFloat(t.getAttribute('font-size')) * k >= 8.5); }), `${s}: letters of a chart too small`);
+            bad(!q('.panel').some(p => /-€/.test(p.innerText)), `${s}: two kinds of minus`);
+            bad(q('.rung').every(r => R(r) === R(r.lastElementChild)), `${s}: the dates of the stages`); }
+          S.sub.plan = 'budget'; S.f.wiRm = {}; render(); const pk = () => V.querySelector('[data-fold="pick:wi"]'), b = pk().querySelector('button'), name = b.querySelector('.txt').textContent;
+          b.click(); bad(pk().querySelector('summary').textContent.includes(name) && pk().querySelector('[aria-pressed="true"]') && !!V.querySelector('.verdict') && pk().open, 'a bill chosen in What if'); S.f.wiRm = {};
+          S.sub.plan = 'compare'; cmpNewForm(); render(); bad(q('.stack > .panel').length === 1 && !!V.querySelector('#cmpPanel') && !q('[data-act=cmpNew]').length, 'a comparison opens on its own'); S.f.cmp = null;
+          S.eOpen = {}; S.sub.plan = ''; render(); return out; }""")
+        check('Layout: in Plan the notes fit one line, the stages and their dates each share a column, charts can be read, the bills to choose from are a list, and a comparison opens on its own', not pn['bad'], pn['bad'])
         check('Layout: Money, Plan and Settings open on an overview with every section in it, each with its number', all(r['hubs'].values()), r['hubs'])
         check('Layout: in every section the first card is open and each other card is one line that opens, with the way back on top', not r['bad'], r['bad'])
         f = ev("""() => { S.tab = 'money'; S.sub.money = ''; S.eOpen = {}; render(); document.querySelector('#view [data-v=debts]').click(); const a = S.sub.money === 'debts';

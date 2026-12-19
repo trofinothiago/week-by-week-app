@@ -57,7 +57,7 @@ function lineChartSVG(past, future, C, opts = {}){
   const area = past.length > 1 ? `<path d="${path(past)}L${x(now.d).toFixed(1)},${y(0).toFixed(1)}L${x(past[0].d).toFixed(1)},${y(0).toFixed(1)}Z" fill="${col}" fill-opacity=".12"/>` : '';
   const end = future.length ? future[future.length - 1] : null;
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label || 'Line chart')}">
-    ${yGrid(lo < 0 ? [lo, 0, hi] : [0, hi / 2, hi], y, L, W, R, {C, stroke: v => v === 0 && lo < 0 ? C.muted : C.rule, dx: 8, fs: 12, fmt: shortMoney})}
+    ${yGrid(lo < 0 ? (y(lo) - y(0) < 14 ? [0, hi] : [lo, 0, hi]) : [0, hi / 2, hi], y, L, W, R, {C, stroke: v => v === 0 && lo < 0 ? C.muted : C.rule, dx: 8, fs: 12, fmt: shortMoney})}
     ${area}
     ${past.length > 1 ? `<path d="${path(past)}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
     ${fut.length > 1 ? `<path d="${path(fut)}" fill="none" stroke="${col}" stroke-width="2.5" stroke-opacity=".7" stroke-linejoin="round" stroke-linecap="round"/>` : ''}

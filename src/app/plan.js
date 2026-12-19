@@ -205,7 +205,7 @@ function planSVG(sim, C){
   const last = [sim.debtFree, sim.fullAt, sim.starterAt].filter(Boolean).sort((a, b) => b - a)[0] || addDays(today(), 182);
   const hz = addDays(last, 56), pts = pts0.filter(p => p.d <= hz);
   if (pts.length < 2) return '';
-  const W = 680, H = 220, L = 62, R = 14, T = 14, B = 30, t0 = pts[0].d, span = Math.max(1, dayDiff(t0, pts[pts.length - 1].d));
+  const W = chartW(680, C.pdf), H = 220, L = W < 600 ? 52 : 62, R = 14, T = 14, B = 30, t0 = pts[0].d, span = Math.max(1, dayDiff(t0, pts[pts.length - 1].d));
   const max = Math.max(1, ...pts.map(p => Math.max(p.debt, p.ef)));
   const nice = niceUp(max);
   const x = d => L + (W - L - R) * dayDiff(t0, d) / span, y = v => T + (H - T - B) * (1 - v / nice);
@@ -241,7 +241,7 @@ function vPlan(){
   return `<div class="stack">${planHeadPanel(P)}${planMovesPanel(P)}${planMilestonesPanel(P)}${planDebtPanel(P, fl, cs, s)}${planEfPanel(P, p)}${planPotsPanel(P, p, cs)}${planLaterPanel(P, p, s)}</div>`;
 }
 function planHeadPanel(P){   // the stage we're at, and the ladder of the 6 stages
-  return `<section class="panel"><header><h2>Our plan</h2><span class="mut fs85">Worked out from everything in the system, every time something changes</span></header>
+  return `<section class="panel"><header><h2>Our plan</h2><span class="mut fs85">Worked out again every time something changes</span></header>
     <div class="bighead"><b>Stage ${P.cur + 1} of 6</b><span><b>${esc(STAGES[P.cur].t)}</b></span></div>
     <p class="advice"><span class="label">Where we are</span><span class="fw6">${esc(planNextLine(P))}</span></p>
     ${ladderHTML(P)}
@@ -264,20 +264,20 @@ function planDebtPanel(P, fl, cs, s){   // debts, in the order to clear them, an
     </tbody></table></div><p class="mut fs85">“Use this” raises the weekly transfer to AIB savings in Settings and records it in History. Leave room to breathe: a plan that’s too tight is when impulse buying comes back.</p>` : '';
   return `<section class="panel"><header><h2>Debt to zero</h2><span class="mono">${money(P.dz.total)}${sim.debtFree && P.dz.total > 0 ? ` · free of it around ${esc(dlong(sim.debtFree))}` : ''}</span></header>
     ${rows.length ? `<p>The order: <b>whatever charges interest goes first</b>, the highest rate first. That’s the cheapest way out. Interest-free plans run to their end on their own.</p>
-    <div class="ledger">${rows.map((r, i) => `<div class="lrow"><span class="d">${i + 1}</span><span class="n"><b>${esc(r.n)}</b> <small>${esc(r.rate)} · ${esc(r.how)}${r.end ? ` · ends ${dlong(r.end)}` : ' · not paid off at the current rate'}</small></span><span class="a">${money(r.left)}</span></div>`).join('')}</div>${extraTable}`
+    <div class="ledger">${rows.map((r, i) => noteRow(`<b>${i + 1}. ${esc(r.n)}</b>`, money(r.left), `${esc(r.rate)} · ${esc(r.how)}${r.end ? ` · ends ${dlong(r.end)}` : ' · not paid off at the current rate'}`)).join('')}</div>${extraTable}`
     : '<p class="pos"><b>Nothing owed.</b> Keep it that way: no Klarna, no finance, and the card paid in full every month.</p>'}</section>`;
 }
 function planEfPanel(P, p){   // the emergency fund: how far it goes if one income stops, where it lives, rule 8
   const sim = P.sim, T = P.T, incT = incWeekly('thiago') * 52 / 12, incR = incWeekly('rory') * 52 / 12;
   const stress = (who, left) => { const gap = T.ess - left; return `<div class="person ${who === 'Rory' ? 'c-personal' : 'c-pocket'}"><span class="label">If ${who}’s income stopped</span>${gap <= 0 ? `<p>The other income still covers the essentials (${money(T.ess)} a month).</p>` : `<p><b class="mono">${money(gap)}</b> a month short.</p><p class="mut fs90">The fund now covers ${P.ef > 0 ? `<b>${(P.ef / gap).toFixed(1)} months</b>` : '<b>nothing</b>'}. The full fund would cover ${(T.full / gap).toFixed(1)} months.</p>`}</div>`; };
-  return `<section class="panel"><header><h2>Emergency fund</h2><span class="mut fs85">${sim.e0.known ? `About ${money(P.ef)} now${sim.e0.added > 0 ? ` · ${money(sim.e0.added)} of it is transfers since ${dshort(pd(sim.e0.date))}` : ''}${sim.e0.interest > 0 ? ` · ${money(sim.e0.interest)} interest after DIRT` : ''}${efAer() > 0 ? ` · earns ${efAer()}% AER` : ''}` : 'Not started yet'}${sim.efW > 0 ? ` · ${money(sim.efW)} a week` : ''}</span></header>
-    ${efBars(P)}
+  return `<section class="panel"><header><h2>Emergency fund</h2><span class="mut fs85">${sim.e0.known ? `About ${money(P.ef)} now` : 'Not started yet'}${sim.efW > 0 ? ` · ${money(sim.efW)} a week` : ''}</span></header>
+    ${efBars(P)}${sim.e0.known && (sim.e0.added > 0 || sim.e0.interest > 0 || efAer() > 0) ? `<p class="mut fs85">${capital([sim.e0.added > 0 ? `${money(sim.e0.added)} of it is transfers since ${dshort(pd(sim.e0.date))}` : '', sim.e0.interest > 0 ? `${money(sim.e0.interest)} interest after DIRT` : '', efAer() > 0 ? `earns ${efAer()}% AER` : ''].filter(Boolean).join(' · '))}</p>` : ''}
     <p class="mut fs90">Essentials are <b>${money(T.ess)}</b> a month: bills, Vaults, the shop and cigarettes, and loans or Klarna paid from the Joint account. The card payment isn’t counted, because it stops once the card is clear.</p>
     <h3>Two of us, two incomes</h3><div class="people">${stress('Rory', incT)}${stress('Thiago', incR)}</div>
     <p class="mut fs85">Before any social welfare payment either of you might get. This is why the fund matters: it turns “we end the month in the red” into “we use the fund and refill it”.</p>
     <h3>Where it lives</h3>
     <p>${p.efWhere ? `<b>${esc(p.efWhere)}</b>. ` : ''}A separate savings account or Vault, away from the card and the Joint account, that can be reached within a day. It stays as cash, because an emergency fund must never be worth less when it’s needed.</p>
-    <h3>Proposed rule 8</h3>
+    <h3>${p.ruleEf ? 'Rule 8' : 'Proposed rule 8'}</h3>
     <div class="rule8"><p><b>The emergency fund is only for real emergencies:</b> lost income, urgent health costs, an urgent repair or urgent travel to family. Never wants, never sales, never planned bills (those have Vaults). If it’s used, refilling it comes before anything else.</p>
       ${p.ruleEf ? `<span class="chip ok">✓ Agreed ${dlong(pd(p.ruleEf))}</span>` : `<p class="mut fs88">Only Thiago and Rory together can add a rule.</p>${S.canWrite ? '<div class="actions"><button class="btn" data-act="planRule">We both agreed: add rule 8</button></div>' : ''}`}</div></section>`;
 }
@@ -285,7 +285,7 @@ function planMilestonesPanel(P){   // the milestones ahead, at the current trans
   const ms = planMilestones(P);
   return `<section class="panel"><header><h2>Milestones</h2><span class="mut fs85">At the current transfers</span></header>
     <div class="chartwrap">${planSVG(P.sim, PLAN_C)}</div>${planKey(PLAN_C)}
-    ${ms.length ? `<div class="ledger">${ms.map(m => `<div class="lrow"><span class="d">${esc(fMYL.format(m.d))}</span><span class="n">${m.big ? `<b>${esc(m.t)}</b>` : esc(m.t)}${m.sub ? ` <small>${esc(m.sub)}</small>` : ''}</span><span class="a">${dshort(m.d)}</span></div>`).join('')}</div>` : '<p class="mut">No milestones ahead: debts and the fund are done.</p>'}</section>`;
+    ${ms.length ? `<div class="ledger">${ms.map(m => `<div class="lrow"><span class="d">${dlong(m.d)}</span><span class="n">${m.big ? `<b>${esc(m.t)}</b>` : esc(m.t)}${m.sub ? ` <small>${esc(m.sub)}</small>` : ''}</span></div>`).join('')}</div>` : '<p class="mut">No milestones ahead: debts and the fund are done.</p>'}</section>`;
 }
 function planPotsPanel(P, p, cs){   // where each euro lives, and the rule for each pocket
   const pots = [
@@ -294,14 +294,14 @@ function planPotsPanel(P, p, cs){   // where each euro lives, and the rule for e
     ['AIB savings → AIB card', 'pocket', 'Paying the card', 'Only to the card', cs && cs.bal > 0 ? 'Active' : 'Card clear'],
     ['Emergency fund', 'pocket', 'Real emergencies only', p.ruleEf ? 'Rule 8' : 'Rule 8 (proposed)', P.sim.efW > 0 || P.ef > 0 ? 'Active' : 'To open'],
     ['Joint account', 'joint', 'The shop, cigarettes, then free money', 'When it’s gone, we wait', 'Active'],
-    ['Pensions', 'personal', 'Retirement', 'Locked until retirement age', 'Rory: active · Thiago: State Pension credits'],
+    ['Pensions', 'personal', 'Retirement; Thiago’s is State Pension credits for now', 'Locked until retirement age', 'Rory’s active'],
     ['Investing', 'personal', 'Money for 10+ years', 'Opens only at stage 6', P.open ? 'Open' : 'Locked']
   ];
-  return `<section class="panel"><header><h2>Where each euro lives</h2></header><div class="tablewrap"><table><thead><tr><th>Pocket</th><th>What it’s for</th><th>Rule</th><th>Status</th></tr></thead><tbody>
-    ${pots.map(([n, c, w, r, s2]) => `<tr><td><span class="acc c-${c}">${esc(n)}</span></td><td>${esc(w)}</td><td>${esc(r)}</td><td>${esc(s2)}</td></tr>`).join('')}</tbody></table></div></section>`;
+  return `<section class="panel"><header><h2>Where each euro lives</h2></header><div class="ledger">
+    ${pots.map(([n, c, w, r, s2]) => `<div class="lrow"><span class="d"></span><span class="n"><span class="acc c-${c}">${esc(n)}</span><small>${esc(w)}.<br>${esc(r)}.</small></span><span class="a">${esc(s2)}</span></div>`).join('')}</div></section>`;
 }
 function planPensionsHTML(p){   // Later: pensions for both of us
-  return `<details><summary>Pensions for both of us <span class="mut fs85">· facts checked ${dlong(new Date(2026, 9, 17))}</span></summary><div class="people">
+  return `<details><summary>Pensions for both of us</summary><p class="mut fs85">Facts checked ${dlong(new Date(2026, 9, 17))}.</p><div class="people">
     <div class="person c-personal"><span class="label">Rory</span><p>Has a private pension${num(p.pensionRory) ? ` (${money(p.pensionRory)} a month)` : ''}, paid ${p.roryPay === 'payroll' ? 'through payroll' : p.roryPay === 'own' ? 'from his own account' : 'from what he keeps each week'}.</p>
       <ul><li>Pension payments get income tax relief at your highest rate, up to an age limit (15% of earnings under 30, 20% at 30–39, 25% at 40–49).</li>
         <li>Paid through payroll, the relief is automatic. Paid from your own account, it isn’t: claim it in Revenue myAccount (Tax credits and reliefs → Your job → PRSA).</li>
@@ -316,7 +316,7 @@ function planPensionsHTML(p){   // Later: pensions for both of us
       ${p.prsiOk ? '<span class="chip ok">✓ Checked</span>' : S.canWrite ? '<button class="btn small" data-act="planTog" data-k="prsiOk">Done: Thiago checked</button>' : ''}</div></div></details>`;
 }
 function planInvestHTML(P, p, s){   // Later: investing, its gates, and Irish tax in short
-  return `<details><summary>Investing: DEGIRO and the US market ${P.open ? '<span class="chip ok">Open</span>' : '<span class="chip idle">Locked</span>'}</summary>
+  return `<details><summary>Investing ${P.open ? '<span class="chip ok">Open</span>' : '<span class="chip idle">Locked</span>'}</summary>
     <h3>The gates</h3><div class="gates">${P.gates.map(g => `<div class="gate">${g.ok ? '<span class="chip ok">✓</span>' : '<span class="chip idle">○</span>'}<span>${esc(g.t)}</span></div>`).join('')}</div>
     ${!p.investAgreed && S.canWrite && P.gates.slice(0, 3).every(g => g.ok) ? '<div class="actions"><button class="btn" data-act="planInvest">We both agree to start investing</button></div>' : ''}
     <p class="mut fs90">Why the gates: investing while the card charges interest (${num(s.cardApr) ? `${num(s.cardApr)}% APR` : 'double-digit'}) loses money on average, and money that might be needed next year can be down 30% at the worst moment. A trading app is also one more place for impulses.</p>
@@ -339,7 +339,7 @@ function planInvestHTML(P, p, s){   // Later: investing, its gates, and Irish ta
     <p class="srcs">Sources: <a href="https://www.mabs.ie/en/blog/starting-an-emergency-fund-a-simple-guide/" target="_blank" rel="noopener">MABS: emergency fund</a> · <a href="https://www.citizensinformation.ie/en/money-and-tax/personal-finance/pensions/tax-relief-on-pensions/" target="_blank" rel="noopener">Citizens Information: pension tax relief</a> · <a href="https://revenue.ie/en/jobs-and-pensions/pension/relief/how-to-claim.aspx" target="_blank" rel="noopener">Revenue: claiming pension relief</a> · <a href="https://www.raisin.com/en-ie/pensions/auto-enrolment-pensions/" target="_blank" rel="noopener">Auto-enrolment</a> · <a href="https://www.gov.ie/en/publication/fde95f-operational-guidelines-illness-benefit/" target="_blank" rel="noopener">gov.ie: Illness Benefit</a> · <a href="https://www.thejournal.ie/deemed-disposal-rate-tax-reduction-simon-harris-investment-funds-7184315-Oct2026/" target="_blank" rel="noopener">Exit tax to 35%</a> · <a href="https://www.irishexaminer.com/business/economy/arid-41920423.html" target="_blank" rel="noopener">Personal Investment Account</a> · <a href="https://etf.ie/blog/degiro-ireland-review/" target="_blank" rel="noopener">DEGIRO in Ireland</a> · <a href="https://www.justetf.com/en/news/etf/us-domiciled-etfs.html" target="_blank" rel="noopener">US-domiciled ETFs</a> · <a href="https://www.taxesforexpats.com/country-guides/ireland/capital-gains-tax-ireland.html" target="_blank" rel="noopener">CGT in Ireland</a></p></details>`;
 }
 function planLaterPanel(P, p, s){   // stages 5 and 6: pensions, then investing and the €1M road
-  return `<section class="panel"><header><h2>Later</h2><span class="mut fs85">Stages 5 and 6: pensions, then investing and the €1M road</span></header>
+  return `<section class="panel"><header><h2>Later</h2><span class="mut fs85">Pensions, investing and the €1M road</span></header>
     ${planPensionsHTML(p)}${planInvestHTML(P, p, s)}<details><summary>The €1M road</summary><div class="nest">${vMillion()}</div></details></section>`;
 }
 function planSettingsPanel(){
@@ -478,12 +478,12 @@ function milWhen(I, start, lines, C){
 function milRoad(P, mid, start){
   return `<section class="panel"><header><h2>The road</h2><span class="mut fs85">Middle scenario, at today’s numbers</span></header>
     <div class="ledger">
-      ${STAGES.slice(0, 5).map((x, i) => `<div class="lrow"><span class="d">${P.done[x.k] ? '✓' : P.when[x.k] ? esc(fMYL.format(P.when[x.k])) : '—'}</span><span class="n">${P.done[x.k] ? `<s>${esc(x.t)}</s>` : `<b>${esc(x.t)}</b>`} <small>Step ${i + 1} of the plan</small></span><span class="a"></span></div>`).join('')}
-      ${MIL_MARKS.map(k => `<div class="lrow"><span class="d">${mid.marks[k] ? esc(fMYL.format(mid.marks[k])) : '—'}</span><span class="n"><b>${k === MIL ? `The first million${mid.marks[k] ? '' : ` (after ${start.getFullYear() + 45} at this pace)`}` : `First ${shortMoney(k)} invested`}</b> <small>${k === 10000 ? 'The first one feels slow. That’s normal.' : k === 100000 ? 'The hardest one. After it, growth starts to do a real part of the work.' : k === 500000 ? 'From here the market often adds more in a year than we put in.' : k === MIL ? '' : ''}</small></span><span class="a">${shortMoney(k)}</span></div>`).join('')}
+      ${STAGES.slice(0, 5).map((x, i) => `<div class="lrow"><span class="d">${P.done[x.k] ? '✓ Done' : P.when[x.k] ? esc(fMYL.format(P.when[x.k])) : i === P.cur ? 'Now' : '—'}</span><span class="n">${P.done[x.k] ? `<s>${esc(x.t)}</s>` : `<b>${esc(x.t)}</b>`} <small>Step ${i + 1} of the plan</small></span><span class="a"></span></div>`).join('')}
+      ${MIL_MARKS.map(k => `<div class="lrow"><span class="d">${mid.marks[k] ? esc(fMYL.format(mid.marks[k])) : `After ${start.getFullYear() + 45}, at this pace`}</span><span class="n"><b>${k === MIL ? 'The first million' : `First ${shortMoney(k)} invested`}</b> <small>${k === 10000 ? 'The first one feels slow. That’s normal.' : k === 100000 ? 'The hardest one. After it, growth starts to do a real part of the work.' : k === 500000 ? 'From here the market often adds more in a year than we put in.' : k === MIL ? '' : ''}</small></span><span class="a">${shortMoney(k)}</span></div>`).join('')}
     </div></section>`;
 }
 function milHow(){
-  return `<section class="panel"><header><h2>How we start, when the gates open</h2></header>
+  return `<section class="panel"><header><h2>When the gates open</h2></header>
     <ol class="moves">
       <li><b>Check the gates</b> in Plan: debts at €0, 12-month emergency fund, 12 weeks without a slip, both of us agree.</li>
       <li><b>Pick the account:</b> the Personal Investment Account if it’s open by then (tax-free up to ${money(fact('pia').taxFree).replace('.00', '')} each), otherwise ETFs on DEGIRO (${money(fact('degiro').v).replace('.00', '')} a trade on Core Selection; we work out and pay the exit tax ourselves). Thiago checks his domicile position with a tax adviser first.</li>
@@ -506,7 +506,7 @@ function vMillion(){
   const noWorkL = milSim(I.base + I.extra, .05, I.vehicle, start, H), withWorkL = I.workExtra > 0 ? milSim(I.base + I.extra + I.workExtra, .05, I.vehicle, start, H) : null;
   const prof = milProfile(I);
   const head = `<section class="panel"><header><h2>Our first million</h2><span class="chip idle">${esc(prof.label)}</span></header>
-    <div class="bighead"><b class="${nwReal < 0 ? 'neg' : ''}">${nwReal < 0 ? '−' : ''}${money(Math.abs(nwReal)).replace('.00', '')}</b><span>of €1,000,000 · everything we own minus everything we owe, pensions and home included${nwReal < 0 ? '. Below zero for now: the debts come first' : ''}</span></div>
+    <div class="bighead"><b class="${nwReal < 0 ? 'neg' : ''}">${nwReal < 0 ? '−' : ''}${money(Math.abs(nwReal)).replace('.00', '')}</b><span class="mut">of €1,000,000: all we own minus all we owe, pensions and home included${nwReal < 0 ? '. Below zero for now: the debts come first' : ''}</span></div>
     <span class="bbar tall"><i class="bgs1" style="width:${Math.max(.4, Math.min(100, nw / MIL * 100)).toFixed(2)}%"></i></span>
     <p>${P.open ? 'Every gate is green: the investing years start now.' : `The investing years start when the plan reaches step 6, around <b>${I.start ? dlong(I.start) : 'a date the plan can’t see yet'}</b>. Until then every spare euro goes to the debt and the emergency fund, because that’s what makes the million possible.`}</p></section>`;
   const when = milWhen(I, start, lines, C);
@@ -517,10 +517,10 @@ function vMillion(){
     ['€500 of new card debt', `${Math.ceil(500 / Math.max(1, num(st().cardWeekly)))} weeks later`, 'A slip on the card pushes the whole road back: debt-free later, so investing starts later'],
     ['Selling in a crash', 'can cost years', 'The biggest risk isn’t the market falling, it’s selling when it does']];
   const levers = `<section class="panel"><header><h2>What moves the date most</h2><span class="mut fs85">Middle scenario</span></header>
-    <div class="ledger">${lev.map(([n, v, w]) => `<div class="lrow"><span class="d"></span><span class="n"><b>${esc(n)}</b>${w ? ` <small>${esc(w)}</small>` : ''}</span><span class="a">${esc(v)}</span></div>`).join('')}</div></section>`;
+    <div class="ledger">${lev.map(([n, v, w]) => noteRow(`<b>${esc(n)}</b>`, esc(v), esc(w))).join('')}</div></section>`;
   const road = milRoad(P, mid, start);
   const profile = `<section class="panel"><header><h2>Our financial profile</h2><span class="chip idle">${esc(prof.label)}</span></header>
-    <div class="ledger">${prof.rows.map(([n, v, w]) => `<div class="lrow"><span class="d"></span><span class="n"><b>${esc(n)}</b> <small>${esc(w)}</small></span><span class="a">${esc(v)}</span></div>`).join('')}</div>
+    <div class="ledger">${prof.rows.map(([n, v, w]) => noteRow(`<b>${esc(n)}</b>`, esc(v), esc(w))).join('')}</div>
     <p class="tip">What it means: our horizon is long (20+ years), so the money that will be invested can ride out falls, but only because the emergency fund covers 12 months first. Money needed within 5 years never goes into shares.</p></section>`;
   const how = milHow();
   return `<div class="stack">${head}${when}${levers}${road}${profile}${how}</div>`;

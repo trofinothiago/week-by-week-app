@@ -324,7 +324,7 @@ document.addEventListener('click', async e => {
     case 'cmpClose': S.f.cmp = null; S.err = ''; S.confirmCmp = null; render(); break;
     case 'cmpPlanAdd': { const f = S.f.cmp; if (!f) break; const k = cmpKey(); S.f['cp_' + k] = {name: '', price: '', per: 'month', covers: f.users || '1', feats: ''}; f.plans.push(k); render(); break; }
     case 'cmpPlanDel': { const f = S.f.cmp; if (!f) break; f.plans = f.plans.filter(k => k !== b.dataset.k); render(); break; }
-    case 'cmpRm': { const f = S.f.cmp; if (!f) break; f.rm ||= {}; f.rm[b.dataset.id] = !f.rm[b.dataset.id]; render(); break; }
+    case 'cmpRm': { const f = S.f.cmp; if (!f) break; f.rm ||= {}; f.rm[b.dataset.k] = !f.rm[b.dataset.k]; render(); break; }
     case 'cmpSave': await cmpSave(); break;
     case 'cmpDel': await cmpDel(b.dataset.id); break;
     case 'cmpTrialBill': await cmpTrialBill(b.dataset.id); break;

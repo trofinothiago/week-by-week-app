@@ -3,7 +3,7 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const EUR = new Intl.NumberFormat('en-IE', {style:'currency', currency:'EUR'});
-const money = n => EUR.format((Math.round((+n || 0) * 100) / 100) || 0);
+const money = n => { const t = EUR.format((Math.round((+n || 0) * 100) / 100) || 0); return t[0] === '-' && document.documentElement.dataset.look === 'ios' ? '−' + t.slice(1) : t; };   // one minus sign everywhere, and no line breaks after it (Rory's view and the PDF keep theirs)
 const niceUp = v => { if (!(v > 0)) return 0; const p = Math.pow(10, Math.floor(Math.log10(v))); return [1, 2, 2.5, 5, 10].find(k => k * p >= v) * p; };   // a round number at or above v, for chart axes
 const narrowScreen = () => window.innerWidth < 600;
 const chartW = (wide, pdf) => !pdf && narrowScreen() ? 360 : wide;   // a chart's width: narrower on a phone screen (the PDF keeps the wide one)
@@ -126,6 +126,11 @@ function field(form, key, label, opts = {}){   // one labelled control bound to 
 }
 const formEnd = (show, act, label, attrs = '') => `${errLine(show)}<div class="actions"><button class="btn strong" data-act="${act}"${attrs}>${label}</button></div>`;   // a small form's last line: its error, then its save button
 const errLine = (show = true) => S.err && show ? `<p class="err">${esc(S.err)}</p>` : '';   // the last error, under the form it belongs to
+const noteRow = (name, value, note) => `<div class="lrow nrow"><span class="n">${name}</span><span class="a">${value}</span>${note ? `<small>${note}</small>` : ''}</div>`;   // a name and its number on one line, and a longer note with the whole width under them
+function pickList(key, label, act, rows){   // bills to choose from, any number of them: one line each with its monthly amount, folded until it's needed. rows: [id, name, a month, chosen]
+  const on = rows.filter(r => r[3]);
+  return `<details data-fold="${key}"${(S.eOpen || {})[key] ?? on.length > 0 ? ' open' : ''}><summary>${label}${on.length ? ` <span class="mut fw4">· ${esc(on.map(r => r[1]).join(', '))}</span>` : ''}</summary><div class="ios-list">${rows.map(([id, n, m, sel]) => `<button type="button" class="ios-row bare" data-act="${act}" data-k="${esc(id)}" aria-pressed="${!!sel}"><span class="txt">${esc(n)}</span><span class="end">${money(m).replace('.00', '')}${ico('check')}</span></button>`).join('')}</div></details>`;
+}
 function seg(form, key, choices){
   const v = (S.f[form] || {})[key];
   return `<div class="seg" role="group">${choices.map(([val, txt]) => `<button type="button" data-act="seg" data-form="${form}" data-key="${key}" data-val="${esc(val)}" aria-pressed="${String(v) === String(val)}">${esc(txt)}</button>`).join('')}</div>`;

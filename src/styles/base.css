@@ -218,7 +218,7 @@ details summary{cursor:pointer;font-weight:600}
 .advorder{margin:0;padding-left:1.4em;display:grid;gap:8px}
 .advorder li b{display:block}.advorder li small{display:block;color:var(--muted);font-size:.86rem}
 .advorder li.done{opacity:.6}.advorder li.now b{color:var(--ink)}.advorder li.now{font-weight:600}
-.donts{margin:0;padding-left:0;list-style:none;display:grid;gap:6px}.donts li{color:var(--ink)}
+.donts{margin:0;padding-left:0;list-style:none;display:grid;gap:var(--col,8px)}.donts li{color:var(--ink);padding-left:17px;text-indent:-17px}
 .wish2{border:1px solid var(--rule2);border-radius:12px;padding:12px;margin:10px 0;display:grid;gap:8px}
 .wish2 .wh{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.wish2 .wm{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .wish2 .verdict{margin:0}

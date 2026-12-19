@@ -227,7 +227,7 @@ details summary{cursor:pointer;font-weight:600}
 .advorder{margin:0;padding-left:1.4em;display:grid;gap:8px}
 .advorder li b{display:block}.advorder li small{display:block;color:var(--muted);font-size:.86rem}
 .advorder li.done{opacity:.6}.advorder li.now b{color:var(--ink)}.advorder li.now{font-weight:600}
-.donts{margin:0;padding-left:0;list-style:none;display:grid;gap:6px}.donts li{color:var(--ink)}
+.donts{margin:0;padding-left:0;list-style:none;display:grid;gap:var(--col,8px)}.donts li{color:var(--ink);padding-left:17px;text-indent:-17px}
 .wish2{border:1px solid var(--rule2);border-radius:12px;padding:12px;margin:10px 0;display:grid;gap:8px}
 .wish2 .wh{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.wish2 .wm{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .wish2 .verdict{margin:0}
@@ -450,24 +450,22 @@ tfoot td{font-weight:600;background:var(--rule2)}
 /* ==== the tabs, the plan, and the iPhone look of every screen ==== */
 /* navigation */
 
-.todo{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.todo li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;border:1px solid var(--rule);border-left:5px solid var(--muted);border-radius:10px;padding:10px 12px;background:var(--sheet)}
-.todo li span{flex:1 1 240px;min-width:0}
-.todo li.bad{border-left-color:var(--bad);background:var(--bad-t)} .todo li.warn{border-left-color:var(--warn)} .todo li.ok{border-left-color:var(--ok);color:var(--muted)}
+.todo{list-style:none;margin:0;padding:0;font-size:var(--fs-text,.95rem)}
+.todo li{position:relative;padding:10px 0 10px 22px}.todo li + li{border-top:.5px solid var(--rule)}
+.todo li::before{content:"";position:absolute;left:0;top:15px;width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.todo li.bad::before{background:var(--bad)} .todo li.warn::before{background:var(--warn)} .todo li.ok::before{background:var(--ok)} .todo li.ok{color:var(--muted)}
 .stepn{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--sheet);font-size:.95rem;margin-right:8px;vertical-align:2px}
 details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);padding:6px 0}
 .preview{border:1px dashed var(--rule);border-radius:12px;padding:12px}
 /* plan */
-.ladder{display:grid;gap:8px}
-.rung{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--sheet)}
-.rung .rn{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 .95rem var(--f-display);border:2px solid var(--rule);color:var(--muted)}
+.rung{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 0}.rung + .rung{border-top:.5px solid var(--rule)}
+.rung > div{display:contents}.rung > :last-child{grid-row:1;grid-column:3}
+.rung .rn{grid-row:span 2;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 .95rem var(--f-display);border:2px solid var(--rule);color:var(--muted)}
 .rung.done .rn{background:var(--ok);border-color:var(--ok);color:var(--sheet)}
-.rung.now{border:2px solid var(--ink)}
 .rung.now .rn{background:var(--ink);border-color:var(--ink);color:var(--sheet)}
-.rung.later{opacity:.75}
-.rung p{font-size:.9rem;color:var(--muted)}
+.rung.later b{font-weight:500}
+.rung p{grid-column:2/-1;font-size:.9rem;color:var(--muted)}
 .rung .rw{text-align:right;font:600 .86rem var(--f-mono);white-space:nowrap}
-@media (max-width:560px){.rung{grid-template-columns:34px minmax(0,1fr)}.rung > :last-child{grid-column:2;justify-self:start;text-align:left}}
 .moves{margin:0;padding-left:24px;display:grid;gap:10px;max-width:80ch}
 .moves li{padding-left:4px}
 .moves li::marker{font-weight:800;font-family:var(--f-display)}
@@ -476,9 +474,9 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .moves .btn{margin-top:6px}
 
 .facts{display:grid;gap:8px}
-.fact{border-bottom:1px solid var(--rule2);border-left:3px solid var(--rule);padding:3px 0 3px 12px;font-size:.93rem;max-width:80ch}
+.fact{border-bottom:.5px solid var(--rule);padding:0 0 8px;font-size:var(--fs-text,.95rem);max-width:80ch}
 .gates{display:grid;gap:6px}
-.gate{display:flex;gap:10px;align-items:baseline}
+.gate{display:flex;gap:10px;align-items:baseline}.gate .chip{flex:none;width:16px;padding:0;border:0;background:none;text-align:center;font-size:1em}
 .people{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .person{border:1px solid var(--rule);border-top:4px solid var(--c);border-radius:10px;padding:12px;display:grid;gap:8px;align-content:start;min-width:0}
 .person .label{color:var(--c)}
@@ -486,7 +484,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .person .chip,.person .btn{justify-self:start}
 .efbars{display:grid;gap:10px}
 .efrow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:.92rem;margin-bottom:4px}
-.rule8{border:2px dashed var(--ok);border-radius:10px;padding:12px 14px;display:grid;gap:8px;background:var(--ok-t)}
+.rule8{border-radius:14px;padding:12px 14px;display:grid;gap:8px;background:var(--ok-t)}
 .rule8 .chip{justify-self:start}
 .srcs{font-size:.84rem;color:var(--muted);line-height:1.7} .srcs a{color:var(--joint)}
 @media (prefers-reduced-motion:no-preference){.btn,.seg button{transition:border-color .12s,background .12s}}
@@ -537,7 +535,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] .gt{border:0;border-radius:16px;background:var(--sheet)}
 [data-look="ios"] .verdict{border:0;border-radius:14px}
 [data-look="ios"] .banner{border:0;border-radius:14px;background:var(--warn-t)}
-[data-look="ios"] .tip{border-left:0;border-radius:12px;background:var(--accent-t)}
+[data-look="ios"] .tip,[data-look="ios"] .advice{border-left:0;border-radius:12px;background:var(--accent-t)}
 [data-look="ios"] .chip{border-radius:999px;font-weight:600}
 [data-look="ios"] table th{font:600 .78rem var(--f-body);text-transform:none;letter-spacing:0}
 /* controls */
@@ -555,9 +553,11 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] .seg{background:var(--fill);border:0;border-radius:9px;padding:2px;gap:2px}
 [data-look="ios"] .seg button{flex:1 1 auto;border:0;border-radius:7px;background:transparent;color:var(--ink);font:500 .9rem var(--f-body);min-height:36px;padding:6px 8px}[data-look="ios"] .actions > .seg,[data-look="ios"] .stack > .actions > .btn{flex:1 1 auto}[data-look="ios"] .panel > header > .seg{flex:1 1 100%}   /* the choices share the whole line */
 [data-look="ios"] .chk input{flex:none}
-[data-look="ios"] :is(.txt,.ios-tile,.gt,.kv,.lrow .n,.fold > summary) small:not(.src)::first-letter{text-transform:uppercase}   /* the small note under a name always starts with a capital */
+[data-look="ios"] :is(p,li,small,.gate span,.lrow .n){text-wrap:pretty}   /* no word alone on the last line */
+[data-look="ios"] .panel[id]{scroll-margin-top:calc(60px + env(safe-area-inset-top,0px))}   /* a card opened by a button stops under the small bar, never behind it */
+[data-look="ios"] :is(.txt,.ios-tile,.gt,.kv,.lrow,.advorder,.fold > summary) small:not(.src)::first-letter{text-transform:uppercase}   /* the small note under a name always starts with a capital */
 [data-look="ios"] a:not(.ios-row,.btn){color:var(--accent);text-decoration:none}
-[data-look="ios"] .cats{gap:14px}[data-look="ios"] .catrow,[data-look="ios"] .prow{row-gap:6px}
+[data-look="ios"] .clegend > span:has(> .sw){padding-left:20px;text-indent:-20px}[data-look="ios"] .efrow b{margin-left:auto}[data-look="ios"] .cats{gap:14px}[data-look="ios"] .catrow,[data-look="ios"] .prow{row-gap:6px}
 /* a form inside a card is part of it: no box in a box, a thin line before it */
 [data-look="ios"] .panel .formbox{border:0;border-radius:0;padding:0}[data-look="ios"] .panel > * + .formbox:not(.mt8),[data-look="ios"] .two > * + .formbox{border-top:.5px solid var(--rule);padding-top:var(--pad);margin-top:4px}
 
@@ -569,7 +569,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] details:not(.fold,.eline,.bfold) > summary:not(.ios-row)::after{content:"";position:absolute;right:5px;top:calc(50% - 3px);width:5.5px;height:5.5px;border-top:1.2px solid var(--muted);border-right:1.2px solid var(--muted);opacity:.6;transform:rotate(45deg)}
 [data-look="ios"] details[open]:not(.fold,.eline,.bfold) > summary:not(.ios-row)::after{transform:rotate(135deg)}
 [data-look="ios"] .panel > * + details:not(.eline){border-top:.5px solid var(--rule)}[data-look="ios"] .panel > details + details{margin-top:calc(-1 * var(--col))}
-[data-look="ios"] .panel > details[open]:not(.eline){padding-bottom:var(--col)}
+[data-look="ios"] .panel > details[open]:not(.eline){padding-bottom:var(--col)}[data-look="ios"] .panel > details > :not(summary) + *{margin-top:var(--col)}
 [data-look="ios"] .panel > * + h3{margin-top:8px}
 [data-look="ios"] textarea{field-sizing:content}
 /* large title and the small bar that appears when scrolling */
@@ -665,7 +665,7 @@ a.ios-row{text-decoration:none}
 .fold > .panel{padding-top:4px}.said{display:none!important}
 .stack > .fold + .fold{margin-top:calc(1px - var(--gap));border-top-left-radius:0;border-top-right-radius:0}
 .stack > .fold:has(+ .fold){border-bottom-left-radius:0;border-bottom-right-radius:0}
-.ios-row.bare{--in:0px;--lead:calc(-1 * var(--col));grid-template-columns:minmax(0,1fr) auto;min-height:44px}.ios-row.bare + .ios-row.bare::before{right:0}   /* a row of choices inside a card */
+.ios-row.bare{--in:0px;--lead:calc(-1 * var(--col));grid-template-columns:minmax(0,1fr) auto;min-height:44px}.ios-row.bare + .ios-row.bare::before{right:0}.ios-row[aria-pressed="true"]{color:var(--accent);font-weight:600}.ios-row[aria-pressed="true"] .end svg{color:var(--accent);opacity:1}.ios-row[aria-pressed="false"] .end svg{visibility:hidden}   /* a row of choices inside a card */
 /* Week: the dates between the two arrows */
 [data-look="ios"] .weekbar{grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;padding:8px;text-align:center}
 .weekbar b{display:block;font:600 1.0625rem var(--f-display)}.weekbar .back svg{transform:rotate(180deg)}.weekbar button:disabled{opacity:.35;cursor:default}
@@ -729,9 +729,8 @@ body.sheet-open{overflow:hidden}
 .cmph{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .cmph > b{flex:1 1 auto;min-width:0}
 .cmph > .mut{font-size:.88rem}
-.cmpcard{border-radius:14px;padding:14px;display:grid;gap:10px;background:var(--rule2);border-left:4px solid var(--muted);min-width:0}
-.cmpcard.ok{border-left-color:var(--ok)} .cmpcard.warn{border-left-color:var(--warn)} .cmpcard.bad{border-left-color:var(--bad)}
-.cmpwhy{list-style:none;padding-left:0}
+.cmpcard{border-radius:14px;padding:14px;display:grid;gap:10px;background:var(--rule2);min-width:0}
+ul.cmpwhy{list-style:none;padding-left:0}
 .cmpwhy li.bad{color:var(--bad)} .cmpwhy li.warn{color:var(--warn)} .cmpwhy li.ok{color:var(--ok)}
 .cmpgo{display:grid;gap:6px;border-top:1px solid var(--rule);padding-top:10px}
 [data-look="ios"] .cmpplan{border:0;background:var(--fill)}
@@ -771,9 +770,11 @@ body.sheet-open{overflow:hidden}
   [data-look="ios"] .lrow{padding-left:0;padding-right:0}
   .lrow .d{grid-area:d;font-size:.78rem}
   .lrow .d:empty{display:none}
+  .lrow > small{grid-area:3/1/auto/-1;color:var(--muted)}.lrow.lwide > small{grid-row:4}.lrow.nrow:not(.lwide){grid-template-columns:minmax(0,1fr) auto}
   .lrow .n{grid-area:n}
   .lrow .a{grid-area:a;overflow-wrap:anywhere}
   .lrow .a .btn{margin-top:4px}
+  [data-look="ios"] .clegend.fit150,[data-look="ios"] .clegend.fit140{grid-template-columns:repeat(2,minmax(0,1fr))}[data-look="ios"] .milctl{display:grid;gap:var(--col)}
   .lrow.lwide{grid-template-columns:minmax(0,1fr);grid-template-areas:"d" "n" "a"}
   .lrow.lwide .a{text-align:left;font-size:.9rem}
   .dleg .dl.dwide{grid-column:1/-1}
@@ -808,7 +809,7 @@ body.sheet-open{overflow:hidden}
 [data-look="ios"] .cardpay{gap:8px}[data-look="ios"] .cardpay > .mut{flex:1 1 100%}[data-look="ios"] .cardpay .btn[data-v]:not([data-v=""]){flex:1 1 20%}[data-look="ios"] .cardpay input{flex:1 1 40%;width:0}[data-look="ios"] .cardpay .btn{min-height:44px;border-radius:12px;font-size:var(--fs-text)}[data-look="ios"] .cardpay .btn.on{background:var(--accent);color:#fff}
 [data-look="ios"] .acc{font-size:.68rem}
 /* Plan → Ready: kit rows with their buttons under the name */
-.lrow.prow{grid-template-areas:"d d" "n n" "b b"}
+.lrow.prow{grid-template-areas:"d d" "n a" "b b"}.lrow.toget .d{display:none}
 .lrow .pbtns{grid-area:b;display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:flex-start}
 .lrow.prow.done .n b{color:var(--muted)}
 /* ==== variants and one-setting helpers: they come last, so they win ==== */
@@ -882,7 +883,7 @@ body.sheet-open{overflow:hidden}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const EUR = new Intl.NumberFormat('en-IE', {style:'currency', currency:'EUR'});
-const money = n => EUR.format((Math.round((+n || 0) * 100) / 100) || 0);
+const money = n => { const t = EUR.format((Math.round((+n || 0) * 100) / 100) || 0); return t[0] === '-' && document.documentElement.dataset.look === 'ios' ? '−' + t.slice(1) : t; };   // one minus sign everywhere, and no line breaks after it (Rory's view and the PDF keep theirs)
 const niceUp = v => { if (!(v > 0)) return 0; const p = Math.pow(10, Math.floor(Math.log10(v))); return [1, 2, 2.5, 5, 10].find(k => k * p >= v) * p; };   // a round number at or above v, for chart axes
 const narrowScreen = () => window.innerWidth < 600;
 const chartW = (wide, pdf) => !pdf && narrowScreen() ? 360 : wide;   // a chart's width: narrower on a phone screen (the PDF keeps the wide one)
@@ -1005,6 +1006,11 @@ function field(form, key, label, opts = {}){   // one labelled control bound to 
 }
 const formEnd = (show, act, label, attrs = '') => `${errLine(show)}<div class="actions"><button class="btn strong" data-act="${act}"${attrs}>${label}</button></div>`;   // a small form's last line: its error, then its save button
 const errLine = (show = true) => S.err && show ? `<p class="err">${esc(S.err)}</p>` : '';   // the last error, under the form it belongs to
+const noteRow = (name, value, note) => `<div class="lrow nrow"><span class="n">${name}</span><span class="a">${value}</span>${note ? `<small>${note}</small>` : ''}</div>`;   // a name and its number on one line, and a longer note with the whole width under them
+function pickList(key, label, act, rows){   // bills to choose from, any number of them: one line each with its monthly amount, folded until it's needed. rows: [id, name, a month, chosen]
+  const on = rows.filter(r => r[3]);
+  return `<details data-fold="${key}"${(S.eOpen || {})[key] ?? on.length > 0 ? ' open' : ''}><summary>${label}${on.length ? ` <span class="mut fw4">· ${esc(on.map(r => r[1]).join(', '))}</span>` : ''}</summary><div class="ios-list">${rows.map(([id, n, m, sel]) => `<button type="button" class="ios-row bare" data-act="${act}" data-k="${esc(id)}" aria-pressed="${!!sel}"><span class="txt">${esc(n)}</span><span class="end">${money(m).replace('.00', '')}${ico('check')}</span></button>`).join('')}</div></details>`;
+}
 function seg(form, key, choices){
   const v = (S.f[form] || {})[key];
   return `<div class="seg" role="group">${choices.map(([val, txt]) => `<button type="button" data-act="seg" data-form="${form}" data-key="${key}" data-val="${esc(val)}" aria-pressed="${String(v) === String(val)}">${esc(txt)}</button>`).join('')}</div>`;
@@ -2657,7 +2663,7 @@ function pocketPanel(opts = {}){   // Plan → Budget: will every bill find its 
       ${(A.list.some(x => x.fixes) ? A.list.filter(x => x.fixes).slice(0, 2) : A.list.slice(0, 1)).map(x => `<li><b>For good:</b> ask to move ${esc(x.b.name)} from the ${ordinal(num(x.b.dueDay))} to the <b>${ordinal(x.day)}</b>. ${x.fixes ? 'Then every bill finds its money.' : `Then the lowest point is ${money(x.min)}.`}</li>`).join('')}
       ${A.list.length ? '' : '<li>No single due-date change fixes it: the top-up is the way, and the weekly transfer builds the cushion from then on.</li>'}</ol>` : '';
   const next = b.rows.filter(r => r.d <= addDays(t, 42));
-  const list = `<details${b.first ? ' open' : ''}><summary class="mut">Every bill from the Bills Pocket, the next 6 weeks${b.first ? '' : ': all ✓'}</summary>${next.length ? `<div class="ledger">${next.map(r => `<div class="lrow"><span class="d">${fWD.format(r.d)} ${dshort(r.d)}</span><span class="n">${r.ok ? '✓' : '<b class="neg">✕</b>'} ${esc(r.name)} <small>Bills Pocket ${money(r.before)} before, ${money(r.after)} after</small></span><span class="a">${money(r.amt)}</span></div>`).join('')}</div>` : '<p class="mut">No bills from the Bills Pocket in the next 6 weeks.</p>'}</details>`;
+  const list = `<details${b.first ? ' open' : ''}><summary class="mut">Every bill, the next 6 weeks${b.first ? '' : ': all ✓'}</summary>${next.length ? `<div class="ledger">${next.map(r => `<div class="lrow"><span class="d">${fWD.format(r.d)} ${dshort(r.d)}</span><span class="n">${r.ok ? '✓' : '<b class="neg">✕</b>'} ${esc(r.name)} <small>${money(r.before)} before, ${money(r.after)} after</small></span><span class="a">${money(r.amt)}</span></div>`).join('')}</div>` : '<p class="mut">No bills from the Bills Pocket in the next 6 weeks.</p>'}</details>`;
   const room = R ? `<h3>New bills</h3><div class="verdict ${R.st}"><h3>${R.st === 'bad' ? '✕ ' : R.st === 'warn' ? '! ' : '✓ '}${esc(R.head)}</h3>${R.why.length ? `<p>Because ${esc(R.why.join('; '))}.</p>` : '<p>Under 65% of income promised, and the Bills Pocket finds the money for every bill.</p>'}${R.notes.map(n => `<p class="mut fs88">${esc(n)}</p>`).join('')}</div><p class="mut fs88">Try one first in “What if?” below, with its due day: it says if the money is there and which day suits it best.</p>` : '';
   return `<section class="panel" id="pocketPanel"><header><h2>Will the money be there?</h2><span class="mut fs85">Bills Pocket, the next 13 weeks</span></header>
     ${head}
@@ -2767,7 +2773,7 @@ function reviewSplit(R){
 }
 function reviewPanel(){
   const R = pocketReview(); if (!R) return '';
-  const head = `<section class="panel" id="reviewPanel"><header><h2>Bills Pocket review</h2><span class="mut fs85">What it really needs each week, and where the rest goes</span></header>`;
+  const head = `<section class="panel" id="reviewPanel"><header><h2>Bills Pocket review</h2><span class="mut fs85">What it really needs each week</span></header>`;
   const T = pocketTop(), up = pocketUp();
   const kv = `<div class="kv"><span>The bills, on average</span><span>${money(R.need)} a week</span><span>Sent now</span><span><b>${money(R.tB)}</b> a week</span>${R.safe !== R.tB ? `<span>Enough</span><span><b>${money(R.safe)}</b> a week</span>` : ''}${T ? `<span>To put in once</span><span><b>${money(T.amt)}</b> by ${dshort(T.by)}</span>` : `<span>Lowest point in 26 weeks</span><span>${money(R.min.v)} on ${dshort(R.min.d)}</span>`}</div>
     ${T ? `<p class="banner mt8">${esc(pocketTopLine(T))}</p>${S.canWrite ? '<div class="actions"><button class="btn strong" data-act="prTop">Log the move</button></div>' : ''}` : ''}
@@ -2867,7 +2873,7 @@ function commitTimeline(opt){
   const t0 = monthStart(today()), months = Array.from({length: 24}, (_, i) => new Date(t0.getFullYear(), t0.getMonth() + i, 1));
   const cs = months.map(m => ({m, c: commitAt(m, opt)}));
   const inc = cs[0].c.income; if (!(inc > 0)) return '';
-  const W = 680, H = 230, L = 60, R = 10, T = 12, B = 30, n = cs.length, gap = 3, bw = (W - L - R) / n - gap;
+  const W = chartW(680), nw = W < 600, H = 230, L = nw ? 54 : 60, R = 10, T = 16, B = 30, n = cs.length, gap = nw ? 2 : 3, bw = (W - L - R) / n - gap;
   const max = Math.max(inc, ...cs.map(x => x.c.committed + x.c.g.personal)) * 1.04;
   const y = v => T + (H - T - B) * (1 - v / max);
   const keys = BUD.map(b => b[0]).concat('whatif', 'saving'), col = Object.fromEntries(BUD.map(b => [b[0], b[2]]).concat([['whatif', 'var(--ink)'], ['saving', 'var(--pocket)']]));
@@ -2884,7 +2890,7 @@ function commitTimeline(opt){
     ${bars}
     <line x1="${L}" x2="${W - R}" y1="${y(inc).toFixed(1)}" y2="${y(inc).toFixed(1)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4"/>
     <text x="${W - R}" y="${(y(inc) - 5).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif">Income</text>
-    ${cs.map(({m}, i) => i % 3 === 0 ? monoText((L + i * (bw + gap) + gap / 2 + bw / 2).toFixed(1), H - 10, esc(fMY.format(m)), 'var(--muted)', {anchor: 'middle'}) : '').join('')}
+    ${cs.map(({m}, i) => i % (nw ? 6 : 3) === 0 ? monoText((L + i * (bw + gap) + gap / 2 + bw / 2).toFixed(1), H - 10, esc(fMY.format(m)), 'var(--muted)', {anchor: 'middle'}) : '').join('')}
   </svg>`;
 }
 function freedoms(pr){
@@ -2908,7 +2914,7 @@ function budgetNow(now, stt, R){
     <p class="mut fs85">Committed means already promised: bills, Vaults, the weekly shop and cigarettes, loans, Klarna paid from the Joint account and the card payment. Under 65% is comfortable, 65–80% is tight, over 80% leaves no room for surprises. What each of you keeps is shown separately and isn’t counted as committed.</p></section>`;
 }
 function budgetNext(base, now, fr){
-  return `<section class="panel"><header><h2>The next 24 months</h2><span class="mut fs85">Hover a month for its numbers</span></header>
+  return `<section class="panel"><header><h2>The next 24 months</h2><span class="mut fs85">What’s promised, month by month</span></header>
     <div class="chartwrap">${commitTimeline(base)}</div>
     <div class="clegend fit200">${BUD.map(([k, l, col]) => `<span><i class="sw" style="--c:${col}"></i>${esc(l)}</span>`).join('')}${now.g.saving > 0 ? `<span><i class="sw" style="--c:${SAVE_BG}"></i>Emergency fund (saving)</span>` : ''}<span><i class="sw free"></i>Free</span></div>
     <h3 class="mt6">When commitments end</h3>
@@ -2917,7 +2923,7 @@ function budgetNext(base, now, fr){
 function budgetWhatIf(removable, verdict, changed, after, base, o, wi){
   return `<section class="panel"><header><h2>What if?</h2><span class="mut fs85">Try a decision before making it</span></header>
     <div class="form">${field('wi', 'what', 'New monthly payment for', {ph:'New sofa on finance'})}${field('wi', 'monthly', 'Per month (€)', {money:true, ph:'60'})}${field('wi', 'months', 'For how many months', {money:true, ph:'24'})}${field('wi', 'start', 'Starting', {type:'month'})}${field('wi', 'day', 'Due day of the month', {money:true, ph:'1', hint:'From the Bills Pocket'})}</div>
-    ${removable.length ? `<div class="fld"><span class="label">Or stop paying</span><div class="seg" role="group">${removable.map(([k, l]) => `<button type="button" data-act="wiToggle" data-k="${esc(k)}" aria-pressed="${!!(S.f.wiRm || {})[k]}">${esc(l)}</button>`).join('')}</div></div>` : ''}
+    ${removable.length ? `${pickList('pick:wi', 'Or stop paying', 'wiToggle', removable)}` : ''}
     ${verdict || '<p class="mut">Enter a monthly amount, or pick something to stop paying, to see the effect.</p>'}
     ${changed ? `<h3>With this change</h3>${commitBar(after)}<div class="chartwrap">${commitTimeline({...base, extra: o.extra, remove: o.remove})}</div>` : ''}
     ${wi.monthly || o.remove.length ? '<div class="actions"><button class="btn small" data-act="wiClear">Clear</button></div>' : ''}</section>`;
@@ -2934,8 +2940,8 @@ function vBudget(){
   const after = commitAt(o.start, {...base, extra: o.extra, remove: o.remove});
   const before = commitAt(o.start, base);
   const changed = o.extra || o.remove.length;
-  const removable = activeBills().filter(b => !b.vault && !['rory', 'thiago'].includes(b.account)).map(b => ['b:' + b.id, `${b.name} ${money(monthlyEq(b)).replace('.00', '')}`])
-    .concat(S.loans.filter(l => loanWeekly(l) > 0).map(l => ['l:' + l.id, `${l.what} ${money(instMonthly(num(l.instalment), l.every)).replace('.00', '')}`]));
+  const removable = activeBills().filter(b => !b.vault && !['rory', 'thiago'].includes(b.account)).map(b => ['b:' + b.id, b.name, monthlyEq(b), (S.f.wiRm || {})['b:' + b.id]])
+    .concat(S.loans.filter(l => loanWeekly(l) > 0).map(l => ['l:' + l.id, l.what, instMonthly(num(l.instalment), l.every), (S.f.wiRm || {})['l:' + l.id]]));
   let verdict = '';
   if (changed){
     const ap = after.pct, cls = after.free < 0 ? 'bad' : commitState(ap);
@@ -3993,7 +3999,7 @@ function planSVG(sim, C){
   const last = [sim.debtFree, sim.fullAt, sim.starterAt].filter(Boolean).sort((a, b) => b - a)[0] || addDays(today(), 182);
   const hz = addDays(last, 56), pts = pts0.filter(p => p.d <= hz);
   if (pts.length < 2) return '';
-  const W = 680, H = 220, L = 62, R = 14, T = 14, B = 30, t0 = pts[0].d, span = Math.max(1, dayDiff(t0, pts[pts.length - 1].d));
+  const W = chartW(680, C.pdf), H = 220, L = W < 600 ? 52 : 62, R = 14, T = 14, B = 30, t0 = pts[0].d, span = Math.max(1, dayDiff(t0, pts[pts.length - 1].d));
   const max = Math.max(1, ...pts.map(p => Math.max(p.debt, p.ef)));
   const nice = niceUp(max);
   const x = d => L + (W - L - R) * dayDiff(t0, d) / span, y = v => T + (H - T - B) * (1 - v / nice);
@@ -4029,7 +4035,7 @@ function vPlan(){
   return `<div class="stack">${planHeadPanel(P)}${planMovesPanel(P)}${planMilestonesPanel(P)}${planDebtPanel(P, fl, cs, s)}${planEfPanel(P, p)}${planPotsPanel(P, p, cs)}${planLaterPanel(P, p, s)}</div>`;
 }
 function planHeadPanel(P){   // the stage we're at, and the ladder of the 6 stages
-  return `<section class="panel"><header><h2>Our plan</h2><span class="mut fs85">Worked out from everything in the system, every time something changes</span></header>
+  return `<section class="panel"><header><h2>Our plan</h2><span class="mut fs85">Worked out again every time something changes</span></header>
     <div class="bighead"><b>Stage ${P.cur + 1} of 6</b><span><b>${esc(STAGES[P.cur].t)}</b></span></div>
     <p class="advice"><span class="label">Where we are</span><span class="fw6">${esc(planNextLine(P))}</span></p>
     ${ladderHTML(P)}
@@ -4052,20 +4058,20 @@ function planDebtPanel(P, fl, cs, s){   // debts, in the order to clear them, an
     </tbody></table></div><p class="mut fs85">“Use this” raises the weekly transfer to AIB savings in Settings and records it in History. Leave room to breathe: a plan that’s too tight is when impulse buying comes back.</p>` : '';
   return `<section class="panel"><header><h2>Debt to zero</h2><span class="mono">${money(P.dz.total)}${sim.debtFree && P.dz.total > 0 ? ` · free of it around ${esc(dlong(sim.debtFree))}` : ''}</span></header>
     ${rows.length ? `<p>The order: <b>whatever charges interest goes first</b>, the highest rate first. That’s the cheapest way out. Interest-free plans run to their end on their own.</p>
-    <div class="ledger">${rows.map((r, i) => `<div class="lrow"><span class="d">${i + 1}</span><span class="n"><b>${esc(r.n)}</b> <small>${esc(r.rate)} · ${esc(r.how)}${r.end ? ` · ends ${dlong(r.end)}` : ' · not paid off at the current rate'}</small></span><span class="a">${money(r.left)}</span></div>`).join('')}</div>${extraTable}`
+    <div class="ledger">${rows.map((r, i) => noteRow(`<b>${i + 1}. ${esc(r.n)}</b>`, money(r.left), `${esc(r.rate)} · ${esc(r.how)}${r.end ? ` · ends ${dlong(r.end)}` : ' · not paid off at the current rate'}`)).join('')}</div>${extraTable}`
     : '<p class="pos"><b>Nothing owed.</b> Keep it that way: no Klarna, no finance, and the card paid in full every month.</p>'}</section>`;
 }
 function planEfPanel(P, p){   // the emergency fund: how far it goes if one income stops, where it lives, rule 8
   const sim = P.sim, T = P.T, incT = incWeekly('thiago') * 52 / 12, incR = incWeekly('rory') * 52 / 12;
   const stress = (who, left) => { const gap = T.ess - left; return `<div class="person ${who === 'Rory' ? 'c-personal' : 'c-pocket'}"><span class="label">If ${who}’s income stopped</span>${gap <= 0 ? `<p>The other income still covers the essentials (${money(T.ess)} a month).</p>` : `<p><b class="mono">${money(gap)}</b> a month short.</p><p class="mut fs90">The fund now covers ${P.ef > 0 ? `<b>${(P.ef / gap).toFixed(1)} months</b>` : '<b>nothing</b>'}. The full fund would cover ${(T.full / gap).toFixed(1)} months.</p>`}</div>`; };
-  return `<section class="panel"><header><h2>Emergency fund</h2><span class="mut fs85">${sim.e0.known ? `About ${money(P.ef)} now${sim.e0.added > 0 ? ` · ${money(sim.e0.added)} of it is transfers since ${dshort(pd(sim.e0.date))}` : ''}${sim.e0.interest > 0 ? ` · ${money(sim.e0.interest)} interest after DIRT` : ''}${efAer() > 0 ? ` · earns ${efAer()}% AER` : ''}` : 'Not started yet'}${sim.efW > 0 ? ` · ${money(sim.efW)} a week` : ''}</span></header>
-    ${efBars(P)}
+  return `<section class="panel"><header><h2>Emergency fund</h2><span class="mut fs85">${sim.e0.known ? `About ${money(P.ef)} now` : 'Not started yet'}${sim.efW > 0 ? ` · ${money(sim.efW)} a week` : ''}</span></header>
+    ${efBars(P)}${sim.e0.known && (sim.e0.added > 0 || sim.e0.interest > 0 || efAer() > 0) ? `<p class="mut fs85">${capital([sim.e0.added > 0 ? `${money(sim.e0.added)} of it is transfers since ${dshort(pd(sim.e0.date))}` : '', sim.e0.interest > 0 ? `${money(sim.e0.interest)} interest after DIRT` : '', efAer() > 0 ? `earns ${efAer()}% AER` : ''].filter(Boolean).join(' · '))}</p>` : ''}
     <p class="mut fs90">Essentials are <b>${money(T.ess)}</b> a month: bills, Vaults, the shop and cigarettes, and loans or Klarna paid from the Joint account. The card payment isn’t counted, because it stops once the card is clear.</p>
     <h3>Two of us, two incomes</h3><div class="people">${stress('Rory', incT)}${stress('Thiago', incR)}</div>
     <p class="mut fs85">Before any social welfare payment either of you might get. This is why the fund matters: it turns “we end the month in the red” into “we use the fund and refill it”.</p>
     <h3>Where it lives</h3>
     <p>${p.efWhere ? `<b>${esc(p.efWhere)}</b>. ` : ''}A separate savings account or Vault, away from the card and the Joint account, that can be reached within a day. It stays as cash, because an emergency fund must never be worth less when it’s needed.</p>
-    <h3>Proposed rule 8</h3>
+    <h3>${p.ruleEf ? 'Rule 8' : 'Proposed rule 8'}</h3>
     <div class="rule8"><p><b>The emergency fund is only for real emergencies:</b> lost income, urgent health costs, an urgent repair or urgent travel to family. Never wants, never sales, never planned bills (those have Vaults). If it’s used, refilling it comes before anything else.</p>
       ${p.ruleEf ? `<span class="chip ok">✓ Agreed ${dlong(pd(p.ruleEf))}</span>` : `<p class="mut fs88">Only Thiago and Rory together can add a rule.</p>${S.canWrite ? '<div class="actions"><button class="btn" data-act="planRule">We both agreed: add rule 8</button></div>' : ''}`}</div></section>`;
 }
@@ -4073,7 +4079,7 @@ function planMilestonesPanel(P){   // the milestones ahead, at the current trans
   const ms = planMilestones(P);
   return `<section class="panel"><header><h2>Milestones</h2><span class="mut fs85">At the current transfers</span></header>
     <div class="chartwrap">${planSVG(P.sim, PLAN_C)}</div>${planKey(PLAN_C)}
-    ${ms.length ? `<div class="ledger">${ms.map(m => `<div class="lrow"><span class="d">${esc(fMYL.format(m.d))}</span><span class="n">${m.big ? `<b>${esc(m.t)}</b>` : esc(m.t)}${m.sub ? ` <small>${esc(m.sub)}</small>` : ''}</span><span class="a">${dshort(m.d)}</span></div>`).join('')}</div>` : '<p class="mut">No milestones ahead: debts and the fund are done.</p>'}</section>`;
+    ${ms.length ? `<div class="ledger">${ms.map(m => `<div class="lrow"><span class="d">${dlong(m.d)}</span><span class="n">${m.big ? `<b>${esc(m.t)}</b>` : esc(m.t)}${m.sub ? ` <small>${esc(m.sub)}</small>` : ''}</span></div>`).join('')}</div>` : '<p class="mut">No milestones ahead: debts and the fund are done.</p>'}</section>`;
 }
 function planPotsPanel(P, p, cs){   // where each euro lives, and the rule for each pocket
   const pots = [
@@ -4082,14 +4088,14 @@ function planPotsPanel(P, p, cs){   // where each euro lives, and the rule for e
     ['AIB savings → AIB card', 'pocket', 'Paying the card', 'Only to the card', cs && cs.bal > 0 ? 'Active' : 'Card clear'],
     ['Emergency fund', 'pocket', 'Real emergencies only', p.ruleEf ? 'Rule 8' : 'Rule 8 (proposed)', P.sim.efW > 0 || P.ef > 0 ? 'Active' : 'To open'],
     ['Joint account', 'joint', 'The shop, cigarettes, then free money', 'When it’s gone, we wait', 'Active'],
-    ['Pensions', 'personal', 'Retirement', 'Locked until retirement age', 'Rory: active · Thiago: State Pension credits'],
+    ['Pensions', 'personal', 'Retirement; Thiago’s is State Pension credits for now', 'Locked until retirement age', 'Rory’s active'],
     ['Investing', 'personal', 'Money for 10+ years', 'Opens only at stage 6', P.open ? 'Open' : 'Locked']
   ];
-  return `<section class="panel"><header><h2>Where each euro lives</h2></header><div class="tablewrap"><table><thead><tr><th>Pocket</th><th>What it’s for</th><th>Rule</th><th>Status</th></tr></thead><tbody>
-    ${pots.map(([n, c, w, r, s2]) => `<tr><td><span class="acc c-${c}">${esc(n)}</span></td><td>${esc(w)}</td><td>${esc(r)}</td><td>${esc(s2)}</td></tr>`).join('')}</tbody></table></div></section>`;
+  return `<section class="panel"><header><h2>Where each euro lives</h2></header><div class="ledger">
+    ${pots.map(([n, c, w, r, s2]) => `<div class="lrow"><span class="d"></span><span class="n"><span class="acc c-${c}">${esc(n)}</span><small>${esc(w)}.<br>${esc(r)}.</small></span><span class="a">${esc(s2)}</span></div>`).join('')}</div></section>`;
 }
 function planPensionsHTML(p){   // Later: pensions for both of us
-  return `<details><summary>Pensions for both of us <span class="mut fs85">· facts checked ${dlong(new Date(2026, 9, 17))}</span></summary><div class="people">
+  return `<details><summary>Pensions for both of us</summary><p class="mut fs85">Facts checked ${dlong(new Date(2026, 9, 17))}.</p><div class="people">
     <div class="person c-personal"><span class="label">Rory</span><p>Has a private pension${num(p.pensionRory) ? ` (${money(p.pensionRory)} a month)` : ''}, paid ${p.roryPay === 'payroll' ? 'through payroll' : p.roryPay === 'own' ? 'from his own account' : 'from what he keeps each week'}.</p>
       <ul><li>Pension payments get income tax relief at your highest rate, up to an age limit (15% of earnings under 30, 20% at 30–39, 25% at 40–49).</li>
         <li>Paid through payroll, the relief is automatic. Paid from your own account, it isn’t: claim it in Revenue myAccount (Tax credits and reliefs → Your job → PRSA).</li>
@@ -4104,7 +4110,7 @@ function planPensionsHTML(p){   // Later: pensions for both of us
       ${p.prsiOk ? '<span class="chip ok">✓ Checked</span>' : S.canWrite ? '<button class="btn small" data-act="planTog" data-k="prsiOk">Done: Thiago checked</button>' : ''}</div></div></details>`;
 }
 function planInvestHTML(P, p, s){   // Later: investing, its gates, and Irish tax in short
-  return `<details><summary>Investing: DEGIRO and the US market ${P.open ? '<span class="chip ok">Open</span>' : '<span class="chip idle">Locked</span>'}</summary>
+  return `<details><summary>Investing ${P.open ? '<span class="chip ok">Open</span>' : '<span class="chip idle">Locked</span>'}</summary>
     <h3>The gates</h3><div class="gates">${P.gates.map(g => `<div class="gate">${g.ok ? '<span class="chip ok">✓</span>' : '<span class="chip idle">○</span>'}<span>${esc(g.t)}</span></div>`).join('')}</div>
     ${!p.investAgreed && S.canWrite && P.gates.slice(0, 3).every(g => g.ok) ? '<div class="actions"><button class="btn" data-act="planInvest">We both agree to start investing</button></div>' : ''}
     <p class="mut fs90">Why the gates: investing while the card charges interest (${num(s.cardApr) ? `${num(s.cardApr)}% APR` : 'double-digit'}) loses money on average, and money that might be needed next year can be down 30% at the worst moment. A trading app is also one more place for impulses.</p>
@@ -4127,7 +4133,7 @@ function planInvestHTML(P, p, s){   // Later: investing, its gates, and Irish ta
     <p class="srcs">Sources: <a href="https://www.mabs.ie/en/blog/starting-an-emergency-fund-a-simple-guide/" target="_blank" rel="noopener">MABS: emergency fund</a> · <a href="https://www.citizensinformation.ie/en/money-and-tax/personal-finance/pensions/tax-relief-on-pensions/" target="_blank" rel="noopener">Citizens Information: pension tax relief</a> · <a href="https://revenue.ie/en/jobs-and-pensions/pension/relief/how-to-claim.aspx" target="_blank" rel="noopener">Revenue: claiming pension relief</a> · <a href="https://www.raisin.com/en-ie/pensions/auto-enrolment-pensions/" target="_blank" rel="noopener">Auto-enrolment</a> · <a href="https://www.gov.ie/en/publication/fde95f-operational-guidelines-illness-benefit/" target="_blank" rel="noopener">gov.ie: Illness Benefit</a> · <a href="https://www.thejournal.ie/deemed-disposal-rate-tax-reduction-simon-harris-investment-funds-7184315-Oct2026/" target="_blank" rel="noopener">Exit tax to 35%</a> · <a href="https://www.irishexaminer.com/business/economy/arid-41920423.html" target="_blank" rel="noopener">Personal Investment Account</a> · <a href="https://etf.ie/blog/degiro-ireland-review/" target="_blank" rel="noopener">DEGIRO in Ireland</a> · <a href="https://www.justetf.com/en/news/etf/us-domiciled-etfs.html" target="_blank" rel="noopener">US-domiciled ETFs</a> · <a href="https://www.taxesforexpats.com/country-guides/ireland/capital-gains-tax-ireland.html" target="_blank" rel="noopener">CGT in Ireland</a></p></details>`;
 }
 function planLaterPanel(P, p, s){   // stages 5 and 6: pensions, then investing and the €1M road
-  return `<section class="panel"><header><h2>Later</h2><span class="mut fs85">Stages 5 and 6: pensions, then investing and the €1M road</span></header>
+  return `<section class="panel"><header><h2>Later</h2><span class="mut fs85">Pensions, investing and the €1M road</span></header>
     ${planPensionsHTML(p)}${planInvestHTML(P, p, s)}<details><summary>The €1M road</summary><div class="nest">${vMillion()}</div></details></section>`;
 }
 function planSettingsPanel(){
@@ -4266,12 +4272,12 @@ function milWhen(I, start, lines, C){
 function milRoad(P, mid, start){
   return `<section class="panel"><header><h2>The road</h2><span class="mut fs85">Middle scenario, at today’s numbers</span></header>
     <div class="ledger">
-      ${STAGES.slice(0, 5).map((x, i) => `<div class="lrow"><span class="d">${P.done[x.k] ? '✓' : P.when[x.k] ? esc(fMYL.format(P.when[x.k])) : '—'}</span><span class="n">${P.done[x.k] ? `<s>${esc(x.t)}</s>` : `<b>${esc(x.t)}</b>`} <small>Step ${i + 1} of the plan</small></span><span class="a"></span></div>`).join('')}
-      ${MIL_MARKS.map(k => `<div class="lrow"><span class="d">${mid.marks[k] ? esc(fMYL.format(mid.marks[k])) : '—'}</span><span class="n"><b>${k === MIL ? `The first million${mid.marks[k] ? '' : ` (after ${start.getFullYear() + 45} at this pace)`}` : `First ${shortMoney(k)} invested`}</b> <small>${k === 10000 ? 'The first one feels slow. That’s normal.' : k === 100000 ? 'The hardest one. After it, growth starts to do a real part of the work.' : k === 500000 ? 'From here the market often adds more in a year than we put in.' : k === MIL ? '' : ''}</small></span><span class="a">${shortMoney(k)}</span></div>`).join('')}
+      ${STAGES.slice(0, 5).map((x, i) => `<div class="lrow"><span class="d">${P.done[x.k] ? '✓ Done' : P.when[x.k] ? esc(fMYL.format(P.when[x.k])) : i === P.cur ? 'Now' : '—'}</span><span class="n">${P.done[x.k] ? `<s>${esc(x.t)}</s>` : `<b>${esc(x.t)}</b>`} <small>Step ${i + 1} of the plan</small></span><span class="a"></span></div>`).join('')}
+      ${MIL_MARKS.map(k => `<div class="lrow"><span class="d">${mid.marks[k] ? esc(fMYL.format(mid.marks[k])) : `After ${start.getFullYear() + 45}, at this pace`}</span><span class="n"><b>${k === MIL ? 'The first million' : `First ${shortMoney(k)} invested`}</b> <small>${k === 10000 ? 'The first one feels slow. That’s normal.' : k === 100000 ? 'The hardest one. After it, growth starts to do a real part of the work.' : k === 500000 ? 'From here the market often adds more in a year than we put in.' : k === MIL ? '' : ''}</small></span><span class="a">${shortMoney(k)}</span></div>`).join('')}
     </div></section>`;
 }
 function milHow(){
-  return `<section class="panel"><header><h2>How we start, when the gates open</h2></header>
+  return `<section class="panel"><header><h2>When the gates open</h2></header>
     <ol class="moves">
       <li><b>Check the gates</b> in Plan: debts at €0, 12-month emergency fund, 12 weeks without a slip, both of us agree.</li>
       <li><b>Pick the account:</b> the Personal Investment Account if it’s open by then (tax-free up to ${money(fact('pia').taxFree).replace('.00', '')} each), otherwise ETFs on DEGIRO (${money(fact('degiro').v).replace('.00', '')} a trade on Core Selection; we work out and pay the exit tax ourselves). Thiago checks his domicile position with a tax adviser first.</li>
@@ -4294,7 +4300,7 @@ function vMillion(){
   const noWorkL = milSim(I.base + I.extra, .05, I.vehicle, start, H), withWorkL = I.workExtra > 0 ? milSim(I.base + I.extra + I.workExtra, .05, I.vehicle, start, H) : null;
   const prof = milProfile(I);
   const head = `<section class="panel"><header><h2>Our first million</h2><span class="chip idle">${esc(prof.label)}</span></header>
-    <div class="bighead"><b class="${nwReal < 0 ? 'neg' : ''}">${nwReal < 0 ? '−' : ''}${money(Math.abs(nwReal)).replace('.00', '')}</b><span>of €1,000,000 · everything we own minus everything we owe, pensions and home included${nwReal < 0 ? '. Below zero for now: the debts come first' : ''}</span></div>
+    <div class="bighead"><b class="${nwReal < 0 ? 'neg' : ''}">${nwReal < 0 ? '−' : ''}${money(Math.abs(nwReal)).replace('.00', '')}</b><span class="mut">of €1,000,000: all we own minus all we owe, pensions and home included${nwReal < 0 ? '. Below zero for now: the debts come first' : ''}</span></div>
     <span class="bbar tall"><i class="bgs1" style="width:${Math.max(.4, Math.min(100, nw / MIL * 100)).toFixed(2)}%"></i></span>
     <p>${P.open ? 'Every gate is green: the investing years start now.' : `The investing years start when the plan reaches step 6, around <b>${I.start ? dlong(I.start) : 'a date the plan can’t see yet'}</b>. Until then every spare euro goes to the debt and the emergency fund, because that’s what makes the million possible.`}</p></section>`;
   const when = milWhen(I, start, lines, C);
@@ -4305,10 +4311,10 @@ function vMillion(){
     ['€500 of new card debt', `${Math.ceil(500 / Math.max(1, num(st().cardWeekly)))} weeks later`, 'A slip on the card pushes the whole road back: debt-free later, so investing starts later'],
     ['Selling in a crash', 'can cost years', 'The biggest risk isn’t the market falling, it’s selling when it does']];
   const levers = `<section class="panel"><header><h2>What moves the date most</h2><span class="mut fs85">Middle scenario</span></header>
-    <div class="ledger">${lev.map(([n, v, w]) => `<div class="lrow"><span class="d"></span><span class="n"><b>${esc(n)}</b>${w ? ` <small>${esc(w)}</small>` : ''}</span><span class="a">${esc(v)}</span></div>`).join('')}</div></section>`;
+    <div class="ledger">${lev.map(([n, v, w]) => noteRow(`<b>${esc(n)}</b>`, esc(v), esc(w))).join('')}</div></section>`;
   const road = milRoad(P, mid, start);
   const profile = `<section class="panel"><header><h2>Our financial profile</h2><span class="chip idle">${esc(prof.label)}</span></header>
-    <div class="ledger">${prof.rows.map(([n, v, w]) => `<div class="lrow"><span class="d"></span><span class="n"><b>${esc(n)}</b> <small>${esc(w)}</small></span><span class="a">${esc(v)}</span></div>`).join('')}</div>
+    <div class="ledger">${prof.rows.map(([n, v, w]) => noteRow(`<b>${esc(n)}</b>`, esc(v), esc(w))).join('')}</div>
     <p class="tip">What it means: our horizon is long (20+ years), so the money that will be invested can ride out falls, but only because the emergency fund covers 12 months first. Money needed within 5 years never goes into shares.</p></section>`;
   const how = milHow();
   return `<div class="stack">${head}${when}${levers}${road}${profile}${how}</div>`;
@@ -5007,11 +5013,11 @@ function cmpFormPanel(f, c, kind, today0){
     ${S.canWrite ? `<div class="actions"><button class="btn strong" data-act="cmpSave">Save</button>${f._id ? `<button class="btn danger" data-act="cmpDel" data-id="${esc(f._id)}">${S.confirmCmpD === f._id ? 'Tap again: delete it' : 'Delete comparison'}</button>` : ''}</div>${f._id && S.confirmCmpD === f._id ? `<p class="cmpdelnote">${esc(cmpDelNote(S.compare.find(x => x.id === f._id) || {}))}</p>` : ''}` : ''}</section>`;
 }
 function cmpAnswerPanel(E, c, kind){
-  return !E ? '' : `<section class="panel" id="cmpResult"><header><h2>Which one?</h2><span class="mut fs85">Tested against our money today</span></header>
+  return !E ? '' : `<section class="panel" id="cmpResult"><header><h2>Which one?</h2><span class="mut fs85">${esc(E.rec.h)}</span></header>
     <div class="verdict ${E.rec.st}"><h3>${CMP_ICON[E.rec.st]} ${esc(E.rec.h)}</h3>${E.rec.t ? `<p>${esc(E.rec.t)}</p>` : ''}${c.applied ? `<p>Applied on ${dlong(pd(c.applied.on))}: ${esc(((c.plans || []).find(p => p.id === c.chosen) || {}).name || '')}.</p>` : ''}</div>
     ${cmpDecideBox(c, E)}
     ${E.rows.map(r => cmpCard(c, E, r)).join('')}
-    <p class="mut fs85">Each plan gets the test a new bill gets: income promised (under 65% comfortable, 65–80% tight, over 80% no), “No new bills” on the Budget page, the Bills Pocket played day by day for 13 weeks and its review, the shop gap, days of card debt, this week’s mode and our rules. ${kind === 'energy' ? 'Each offer is priced with our real kWh and its discount for as long as it lasts. “We both agree: apply it” sets the new rates from the switch date, so the electricity forecast and the bill follow them, and records it in History; Undo takes it back.' : 'A yearly plan is only a yes if the Vault can save it in time, and never on the card while it owes. Promo prices are shown, but the answer uses the real price. “We both agree: apply it” adds the bill from its first charge and ends the bills it replaces from the start date (their history stays), and records it in History; Undo takes it all back.'}</p></section>`;
+    <p class="mut fs85">Tested against our money today. Each plan gets the test a new bill gets: income promised (under 65% comfortable, 65–80% tight, over 80% no), “No new bills” on the Budget page, the Bills Pocket played day by day for 13 weeks and its review, the shop gap, days of card debt, this week’s mode and our rules. ${kind === 'energy' ? 'Each offer is priced with our real kWh and its discount for as long as it lasts. “We both agree: apply it” sets the new rates from the switch date, so the electricity forecast and the bill follow them, and records it in History; Undo takes it back.' : 'A yearly plan is only a yes if the Vault can save it in time, and never on the card while it owes. Promo prices are shown, but the answer uses the real price. “We both agree: apply it” adds the bill from its first charge and ends the bills it replaces from the start date (their history stays), and records it in History; Undo takes it all back.'}</p></section>`;
 }
 function vCompare(){
   const f = S.f.cmp, list = S.compare.slice().sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
@@ -5019,17 +5025,19 @@ function vCompare(){
     const pick = d.status === 'applied' ? `Applied: ${((d.plans || []).find(p => p.id === d.chosen) || {}).name || 'a plan'}` : E && E.best && E.rec.st !== 'bad' ? `Best: ${E.best.p.name}` : E && E.rec.st === 'bad' ? 'None for now' : 'No prices yet';
     const del = S.confirmCmpD === d.id;
     return `<div class="cmprow"><button type="button" class="ios-row" data-act="cmpOpen" data-id="${esc(d.id)}"><span class="dot ${st2}"></span><span class="txt">${esc(d.name || 'Comparison')}<small>${esc(CMP_KIND[d.kind] || 'Subscription')} · ${(d.plans || []).length} ${d.kind === 'energy' ? 'offer' : 'plan'}${(d.plans || []).length === 1 ? '' : 's'}${d.status === 'applied' && d.applied ? ` · applied ${dshort(pd(d.applied.on))}` : ''}</small><span class="ios-pill ${st2} cmppick">${esc(String(pick).slice(0, 30))}</span></span><span class="end">${ico('chev')}</span></button>${S.canWrite ? `<button type="button" class="cmpdel${del ? ' on' : ''}" data-act="cmpDel" data-id="${esc(d.id)}" aria-label="Delete the comparison ${esc(d.name || '')}">${del ? 'Delete' : ico('trash')}</button>` : ''}</div>${del ? `<p class="cmpdelnote">${esc(cmpDelNote(d))}</p>` : ''}`; };
-  const intro = `<section class="panel"><header><h2>Compare plans</h2>${S.canWrite ? '<button class="btn small strong" data-act="cmpNew">New</button>' : ''}</header>
-    <p class="mut fs90">Individual, couple, family or top tier, a new electricity supplier, a phone, broadband, insurance or gym renewal: enter each plan and the page says which to take, from our real money. Green: take it. Amber: it fits, but it’s tight. Red: it breaks a rule, or no new bills for now. The answers follow the system as it changes. This is for deciding: it isn’t in Rory’s report, and nothing changes until we both agree.</p>
-    ${list.length ? `<div class="ios-list">${list.map(rowOf).join('')}</div>${S.canWrite ? '<p class="mut fs85">The bin deletes a comparison you don’t need any more (tap it twice). A plan already applied stays as it is in Bills.</p>' : ''}` : '<p class="mut">No comparisons yet. “New” starts one; Check a purchase has a “Compare plans” button too.</p>'}</section>`;
+  const intro = `<section class="panel"><header><h2>Compare plans</h2></header>
+    <p class="mut fs90">A subscription, electricity, phone, broadband, insurance or gym: enter each plan and the page says which to take, from our real money.</p>
+    ${S.canWrite ? '<div class="actions"><button class="btn strong" data-act="cmpNew">＋ New comparison</button></div>' : ''}
+    ${list.length ? `<div class="ios-list">${list.map(rowOf).join('')}</div>${S.canWrite ? '<p class="mut fs85">The bin deletes a comparison you don’t need any more (tap it twice). A plan already applied stays as it is in Bills.</p>' : ''}` : '<p class="mut">No comparisons yet. Check a purchase has a “Compare plans” button too.</p>'}
+    <p class="mut fs85"><b>Green:</b> take it. <b>Amber:</b> it fits, but it’s tight. <b>Red:</b> it breaks a rule, or no new bills for now. The answers follow the system as it changes. It isn’t in Rory’s report, and nothing changes until we both agree.</p></section>`;
   if (!f) return `<div class="stack">${intro}</div>`;
   const c = cmpFromForm(), E = cmpEval(c), kind = c.kind;
   const removable = activeBills().filter(b => monthlyEq(b) > 0 && b.id !== 'electricity');
   const today0 = kind === 'energy' ? (() => { const U = enUse(), T = EN().tariff; return `<p class="mut fs88">Priced with our real use: ${U.perDay.toFixed(1)} kWh a day (${Math.round(U.year).toLocaleString('en-IE')} kWh a year), ${Math.round(U.mix.day * 100)}% day, ${Math.round(U.mix.night * 100)}% night, ${Math.round(U.mix.peak * 100)}% peak, from the bills and readings. Now: ${esc(T.supplier || 'our tariff')}, about ${money(E ? E.now.monthly : 0)} a month${T.contractEnd ? `; the contract runs to ${dlong(pd(T.contractEnd))}` : ''}. Each offer is compared over its first 12 months, with its discount for as long as it lasts.</p>`; })()
-    : `<div class="fld"><span class="label">It would replace</span>${removable.length ? `<div class="seg" role="group">${removable.map(b => `<button type="button" data-act="cmpRm" data-id="${esc(b.id)}" aria-pressed="${!!(f.rm || {})[b.id]}">${esc(b.name)} ${esc(money(monthlyEq(b)).replace('.00', ''))}</button>`).join('')}</div>` : ''}<small class="mut">Pick what it takes the place of; nothing if it’s new. Now: ${esc(E ? E.now.label : '')}${E && E.now.monthly > 0 ? `, ${money(E.now.monthly)} a month` : ''}.</small></div>`;
+    : `${removable.length ? pickList('pick:cmp', 'It would replace', 'cmpRm', removable.map(b => [b.id, b.name, monthlyEq(b), (f.rm || {})[b.id]])) : ''}<p class="mut fs85">Pick what it takes the place of; nothing if it’s new. Now: ${esc(E ? E.now.label : '')}${E && E.now.monthly > 0 ? `, ${money(E.now.monthly)} a month` : ''}.</p>`;
   const form = cmpFormPanel(f, c, kind, today0);
   const res = cmpAnswerPanel(E, c, kind);
-  return `<div class="stack">${intro}${form}${res}</div>`;
+  return `<div class="stack">${form}${res}</div>`;   // one comparison at a time: Close goes back to the list
 }
 async function cmpSave(quiet){
   const c = cmpFromForm(); if (!c) return null;
@@ -5327,7 +5335,7 @@ function prepAlerts(scope = 'both'){   // home: Ireland (Rory's report); both: h
   return PC().alerts.concat(wxAlerts()).filter(a => prepAlertOk(a) && prepLive(a) && want(a)).sort((a, b) => (r[a.level] ?? 2) - (r[b.level] ?? 2) || String(b.date || '').localeCompare(String(a.date || ''))); }
 const prepWhy = () => PC().why.filter(a => a && a.t && prepAllowed(a.url)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
 const prepSrcName = u => { const h = prepHost(u), m = Object.keys(PREP_MEDIA).find(d => h === d || h.endsWith('.' + d)); return m ? PREP_MEDIA[m] : h; };
-const prepSrc = u => { const h = prepHost(u); return h ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(prepSrcName(u))}</a>${prepOfficial(u) ? ' · official' : ''}` : ''; };
+const prepSrc = u => { const h = prepHost(u); return h ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(prepSrcName(u))}</a>${prepOfficial(u) ? '&nbsp;· official' : ''}` : ''; };
 /* power for Starlink: how long the power station keeps it going */
 function prepPower(){
   const s = PC().starlink, wh = num(s.wh) || 1024, use = wh * .85, w = num(s.wAvg) || 32, h = num(s.hours) || 4, phones = 30;
@@ -5355,13 +5363,13 @@ function readyNews(chk, cfg, al, here){
     ${(S.weather || {}).at ? `<p class="mut fs85">Weather: ${wxAlerts().some(a => a.level !== 'info' && prepLive(a)) ? '' : `no warning for ${esc(cfg.county)}. `}Met Éireann’s own warnings, read every 30 minutes; orange and red ones reach Thiago’s phone.</p>` : ''}</section>`;
 }
 function readyStarlink(cfg, pw){
-  return `<section class="panel"><header><h2>Starlink and power</h2><span class="mut fs85">Internet when the broadband and the grid are down</span></header>
-    <div class="kv"><span>Dish<small>uses 20–40 W, runs on a 100 W USB-C source</small></span><span>Starlink Mini ${money(cfg.starlink.kit)}</span>
-    <span>Plan<small>low-speed, for messages and news; switch to Roam (from ${money(cfg.starlink.roam)} a month) only when we need it</small></span><span>Standby Mode, about ${money(cfg.starlink.standby)} a month</span>
-    <span>Power<small>LiFePO4 battery, Irish plug, about ${pw.wh} Wh</small></span><span>Power station</span>
-    <span>How long it lasts<small>${pw.use} Wh usable, Mini at about ${pw.w} W</small></span><span>${pw.hours} hours non-stop</span>
-    <span>Used ${pw.h} hours a day<small>plus both phones charged every day</small></span><span>about ${pw.days} days</span>
-    <span>First year<small>kit and power station once, then the plan each month</small></span><span>about ${money(num(cfg.starlink.kit) + num((prepItems().find(x => x.key === 'station') || {}).cost) + pw.yearly)}</span></div>
+  return `<section class="panel"><header><h2>Starlink and power</h2><span class="mut fs85">When broadband and the grid are down</span></header>
+    <div class="ledger">${noteRow('Dish', `Starlink Mini ${money(cfg.starlink.kit)}`, 'uses 20–40 W, runs on a 100 W USB-C source')}
+    ${noteRow('Plan', `about ${money(cfg.starlink.standby)} a month`, `Standby Mode: low-speed, for messages and news; switch to Roam (from ${money(cfg.starlink.roam)} a month) only when we need it`)}
+    ${noteRow('Power', 'Power station', `LiFePO4 battery, Irish plug, about ${pw.wh} Wh`)}
+    ${noteRow('How long it lasts', `${pw.hours} hours non-stop`, `${pw.use} Wh usable, Mini at about ${pw.w} W`)}
+    ${noteRow(`Used ${pw.h} hours a day`, `about ${pw.days} days`, 'plus both phones charged every day')}
+    ${noteRow('First year', `about ${money(num(cfg.starlink.kit) + num((prepItems().find(x => x.key === 'station') || {}).cost) + pw.yearly)}`, 'kit and power station once, then the plan each month')}</div>
     <p class="mut fs85">Why the Mini: it uses about half the power of the Standard dish, so the same battery keeps it going twice as long. No official guidance asks households for satellite internet: the radio and power banks in the 72-hour kit come first. Starlink’s plan goes through Compare, with Rory’s yes, like any new bill.</p>
     ${S.canWrite ? `<div class="actions"><button class="btn" data-act="prepCompare">Compare the Starlink plans</button></div>` : ''}</section>`;
 }
@@ -5372,7 +5380,7 @@ function vReady(){
   const now = readyNow(G, nowRow, cp);
   const head = readyHead(cfg, P, cp);
   const news = readyNews(chk, cfg, al, here);
-  const whyP = `<section class="panel"><header><h2>Why the warnings</h2><span class="mut fs85">Official sources, and centre-right news backed by them</span></header>
+  const whyP = `<section class="panel"><header><h2>Why the warnings</h2><span class="mut fs85">Official sources, and news they back up</span></header>
     ${why.length ? `<div class="ledger">${why.slice(0, 10).map(a => `<div class="lrow"><span class="d">${a.date ? prepDate(a.date) : ''}</span><span class="n"><b>${esc(a.t)}</b>${a.what ? `<small>${esc(a.what)}</small>` : ''}<small class="src">${prepSrc(a.url)}</small></span></div>`).join('')}</div>` : '<p class="mut">Nothing saved yet.</p>'}</section>`;
   const stages = [1, 2, 3, 4].map(n => prepStageHTML(n)).join('');
   const cash = prepCashHTML(cp);
@@ -5407,7 +5415,7 @@ function prepStageHTML(n){
     const sub = [q > 1 || x.unit ? `${q}${x.unit ? ' ' + x.unit : ''}` : '', x.how || '', x.exp && have > 0 ? `use by ${dshort(pd(x.exp))}` : '', w ? `on the wishlist${w.status === 'bought' ? ': bought' : ''}` : ''].filter(Boolean).join(' · ');
     const btns = !S.canWrite || x.auto ? '' : full ? `<button class="linkbtn" data-act="prepUndo" data-id="${esc(x.id)}">${S.confirmPrep === x.id ? 'Tap again to undo' : 'Undo'}</button>`
       : `${num(x.cost) > 0 ? `<button class="linkbtn" data-act="prepBuy" data-id="${esc(x.id)}">Bought it</button>` : ''}<button class="linkbtn" data-act="prepHave" data-id="${esc(x.id)}">${num(x.cost) > 0 ? 'Already have it' : 'Done'}</button>${num(x.cost) >= 100 && !w ? `<button class="linkbtn" data-act="prepWish" data-id="${esc(x.id)}">Wishlist</button>` : ''}`;
-    return `<div class="lrow prow${full ? ' done' : ''}"><span class="d"><span class="dot ${full ? 'ok' : have > 0 ? 'warn' : 'idle'}"></span> ${esc(state)}${num(x.cost) > 0 ? ` · ${money(x.cost)}` : ''}</span><span class="n"><b>${esc(x.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${btns ? `<span class="pbtns">${btns}</span>` : ''}</div>${S.prepBuy === x.id ? prepBuyForm(x) : ''}`;
+    return `<div class="lrow prow${full ? ' done' : state === 'To get' ? ' toget' : ''}"><span class="d"><span class="dot ${full ? 'ok' : have > 0 ? 'warn' : 'idle'}"></span> ${esc(state)}</span><span class="n"><b>${esc(x.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${num(x.cost) > 0 ? `<span class="a">${money(x.cost)}</span>` : ''}${btns ? `<span class="pbtns">${btns}</span>` : ''}</div>${S.prepBuy === x.id ? prepBuyForm(x) : ''}`;
   };
   if (!s.L.length && !later.length) return '';
   const o = prepOpen(n, prepGate());
@@ -5427,9 +5435,9 @@ function prepCashHTML(cp){
   const list = S.moves.filter(m => m.to === 'cash' || m.from === 'cash').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   const used = S.spending.filter(x => x.paidFrom === 'cash').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   return `<section class="panel"><header><h2>Cash at home</h2><span class="mut fs85">${money(cp.have)} of ${money(cp.tgt)}</span></header>
-    <div class="kv"><span>Target<small>€70–€100 each is what the Netherlands, Austria and Ireland’s coming advice use; Sweden says a week’s shopping</small></span><span>${money(cp.tgt)} for 2</span>
-    <span>How<small>${cp.from === 'joint' ? 'from the Joint account' : 'from the emergency fund: Our Savings → Joint, then the ATM'}, in €5, €10 and €20 notes plus some coins</small></span><span>${money(cp.step)} every ${cp.every} weeks</span>
-    <span>Next step${cp.next ? `<small>${cp.left} step${cp.left === 1 ? '' : 's'} left${cp.open ? `, done by ${dshort(cp.doneBy)}` : ''}</small>` : ''}</span><span>${!cp.next ? '✓ Target reached' : !cp.agreed ? 'Waits for Rory' : !cp.open ? 'Waits' : dshort(cp.next)}</span></div>
+    <div class="ledger">${noteRow('Target', `${money(cp.tgt)} for 2`, '€70–€100 each is what the Netherlands, Austria and Ireland’s coming advice use; Sweden says a week’s shopping')}
+    ${noteRow('How', `${money(cp.step)} every ${cp.every} weeks`, `${cp.from === 'joint' ? 'from the Joint account' : 'from the emergency fund: Our Savings → Joint, then the ATM'}, in €5, €10 and €20 notes plus some coins`)}
+    ${noteRow('Next step', !cp.next ? '✓ Target reached' : !cp.agreed ? 'Waits for Rory' : !cp.open ? 'Waits' : dshort(cp.next), cp.next ? `${cp.left} step${cp.left === 1 ? '' : 's'} left${cp.open ? `, done by ${dshort(cp.doneBy)}` : ''}` : '')}</div>
     ${cp.next && cp.agreed && !cp.open ? `<p class="fs90">It waits until ${esc(cp.wait.map(x => x.u).join(', and '))}. The money comes first; then ${money(cp.amt)} every ${cp.every} weeks.</p>` : ''}
     <p class="mut fs85">It counts as part of the emergency fund and follows rule 8: real emergencies only. Revolut Standard gives 5 free ATM withdrawals or €200 a month, so one €50 withdrawal never costs a fee. Keep it in one known place, out of sight; home insurance often covers only a few hundred euro in cash.${cp.from === 'ef' && !cp.can ? ` The emergency fund has ${money(cp.efAcc)} now: the next step waits until it has ${money(cp.amt)}.` : ''}</p>
     ${S.canWrite && cp.due && cp.can && cp.open ? `<div class="actions"><button class="btn strong" data-act="prepCash">Done: ${money(cp.amt)} is at home</button></div>` : ''}
@@ -5982,7 +5990,7 @@ function wishPanel(AD, opts = {}){
     <div class="fld"><span class="label">Does Rory know?</span>${seg('wish', 'told', [['yes', 'Yes'], ['no', 'Not yet']])}</div>
     ${formEnd(S.errAt === 'wish', 'wishSave', 'Add to the wishlist')}</details>` : '';
   if (opts.compact){ if (!list.length) return ''; return `<section class="panel"><header><h2>Wishlist</h2><button class="btn small" data-act="tab" data-to="advisor">Open</button></header>${list.slice(0, 3).map(w => wishRow(w, AD, true)).join('')}${list.length > 3 ? `<p class="mut fs88">+ ${list.length - 3} more in Plan → Advisor</p>` : ''}</section>`; }
-  return `<section class="panel" id="wishPanel"><header><h2>Wishlist</h2><span class="mut fs85">Each want gets an honest answer from the whole picture</span></header>
+  return `<section class="panel" id="wishPanel"><header><h2>Wishlist</h2><span class="mut fs85">An honest answer for each want</span></header>
     <p class="mut fs90">Put anything we want here, with its price. The advisor says: buy it, save for it (and for how long), wait, or stay away. It changes on its own as the money changes.</p>
     ${form}${list.length ? list.map(w => wishRow(w, AD)).join('') : '<p class="mut">Nothing on the wishlist.</p>'}
     ${done.length ? `<details><summary class="mut">Decided</summary><div class="ledger">${done.map(w => `<div class="lrow"><span class="d">${w.decidedAt ? dshort(localDay(w.decidedAt)) : ''}</span><span class="n">${esc(w.what)} <small>${w.status === 'bought' ? 'bought' : 'said no: money kept'}</small></span><span class="a">${money(w.price)}</span></div>`).join('')}</div></details>` : ''}</section>`;
@@ -6005,7 +6013,7 @@ function advPatterns(AD){
   return `<section class="panel"><header><h2>Patterns, and what to cut</h2><span class="mut fs85">From every purchase and bill</span></header>
     ${pat.enough ? '' : `<p class="mut fs90">${pat.weeksIn < 2 ? 'The system is new: the patterns get sharper after 2–4 weeks of purchases.' : 'Log every purchase: the more there is, the sharper this gets.'}</p>`}
     ${pat.list.length ? `<ul class="todo">${pat.list.map(x => `<li class="${x.st}"><span>${esc(x.t)}</span></li>`).join('')}</ul>` : '<p class="mut">Nothing stands out yet.</p>'}
-    ${pat.cuts.length ? `<h3>Worth cutting or trimming</h3><div class="ledger">${pat.cuts.map(c => `<div class="lrow"><span class="d"></span><span class="n"><b>${esc(c.name)}</b> <small>${esc(c.why)}${c.sooner ? ` · the card clear ${c.sooner} days sooner` : ''}</small></span><span class="a">${money(c.monthly)}/mo</span></div>`).join('')}</div><p class="mut fs85">A cut only helps if its money goes to the plan: spend less there or cancel the bill, then send the difference to ${esc(AD.sweepName)}.</p>` : ''}</section>`;
+    ${pat.cuts.length ? `<h3>Worth cutting or trimming</h3><div class="ledger">${pat.cuts.map(c => noteRow(`<b>${esc(c.name)}</b>`, `${money(c.monthly)}/mo`, `${esc(c.why)}${c.sooner ? ` · the card clear ${c.sooner} days sooner` : ''}`)).join('')}</div><p class="mut fs85">A cut only helps if its money goes to the plan: spend less there or cancel the bill, then send the difference to ${esc(AD.sweepName)}.</p>` : ''}</section>`;
 }
 function advWeek(md, AD){
   return `<section class="panel"><header><h2>This week</h2><span class="chip ${md.cls}">${md.label}</span></header>
@@ -6024,9 +6032,9 @@ function vAdvisor(){
   const md = MODE[AD.mode], P = AD.P, cs = cardState(), adv = S.advice && pd(S.advice.date) && dayDiff(pd(S.advice.date), today()) <= 14 ? S.advice : null;
   const where = advWhere(AD, P);
   const week = advWeek(md, AD);
-  const order = `<section class="panel"><header><h2>In this order</h2><span class="mut fs85">One step at a time; the next starts when the one before is done</span></header>
+  const order = `<section class="panel"><header><h2>In this order</h2><span class="mut fs85">One step at a time</span></header>
     <ol class="advorder">${AD.order.map((x, i) => `<li class="${x.ok ? 'done' : i === AD.nowIdx ? 'now' : ''}"><b>${x.ok ? '✓ ' : i === AD.nowIdx ? '→ ' : ''}${esc(x.t)}</b><small>${esc(x.sub || '')}</small></li>`).join('')}</ol>
-    ${movesHTML(planMoves(P).slice(0, 3))}</section>`;
+    <p class="mut fs85">The next one starts when the one before is done.</p><h3>Our moves now</h3>${movesHTML(planMoves(P).slice(0, 3))}</section>`;
   const donts = `<section class="panel"><header><h2>What not to do</h2></header><ul class="donts">${AD.donts.map(d => `<li>✕ ${esc(d)}</li>`).join('')}</ul></section>`;
   const patterns = advPatterns(AD);
   const claude = adv ? `<section class="panel"><header><h2>Claude’s weekly review</h2><span class="mut fs85">${dlong(pd(adv.date))}</span></header>${adv.headline ? `<p><b>${esc(adv.headline)}</b></p>` : ''}${adv.focus ? `<p><b>Focus this week:</b> ${esc(adv.focus)}</p>` : ''}${(adv.points || []).length ? `<ul class="todo">${adv.points.map(x => `<li class="${esc(x.st || 'idle')}"><span>${esc(x.t || x)}</span></li>`).join('')}</ul>` : ''}</section>` : '';
@@ -6091,7 +6099,7 @@ function lineChartSVG(past, future, C, opts = {}){
   const area = past.length > 1 ? `<path d="${path(past)}L${x(now.d).toFixed(1)},${y(0).toFixed(1)}L${x(past[0].d).toFixed(1)},${y(0).toFixed(1)}Z" fill="${col}" fill-opacity=".12"/>` : '';
   const end = future.length ? future[future.length - 1] : null;
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label || 'Line chart')}">
-    ${yGrid(lo < 0 ? [lo, 0, hi] : [0, hi / 2, hi], y, L, W, R, {C, stroke: v => v === 0 && lo < 0 ? C.muted : C.rule, dx: 8, fs: 12, fmt: shortMoney})}
+    ${yGrid(lo < 0 ? (y(lo) - y(0) < 14 ? [0, hi] : [lo, 0, hi]) : [0, hi / 2, hi], y, L, W, R, {C, stroke: v => v === 0 && lo < 0 ? C.muted : C.rule, dx: 8, fs: 12, fmt: shortMoney})}
     ${area}
     ${past.length > 1 ? `<path d="${path(past)}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
     ${fut.length > 1 ? `<path d="${path(fut)}" fill="none" stroke="${col}" stroke-width="2.5" stroke-opacity=".7" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
@@ -7415,7 +7423,7 @@ document.addEventListener('click', async e => {
     case 'cmpClose': S.f.cmp = null; S.err = ''; S.confirmCmp = null; render(); break;
     case 'cmpPlanAdd': { const f = S.f.cmp; if (!f) break; const k = cmpKey(); S.f['cp_' + k] = {name: '', price: '', per: 'month', covers: f.users || '1', feats: ''}; f.plans.push(k); render(); break; }
     case 'cmpPlanDel': { const f = S.f.cmp; if (!f) break; f.plans = f.plans.filter(k => k !== b.dataset.k); render(); break; }
-    case 'cmpRm': { const f = S.f.cmp; if (!f) break; f.rm ||= {}; f.rm[b.dataset.id] = !f.rm[b.dataset.id]; render(); break; }
+    case 'cmpRm': { const f = S.f.cmp; if (!f) break; f.rm ||= {}; f.rm[b.dataset.k] = !f.rm[b.dataset.k]; render(); break; }
     case 'cmpSave': await cmpSave(); break;
     case 'cmpDel': await cmpDel(b.dataset.id); break;
     case 'cmpTrialBill': await cmpTrialBill(b.dataset.id); break;

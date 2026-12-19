@@ -162,7 +162,7 @@ function prepAlerts(scope = 'both'){   // home: Ireland (Rory's report); both: h
   return PC().alerts.concat(wxAlerts()).filter(a => prepAlertOk(a) && prepLive(a) && want(a)).sort((a, b) => (r[a.level] ?? 2) - (r[b.level] ?? 2) || String(b.date || '').localeCompare(String(a.date || ''))); }
 const prepWhy = () => PC().why.filter(a => a && a.t && prepAllowed(a.url)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
 const prepSrcName = u => { const h = prepHost(u), m = Object.keys(PREP_MEDIA).find(d => h === d || h.endsWith('.' + d)); return m ? PREP_MEDIA[m] : h; };
-const prepSrc = u => { const h = prepHost(u); return h ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(prepSrcName(u))}</a>${prepOfficial(u) ? ' · official' : ''}` : ''; };
+const prepSrc = u => { const h = prepHost(u); return h ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(prepSrcName(u))}</a>${prepOfficial(u) ? '&nbsp;· official' : ''}` : ''; };
 /* power for Starlink: how long the power station keeps it going */
 function prepPower(){
   const s = PC().starlink, wh = num(s.wh) || 1024, use = wh * .85, w = num(s.wAvg) || 32, h = num(s.hours) || 4, phones = 30;
@@ -190,13 +190,13 @@ function readyNews(chk, cfg, al, here){
     ${(S.weather || {}).at ? `<p class="mut fs85">Weather: ${wxAlerts().some(a => a.level !== 'info' && prepLive(a)) ? '' : `no warning for ${esc(cfg.county)}. `}Met Éireann’s own warnings, read every 30 minutes; orange and red ones reach Thiago’s phone.</p>` : ''}</section>`;
 }
 function readyStarlink(cfg, pw){
-  return `<section class="panel"><header><h2>Starlink and power</h2><span class="mut fs85">Internet when the broadband and the grid are down</span></header>
-    <div class="kv"><span>Dish<small>uses 20–40 W, runs on a 100 W USB-C source</small></span><span>Starlink Mini ${money(cfg.starlink.kit)}</span>
-    <span>Plan<small>low-speed, for messages and news; switch to Roam (from ${money(cfg.starlink.roam)} a month) only when we need it</small></span><span>Standby Mode, about ${money(cfg.starlink.standby)} a month</span>
-    <span>Power<small>LiFePO4 battery, Irish plug, about ${pw.wh} Wh</small></span><span>Power station</span>
-    <span>How long it lasts<small>${pw.use} Wh usable, Mini at about ${pw.w} W</small></span><span>${pw.hours} hours non-stop</span>
-    <span>Used ${pw.h} hours a day<small>plus both phones charged every day</small></span><span>about ${pw.days} days</span>
-    <span>First year<small>kit and power station once, then the plan each month</small></span><span>about ${money(num(cfg.starlink.kit) + num((prepItems().find(x => x.key === 'station') || {}).cost) + pw.yearly)}</span></div>
+  return `<section class="panel"><header><h2>Starlink and power</h2><span class="mut fs85">When broadband and the grid are down</span></header>
+    <div class="ledger">${noteRow('Dish', `Starlink Mini ${money(cfg.starlink.kit)}`, 'uses 20–40 W, runs on a 100 W USB-C source')}
+    ${noteRow('Plan', `about ${money(cfg.starlink.standby)} a month`, `Standby Mode: low-speed, for messages and news; switch to Roam (from ${money(cfg.starlink.roam)} a month) only when we need it`)}
+    ${noteRow('Power', 'Power station', `LiFePO4 battery, Irish plug, about ${pw.wh} Wh`)}
+    ${noteRow('How long it lasts', `${pw.hours} hours non-stop`, `${pw.use} Wh usable, Mini at about ${pw.w} W`)}
+    ${noteRow(`Used ${pw.h} hours a day`, `about ${pw.days} days`, 'plus both phones charged every day')}
+    ${noteRow('First year', `about ${money(num(cfg.starlink.kit) + num((prepItems().find(x => x.key === 'station') || {}).cost) + pw.yearly)}`, 'kit and power station once, then the plan each month')}</div>
     <p class="mut fs85">Why the Mini: it uses about half the power of the Standard dish, so the same battery keeps it going twice as long. No official guidance asks households for satellite internet: the radio and power banks in the 72-hour kit come first. Starlink’s plan goes through Compare, with Rory’s yes, like any new bill.</p>
     ${S.canWrite ? `<div class="actions"><button class="btn" data-act="prepCompare">Compare the Starlink plans</button></div>` : ''}</section>`;
 }
@@ -207,7 +207,7 @@ function vReady(){
   const now = readyNow(G, nowRow, cp);
   const head = readyHead(cfg, P, cp);
   const news = readyNews(chk, cfg, al, here);
-  const whyP = `<section class="panel"><header><h2>Why the warnings</h2><span class="mut fs85">Official sources, and centre-right news backed by them</span></header>
+  const whyP = `<section class="panel"><header><h2>Why the warnings</h2><span class="mut fs85">Official sources, and news they back up</span></header>
     ${why.length ? `<div class="ledger">${why.slice(0, 10).map(a => `<div class="lrow"><span class="d">${a.date ? prepDate(a.date) : ''}</span><span class="n"><b>${esc(a.t)}</b>${a.what ? `<small>${esc(a.what)}</small>` : ''}<small class="src">${prepSrc(a.url)}</small></span></div>`).join('')}</div>` : '<p class="mut">Nothing saved yet.</p>'}</section>`;
   const stages = [1, 2, 3, 4].map(n => prepStageHTML(n)).join('');
   const cash = prepCashHTML(cp);
@@ -242,7 +242,7 @@ function prepStageHTML(n){
     const sub = [q > 1 || x.unit ? `${q}${x.unit ? ' ' + x.unit : ''}` : '', x.how || '', x.exp && have > 0 ? `use by ${dshort(pd(x.exp))}` : '', w ? `on the wishlist${w.status === 'bought' ? ': bought' : ''}` : ''].filter(Boolean).join(' · ');
     const btns = !S.canWrite || x.auto ? '' : full ? `<button class="linkbtn" data-act="prepUndo" data-id="${esc(x.id)}">${S.confirmPrep === x.id ? 'Tap again to undo' : 'Undo'}</button>`
       : `${num(x.cost) > 0 ? `<button class="linkbtn" data-act="prepBuy" data-id="${esc(x.id)}">Bought it</button>` : ''}<button class="linkbtn" data-act="prepHave" data-id="${esc(x.id)}">${num(x.cost) > 0 ? 'Already have it' : 'Done'}</button>${num(x.cost) >= 100 && !w ? `<button class="linkbtn" data-act="prepWish" data-id="${esc(x.id)}">Wishlist</button>` : ''}`;
-    return `<div class="lrow prow${full ? ' done' : ''}"><span class="d"><span class="dot ${full ? 'ok' : have > 0 ? 'warn' : 'idle'}"></span> ${esc(state)}${num(x.cost) > 0 ? ` · ${money(x.cost)}` : ''}</span><span class="n"><b>${esc(x.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${btns ? `<span class="pbtns">${btns}</span>` : ''}</div>${S.prepBuy === x.id ? prepBuyForm(x) : ''}`;
+    return `<div class="lrow prow${full ? ' done' : state === 'To get' ? ' toget' : ''}"><span class="d"><span class="dot ${full ? 'ok' : have > 0 ? 'warn' : 'idle'}"></span> ${esc(state)}</span><span class="n"><b>${esc(x.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${num(x.cost) > 0 ? `<span class="a">${money(x.cost)}</span>` : ''}${btns ? `<span class="pbtns">${btns}</span>` : ''}</div>${S.prepBuy === x.id ? prepBuyForm(x) : ''}`;
   };
   if (!s.L.length && !later.length) return '';
   const o = prepOpen(n, prepGate());
@@ -262,9 +262,9 @@ function prepCashHTML(cp){
   const list = S.moves.filter(m => m.to === 'cash' || m.from === 'cash').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   const used = S.spending.filter(x => x.paidFrom === 'cash').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   return `<section class="panel"><header><h2>Cash at home</h2><span class="mut fs85">${money(cp.have)} of ${money(cp.tgt)}</span></header>
-    <div class="kv"><span>Target<small>€70–€100 each is what the Netherlands, Austria and Ireland’s coming advice use; Sweden says a week’s shopping</small></span><span>${money(cp.tgt)} for 2</span>
-    <span>How<small>${cp.from === 'joint' ? 'from the Joint account' : 'from the emergency fund: Our Savings → Joint, then the ATM'}, in €5, €10 and €20 notes plus some coins</small></span><span>${money(cp.step)} every ${cp.every} weeks</span>
-    <span>Next step${cp.next ? `<small>${cp.left} step${cp.left === 1 ? '' : 's'} left${cp.open ? `, done by ${dshort(cp.doneBy)}` : ''}</small>` : ''}</span><span>${!cp.next ? '✓ Target reached' : !cp.agreed ? 'Waits for Rory' : !cp.open ? 'Waits' : dshort(cp.next)}</span></div>
+    <div class="ledger">${noteRow('Target', `${money(cp.tgt)} for 2`, '€70–€100 each is what the Netherlands, Austria and Ireland’s coming advice use; Sweden says a week’s shopping')}
+    ${noteRow('How', `${money(cp.step)} every ${cp.every} weeks`, `${cp.from === 'joint' ? 'from the Joint account' : 'from the emergency fund: Our Savings → Joint, then the ATM'}, in €5, €10 and €20 notes plus some coins`)}
+    ${noteRow('Next step', !cp.next ? '✓ Target reached' : !cp.agreed ? 'Waits for Rory' : !cp.open ? 'Waits' : dshort(cp.next), cp.next ? `${cp.left} step${cp.left === 1 ? '' : 's'} left${cp.open ? `, done by ${dshort(cp.doneBy)}` : ''}` : '')}</div>
     ${cp.next && cp.agreed && !cp.open ? `<p class="fs90">It waits until ${esc(cp.wait.map(x => x.u).join(', and '))}. The money comes first; then ${money(cp.amt)} every ${cp.every} weeks.</p>` : ''}
     <p class="mut fs85">It counts as part of the emergency fund and follows rule 8: real emergencies only. Revolut Standard gives 5 free ATM withdrawals or €200 a month, so one €50 withdrawal never costs a fee. Keep it in one known place, out of sight; home insurance often covers only a few hundred euro in cash.${cp.from === 'ef' && !cp.can ? ` The emergency fund has ${money(cp.efAcc)} now: the next step waits until it has ${money(cp.amt)}.` : ''}</p>
     ${S.canWrite && cp.due && cp.can && cp.open ? `<div class="actions"><button class="btn strong" data-act="prepCash">Done: ${money(cp.amt)} is at home</button></div>` : ''}
