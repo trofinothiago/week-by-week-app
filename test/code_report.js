@@ -1,4 +1,4 @@
-// What the page's code is made of (sizes, unused names, duplicates): node test/code_report.js src/week-by-week.html (needs acorn and acorn-walk)
+// What the page's code is made of (sizes, unused names, duplicates): python3 tools/build.py --page /tmp/page.html && node test/code_report.js /tmp/page.html (needs acorn and acorn-walk)
 const fs=require('fs'),ac=require('acorn'),wk=require('acorn-walk');
 const h=fs.readFileSync(''+process.argv[2]+'','utf8');
 const js=[...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).sort((a,b)=>b.length-a.length)[0], css=[...h.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m=>m[1]).join('');

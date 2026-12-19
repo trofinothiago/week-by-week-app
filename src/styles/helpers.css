@@ -1,0 +1,46 @@
+/* ==== variants and one-setting helpers: they come last, so they win ==== */
+/* small variants of components (the screens used to write them as style="…") */
+.banner.bad{border-color:var(--bad);background:var(--bad-t)}
+.banner.edge-ok{border-color:var(--ok)} .banner.edge-warn{border-color:var(--warn)} .banner.edge-bad{border-color:var(--bad)}
+.c-s1{--c:var(--s1)} .c-s4{--c:var(--s4)} .c-s5{--c:var(--s5)} .c-muted{--c:var(--muted)}
+.clegend.fit200{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.clegend.fit150{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.clegend.fit140{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.acc.head{font-size:.8rem;vertical-align:3px}
+.billamt{display:grid;justify-items:end;line-height:1.2}
+.billamt b{color:var(--ink);font-weight:600}
+.ios-row .dot.bill{background:var(--accent)} .ios-row .dot.bill.idle{background:var(--rule)}
+.bbar.tall{height:12px}
+.ckey.ends{justify-content:space-between}
+.weeknav.mid{justify-content:center}
+.stack.g10{gap:10px}
+.chk.multi{gap:10px;align-items:flex-start}
+.tint{color:var(--accent)}
+.sw.sq{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+/* Today: where we're heading, a traffic light and the lines behind it */
+.tlight{display:inline-flex;flex:none;gap:5px;padding:5px 7px;border-radius:14px;background:var(--rule2)}
+.tlight i{width:16px;height:16px;border-radius:50%;opacity:.18}
+.tlight .r{background:var(--bad)} .tlight .a{background:var(--warn)} .tlight .g{background:var(--ok)}
+.tlight.bad .r,.tlight.warn .a,.tlight.ok .g{opacity:1}
+.tline{display:block;font-size:.92rem;line-height:1.35}
+.tline.bad>b{color:var(--bad)} .tline.ok>b{color:var(--ok)}
+.tline small{display:block;margin-left:18px;color:var(--muted);font-size:.82rem}
+/* lists that only grow: one short line per entry (like Pay's "Done this week"), each week folded */
+.elist{display:grid;gap:4px}
+.eweek>summary{font-size:.95rem}
+.eweek .eweek{margin-left:16px}
+.eline{border-bottom:1px dashed var(--rule)}
+.eline>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;font:400 .92rem var(--f-body);list-style:none}
+.eline>summary::-webkit-details-marker{display:none}
+.eline[open]>summary{font-weight:600}
+.ebody{display:grid;gap:8px;justify-items:start;padding:2px 0 12px}
+.ebody .kv{width:100%}
+.ebody .kv span:nth-child(even){font-family:var(--f-body)}
+/* helpers, one setting each: like the style="…" they replaced, they win over a section's own size or spacing */
+.fs85{font-size:.85rem!important} .fs88{font-size:.88rem!important} .fs90{font-size:.9rem!important} .fs92{font-size:.92rem!important} .fs130{font-size:1.3rem!important}
+.mt4{margin-top:4px!important} .mt6{margin-top:6px!important} .mt8{margin-top:8px!important} .mt10{margin-top:10px!important} .mt12{margin-top:12px!important}
+.mb16{margin-bottom:16px!important}
+.fw4{font-weight:400!important} .fw6{font-weight:600!important} .nowrap{white-space:nowrap!important} .prewrap{white-space:pre-wrap!important}
+.grow{flex:1!important;min-width:0!important} .fullrow{grid-column:1/-1!important} .mw150{min-width:150px!important}
+.l0{left:0!important} .l30{left:30%!important} .l80{left:80%!important} .l100{left:100%!important}
+.bgs1{background:var(--s1)!important} .bgmut{background:var(--muted)!important}

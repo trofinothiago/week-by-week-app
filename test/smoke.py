@@ -9,6 +9,7 @@ import argparse, json, os, sys, threading, http.server, functools
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'tools')); import build
 ap = argparse.ArgumentParser(); ap.add_argument('--backup', default=''); ap.add_argument('--shots', default=''); A = ap.parse_args()
 FAKE = open(os.path.join(ROOT, 'test/fake_supabase.js'), encoding='utf-8').read()
 
@@ -52,7 +53,7 @@ with sync_playwright() as p:
 
     # 0. the app's own styles use names the page never uses, so they can't change a screen of the page
     import re as _re
-    css = open(os.path.join(ROOT, 'app/app.css'), encoding='utf-8').read(); page = open(os.path.join(ROOT, 'src/week-by-week.html'), encoding='utf-8').read()
+    css = open(os.path.join(ROOT, 'app/app.css'), encoding='utf-8').read(); page = build.joined()
     ours = {n for n in _re.findall(r'\.([A-Za-z][\w-]*)', _re.sub(r'/\*.*?\*/', '', css, flags=_re.S))} - {'btn', 'bad'}
     clash = sorted(n for n in ours if _re.search(r'(?<![\w-])' + _re.escape(n) + r'(?![\w-])', page))
     check('the app’s own style names never clash with the page’s', not clash and all(n.startswith('app-') for n in ours), clash or sorted(n for n in ours if not n.startswith('app-')))

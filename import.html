@@ -2,6 +2,7 @@
 <title>Week by Week · Account</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><script src="app/icon.js?v=f8b5431404"></script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Week by Week"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="stylesheet" href="app/app.css?v=0e46aebe64">
 <style>
+/* ==== colours, tables, lists, forms and buttons ==== */
 /* Layout: a household ledger. A strip of four bucket columns up top, ruled statement sheets below, one week at a time. */
 :root{
   color-scheme:light; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
@@ -295,6 +296,7 @@ tfoot td{font-weight:600;background:var(--rule2)}
 .wish small{color:var(--muted)}
 .wishlist{display:grid;gap:8px}
 
+/* ==== Rory's report on his phone and on paper, the year, the charts ==== */
 /* report */
 .rep{display:grid;gap:16px}
 .rephead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px 16px;border-bottom:2px solid var(--ink);padding-bottom:10px}
@@ -454,6 +456,7 @@ tfoot td{font-weight:600;background:var(--rule2)}
 @media (max-width:520px){.gt > b{font-size:1.18rem}}
 .paper .gtiles.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .preview + .preview{margin-top:12px}
+/* ==== the tabs, the plan, and the iPhone look of every screen ==== */
 /* navigation */
 
 .todo{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -773,6 +776,7 @@ body.sheet-open{overflow:hidden}
 .lrow.prow{grid-template-areas:"d d" "n n" "b b"}
 .lrow .pbtns{grid-area:b;display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:flex-start}
 .lrow.prow.done .n b{color:var(--muted)}
+/* ==== variants and one-setting helpers: they come last, so they win ==== */
 /* small variants of components (the screens used to write them as style="…") */
 .banner.bad{border-color:var(--bad);background:var(--bad-t)}
 .banner.edge-ok{border-color:var(--ok)} .banner.edge-warn{border-color:var(--warn)} .banner.edge-bad{border-color:var(--bad)}

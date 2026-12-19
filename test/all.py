@@ -22,7 +22,7 @@ else:
     now = sys.argv[2] if len(sys.argv) > 2 else 'today'
     if now == 'today': now = datetime.datetime.now(zoneinfo.ZoneInfo('Europe/Dublin')).strftime('%Y-%m-%dT07:45')
     T = tempfile.mkdtemp()
-    ok = [run('the invented household', PY, 'test/household.py', f'{T}/data', '--now', now), run('the kit', PY, 'test/make_kit.py', f'{T}/kit')]
-    ok += [run(f'every check at {now}', PY, f'{T}/kit/wbw_check.py', '--page', f'{ROOT}/src/week-by-week.html', '--data', f'{T}/data', '--kit', f'{T}/kit', '--lib', f'{ROOT}/node_modules', '--now', now, '--out', f'{T}/result.json')]
+    ok = [run('the page', PY, 'tools/build.py', '--page', f'{T}/page.html'), run('the invented household', PY, 'test/household.py', f'{T}/data', '--now', now), run('the kit', PY, 'test/make_kit.py', f'{T}/kit')]
+    ok += [run(f'every check at {now}', PY, f'{T}/kit/wbw_check.py', '--page', f'{T}/page.html', '--data', f'{T}/data', '--kit', f'{T}/kit', '--lib', f'{ROOT}/node_modules', '--now', now, '--out', f'{T}/result.json')]
     ok += [os.path.exists(f'{T}/result.json') and all(x['ok'] for x in json.load(open(f'{T}/result.json'))['results'])]
 sys.exit(0 if all(ok) else 1)
