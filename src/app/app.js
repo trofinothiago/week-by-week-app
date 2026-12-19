@@ -29,13 +29,17 @@ function iosTitle(){
   if (sec) return `<button type="button" class="ios-back" data-act="hub" data-to="${S.tab}">${ico('chev')}${IOS_TITLES[S.tab]}</button><div class="ios-title sec"><h1>${sec[1]}</h1></div>`;
   return `<div class="ios-title"><div><h1>${IOS_TITLES[S.tab] || ''}</h1>${SUBS[S.tab] ? '' : `<p>${esc(sub)}</p>`}</div>${S.tab === 'settings' ? '' : `<button type="button" class="ios-iconbtn" data-act="hub" data-to="settings" aria-label="Settings">${ico('gear')}</button>`}</div>`;
 }
+const capital = s => s.replace(/^./, c => c.toUpperCase());
+function todoParts(txt){   // a To do line in two parts: what to do, and the detail under it
+  const c = String.raw`(?:[^(]|\([^)]*\))`, m = new RegExp(`^(${c}{6,90}?[.:]) (.+)$`).exec(txt) || new RegExp(`^(${c}{12,90}?), (.+)$`).exec(txt);   // never cut inside brackets
+  return m ? [m[1].replace(/:$/, ''), capital(m[2])] : [txt, ''];
+}
 function iosNext(todos){   // the one thing that matters most right now, as the screen's one solid button
   const n = S.canWrite ? payToDo().length : 0, first = todos[0], act = first && first.act && first.btn && S.canWrite;
-  const two = txt => { const m = /^(.{12,90}?[.:]) (.+)$/.exec(txt); return m ? [m[1].replace(/:$/, ''), m[2]] : [txt, '']; };
   let it;
-  if (first && first.st === 'bad') it = {icon: 'alert', t: two(first.txt), to: first.to, act};
+  if (first && first.st === 'bad') it = {icon: 'alert', t: todoParts(first.txt), to: first.to, act};
   else if (n) it = {icon: 'euro', t: [`${n} thing${n > 1 ? 's' : ''} to confirm in Pay`, payToDo().slice(0, 3).map(x => x.name.replace(/ → .*$/, '').replace(/’s personal$/, '')).join(', ') + (n > 3 ? '…' : '')], to: 'pay', pay: true};
-  else if (first) it = {icon: first.st === 'warn' ? 'alert' : 'bolt', t: two(first.txt), to: first.to, act};
+  else if (first) it = {icon: first.st === 'warn' ? 'alert' : 'bolt', t: todoParts(first.txt), to: first.to, act};
   else return {html: `<div class="ios-go ok"><span class="c">${ico('check')}</span><span class="txt"><b>All done</b><small>Nothing needs you today.</small></span></div>`, used: 0};
   const body = `<span class="c">${ico(it.icon)}</span><span class="txt"><b>${esc(it.t[0])}</b>${it.t[1] ? `<small>${esc(it.t[1])}</small>` : ''}</span>`;
   return {html: it.act ? `<div class="ios-go">${body}<button type="button" class="gobtn" data-act="${first.act}" data-id="${esc(first.id || '')}">${esc(first.btn)}</button></div>` : `<button type="button" class="ios-go" data-act="tab" data-to="${it.to || 'today'}">${body}${ico('chev')}</button>`, used: it.pay ? 0 : 1};

@@ -54,6 +54,9 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
   --f-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",system-ui,sans-serif;
   --f-body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;
   --f-mono:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;
+  /* one scale for the whole app: every size, space and corner comes from here */
+  --fs-hero:2.75rem; --fs-title:2.125rem; --fs-head:1.25rem; --fs-row:1rem; --fs-text:.9375rem; --fs-note:.8125rem; --fs-tag:.6875rem;
+  --pad:16px; --gap:16px; --col:12px; --lead:34px; --r:16px;
 }
 @media (prefers-color-scheme: dark){:root[data-look="ios"]:not([data-theme="light"]){
   --bg:#000000; --sheet:#1C1C1E; --ink:#FFFFFF; --muted:#98989F; --rule:#38383A; --rule2:#2C2C2E; --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.16);
@@ -79,7 +82,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] .panel{border:0;border-radius:16px;padding:16px;gap:12px}
 .nest{margin-top:10px}.nest .panel{padding:0;border:0;border-radius:0;background:none}   /* a whole section folded inside a card: its cards lose their frame, so nothing is squeezed */
 [data-look="ios"] .panel > header h2{font-size:1.25rem;font-weight:700}
-[data-look="ios"] .stack{gap:20px}
+[data-look="ios"] .stack{gap:var(--gap)}
 [data-look="ios"] .gt{border:0;border-radius:16px;background:var(--sheet)}
 [data-look="ios"] .verdict{border:0;border-radius:14px}
 [data-look="ios"] .banner{border:0;border-radius:14px;background:var(--warn-t)}
@@ -101,17 +104,19 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] input[type=checkbox]{accent-color:var(--okf);width:22px;height:22px}
 
 /* large title and the small bar that appears when scrolling */
-.ios-title{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top,0px)) 2px 14px}
-.ios-title h1{font:700 2.1rem/1.1 var(--f-display);letter-spacing:.01em}
-.ios-title p{color:var(--muted);font-size:.95rem;margin-top:4px;font-weight:500}
-.ios-iconbtn{width:40px;height:40px;border-radius:50%;border:0;background:var(--fill);color:var(--accent);display:grid;place-items:center;cursor:pointer;flex:none}
+.ios-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top,0px)) 0 var(--gap)}
+.ios-title h1{font:700 var(--fs-title)/44px var(--f-display);letter-spacing:.01em}
+.ios-title p{color:var(--muted);font-size:var(--fs-text);font-weight:500}
+.ios-iconbtn{width:44px;height:44px;border-radius:50%;border:0;background:var(--fill);color:var(--accent);display:grid;place-items:center;cursor:pointer;flex:none}
 .ios-iconbtn svg{width:22px;height:22px}
-[data-look="ios"] .ios-nav{display:flex;position:fixed;top:0;left:0;right:0;z-index:40;justify-content:center;align-items:center;padding:calc(8px + env(safe-area-inset-top,0px)) 16px 8px;background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--rule);font:600 1.05rem var(--f-display);opacity:0;pointer-events:none;transition:opacity .2s}
+[data-look="ios"] .ios-nav{display:flex;position:fixed;top:0;left:0;right:0;z-index:40;justify-content:center;align-items:center;padding:calc(8px + env(safe-area-inset-top,0px)) 16px 8px;background:color-mix(in srgb,var(--bg) 94%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--rule);font:600 1.05rem var(--f-display);opacity:0;pointer-events:none;transition:opacity .2s}
 [data-look="ios"] .ios-nav.on{opacity:1}
 /* tab bar */
-[data-look="ios"] .iostabs{display:flex;position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:12px;right:84px;z-index:45;padding:5px;border-radius:999px;background:color-mix(in srgb,var(--sheet) 90%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 6px 24px rgba(0,0,0,.13),0 0 0 .5px var(--rule)}
+[data-look="ios"] .iostabs{display:flex;position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:var(--pad);right:calc(72px + var(--pad));z-index:45;padding:5px;border-radius:999px;background:color-mix(in srgb,var(--sheet) 90%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 6px 24px rgba(0,0,0,.13),0 0 0 .5px var(--rule)}
 [data-look="ios"] .toast{bottom:calc(75px + env(safe-area-inset-bottom,0px));z-index:61}   /* above the tab bar (63px) and over an open sheet, never under them */
 [data-look="ios"] body.rorymode .iostabs,[data-look="ios"] body.rorymode .ios-nav{display:none}
+[data-look="ios"] body:not(.rorymode)::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(84px + env(safe-area-inset-bottom,0px));z-index:43;pointer-events:none;background:linear-gradient(to top,var(--bg) 45%,transparent)}   /* what scrolls by fades out under the tab bar */
+[data-look="ios"] .sync{font-size:var(--fs-note);margin-top:var(--gap)}
 
 .iostabs button svg{width:26px;height:26px}
 
@@ -129,17 +134,18 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .ios-sec > h2{font:700 1.3rem var(--f-display);padding:0 4px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .ios-sec > h2 small{font:500 .9rem var(--f-body);color:var(--muted)}
 .ios-list{background:var(--sheet);border-radius:16px;overflow:hidden}
-.ios-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;min-height:52px;border:0;background:none;width:100%;text-align:left;color:var(--ink);font:inherit;cursor:pointer;position:relative}
-.ios-row + .ios-row::before{content:"";position:absolute;top:0;left:50px;right:0;border-top:.5px solid var(--rule)}
+.ios-row{--lead:22px;--in:var(--pad);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--col);align-items:center;padding:12px var(--in);min-height:52px;border:0;background:none;width:100%;text-align:left;color:var(--ink);font:inherit;cursor:pointer;position:relative}
+.ios-row:has(> .ios-chip,> .tlight,> .ios-day){--lead:34px}
+.ios-row + .ios-row::before,.ios-list > * + * > summary.ios-row::before,.ios-list > details + .ios-row::before{content:"";position:absolute;top:0;left:calc(var(--in) + var(--lead) + var(--col));right:calc(var(--in) - var(--pad));border-top:.5px solid var(--rule)}   /* the line starts where the text starts */
+.ios-row.long{align-items:start}.ios-row.long .dot{margin-top:5px}.ios-row.long .end{align-self:center}
 .ios-row .dot{width:10px;height:10px;border-radius:50%;background:var(--muted);margin:0 6px}
 .ios-row .dot.bad{background:var(--badf)} .ios-row .dot.warn{background:var(--warnf)} .ios-row .dot.ok{background:var(--okf)} .ios-row .dot.idle{background:#C7C7CC}
-.ios-row .txt{font-size:.95rem;line-height:1.35}
-.ios-row .txt small{display:block;color:var(--muted);font-size:.82rem}
+.ios-row .txt{font-size:var(--fs-text);line-height:1.35}
+.ios-row .txt small{display:block;color:var(--muted);font-size:var(--fs-note);text-wrap:pretty}
 .ios-row .end{display:flex;align-items:center;gap:6px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ios-row .end svg{width:14px;height:14px;opacity:.5}
 .ios-row:has(.billamt){gap:9px;padding-left:12px;padding-right:10px}.ios-row:has(.billamt) .end{gap:3px}
 .ios-list > details > summary.ios-row{list-style:none}.ios-list > details > summary.ios-row::-webkit-details-marker{display:none}
-.ios-list > * + * > summary.ios-row::before, .ios-list > details + .ios-row::before{content:"";position:absolute;top:0;left:50px;right:0;border-top:.5px solid var(--rule)}
 .ios-list > details[open] > summary.ios-row .end svg{transform:rotate(90deg)}
 .ios-list .rowbody{padding:2px 16px 16px 50px;display:grid;gap:10px}.ios-list .rowbody p{margin:0;line-height:1.45}.ios-list .rowbody .rules{padding-left:20px}
 .taxitem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:baseline;font-size:.95rem}.taxitem small{display:block;color:var(--muted);font-size:.82rem;margin-top:2px}.taxitem b{font-weight:600;font-variant-numeric:tabular-nums}
@@ -148,36 +154,38 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .ios-list .rowbody.full{padding:0 10px 12px}
 a.ios-row{text-decoration:none}
 .ios-row.done .txt{color:var(--muted)} .ios-row.done .end{color:var(--ok)}
-.ios-day{width:38px;text-align:center;line-height:1.1}
-.ios-day small{display:block;font:600 .66rem var(--f-body);color:var(--badf);text-transform:uppercase}
+.ios-day{width:34px;text-align:center;line-height:1.1}
+.ios-day small{display:block;font:600 var(--fs-tag) var(--f-body);color:var(--badf);text-transform:uppercase}
 .ios-day b{font:500 1.2rem var(--f-display)}
 .ios-pill{display:inline-block;border-radius:999px;padding:3px 10px;font:600 .78rem var(--f-body)}
 .ios-pill.bad{background:var(--bad-t);color:var(--bad)} .ios-pill.warn{background:var(--warn-t);color:var(--warn)} .ios-pill.ok{background:var(--ok-t);color:var(--ok)}
-.ios-quote{color:var(--muted);font-size:.92rem;font-style:italic;padding:0 6px;text-align:center}
-.ios-more{border:0;background:none;color:var(--accent);font:500 .95rem var(--f-body);padding:4px;cursor:pointer;justify-self:start}
+.ios-quote{color:var(--muted);font-style:italic}
+.ios-more{border:0;background:none;color:var(--accent);font:500 var(--fs-text) var(--f-body);padding:0;min-height:44px;cursor:pointer;justify-self:start}
 /* the layout of 18 Dec 2026: one big number, one solid button, and lists whose rows open */
 .ios-back{display:inline-flex;align-items:center;gap:2px;border:0;background:none;color:var(--accent);font:500 1.05rem var(--f-body);padding:calc(10px + env(safe-area-inset-top,0px)) 12px 0 0;min-height:44px;cursor:pointer}
 .ios-back svg{width:20px;height:20px;transform:rotate(180deg);margin-left:-5px}
-.ios-title.sec{padding-top:2px}
-.ios-hero{background:var(--sheet);border-radius:20px;padding:18px;display:grid;gap:16px}
-.ios-hero button{border:0;background:none;padding:0;text-align:left;color:var(--ink);cursor:pointer;display:grid;gap:3px;min-width:0;font:inherit}
-.ios-hero small{color:var(--muted);font-size:.82rem;font-weight:500}
-.ios-hero .hn > small:first-child{font-size:.95rem;font-weight:600}
-.ios-hero .hn > b{font:700 2.75rem/1.05 var(--f-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.ios-hero .hn > small:last-child{font-size:.92rem}
-.ios-hero .hs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-top:.5px solid var(--rule);padding-top:14px}
-.ios-hero .hs b{font:700 1.15rem var(--f-display);font-variant-numeric:tabular-nums}
-.ios-go{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:18px;background:var(--accent);color:#fff;padding:13px 14px;min-height:64px;text-align:left;font:inherit;cursor:pointer}
+.ios-title.sec{padding-top:0}
+.ios-hero{background:var(--sheet);border-radius:var(--r);padding:var(--pad);display:grid;gap:var(--pad)}
+.ios-hero button{border:0;background:none;padding:0;text-align:left;color:var(--ink);cursor:pointer;display:grid;align-content:start;gap:4px;min-width:0;font:inherit}
+.ios-hero small{color:var(--muted);font-size:var(--fs-note);font-weight:500}
+.ios-hero .hn > small{font-size:var(--fs-text)}.ios-hero .hn > small:first-child{font-weight:600}
+.ios-hero .hn > b{font:700 var(--fs-hero)/1.05 var(--f-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ios-hero .hs{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:var(--col);border-top:.5px solid var(--rule);padding-top:var(--pad)}
+.ios-hero .hs b{font:700 var(--fs-head) var(--f-display);font-variant-numeric:tabular-nums}
+.ios-go{display:flex;align-items:center;gap:var(--col);width:100%;border:0;border-radius:var(--r);background:var(--accent);color:#fff;padding:14px var(--pad);min-height:64px;text-align:left;font:inherit;cursor:pointer}
 .ios-go.ok{background:var(--ok-t);color:var(--ok);cursor:default}
-.ios-go .c{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,currentColor 18%,transparent)}
-.ios-go svg{width:22px;height:22px;flex:none}.ios-go > svg{width:16px;height:16px;opacity:.8}
-.ios-go .txt{flex:1;min-width:0;display:grid;gap:2px}.ios-go b{font-weight:600;font-size:1.02rem;line-height:1.25}.ios-go small{font-size:.86rem;line-height:1.3;opacity:.92}
-.gobtn{flex:none;border:0;border-radius:999px;background:#fff;color:var(--accent);font:600 .92rem var(--f-body);min-height:40px;padding:0 14px;cursor:pointer}
+.ios-go .c{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,currentColor 18%,transparent)}
+.ios-go svg{width:20px;height:20px;flex:none}.ios-go > svg{width:14px;height:14px;opacity:.8}
+.ios-go .txt{flex:1;min-width:0;display:grid;gap:2px}.ios-go b{font-weight:600;font-size:var(--fs-row);line-height:1.25;text-wrap:pretty}.ios-go small{font-size:var(--fs-note);line-height:1.35;opacity:.92;text-wrap:pretty}
+.gobtn{flex:none;border:0;border-radius:999px;background:#fff;color:var(--accent);font:600 var(--fs-text) var(--f-body);min-height:44px;padding:0 var(--pad);cursor:pointer}
 .ios-chip{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--ct,var(--fill));color:var(--c,var(--muted))}
 .ios-chip svg{width:19px;height:19px}
-.ios-row .txt > b{font-weight:600;font-size:1rem}
+.ios-row .txt > b{font-weight:600;font-size:var(--fs-row)}
 .ios-list.folds > details > summary.ios-row{min-height:62px}
-.foldbody{display:grid;gap:10px;padding:2px 14px 16px}.foldbody .ios-row{padding-left:0;padding-right:0}.foldbody .panel{padding:0}.foldbody .btn{justify-self:start}
+.foldbody{display:flex;flex-direction:column;padding:0 var(--pad) var(--pad)}.foldbody > * + *{margin-top:var(--col)}.foldbody > .btn,.foldbody > .ios-more{align-self:start}.foldbody .panel{padding:0}.foldbody .panel > header h2{font-size:var(--fs-row)}
+.foldbody p{font-size:var(--fs-text);line-height:1.45;text-wrap:pretty}.foldbody .txt > b{font-size:var(--fs-text)}
+/* rows inside an opened line: the same text column, and the numbers in one column with the line's own */
+.foldbody .ios-row{--lead:34px;--in:0px}.foldbody .ios-row .dot{margin-left:12px;margin-right:12px}.foldbody > .ios-row + *{margin-top:0}.foldbody div.ios-row{padding-right:20px}.foldbody .ios-more{margin-left:calc(34px + var(--col))}
 .ios-tile.hub{align-content:start;min-height:126px;gap:3px}
 .ios-tile.hub .t{color:var(--ink);font-size:.95rem;gap:8px;margin-bottom:8px}.ios-tile.hub .ios-chip{width:30px;height:30px;border-radius:9px}
 .ios-tile.hub.fullrow{min-height:0}
@@ -187,7 +195,7 @@ a.ios-row{text-decoration:none}
 .fold > summary .txt{flex:1;min-width:0}.fold > summary b{font-weight:600;font-size:1.02rem}.fold > summary small{display:block;color:var(--muted);font-weight:400}
 .fold > summary > svg{flex:none;width:14px;height:14px;color:var(--muted);opacity:.6}.fold[open] > summary > svg{transform:rotate(90deg)}
 .fold > .panel{padding-top:4px}.said{display:none!important}
-.stack > .fold + .fold{margin-top:-19px;border-top-left-radius:0;border-top-right-radius:0}
+.stack > .fold + .fold{margin-top:calc(1px - var(--gap));border-top-left-radius:0;border-top-right-radius:0}
 .stack > .fold:has(+ .fold){border-bottom-left-radius:0;border-bottom-right-radius:0}
 /* sheets */
 .ios-sheet{position:fixed;inset:0;z-index:60;display:grid;align-items:end;background:rgba(0,0,0,.32)}
@@ -202,7 +210,7 @@ a.ios-row{text-decoration:none}
 @media (prefers-reduced-motion: reduce){.ios-sheet.enter,.ios-sheet.enter .sh{animation:none}}
 body.sheet-open{overflow:hidden}
 /* the selected tab and choice stand out: a tinted capsule, the accent colour, and a slightly raised look */
-.iostabs button{flex:1;max-width:96px;border:0;background:none;display:grid;justify-items:center;gap:2px;color:#8E8E93;font:500 .66rem var(--f-body);cursor:pointer;position:relative;isolation:isolate;padding:5px 0 4px}
+.iostabs button{flex:1;max-width:96px;border:0;background:none;display:grid;justify-items:center;gap:2px;color:#8E8E93;font:500 var(--fs-tag) var(--f-body);cursor:pointer;position:relative;isolation:isolate;padding:5px 0 4px}
 .iostabs button::before{content:"";position:absolute;inset:0;border-radius:999px;background:transparent;z-index:-1;transition:background .2s,box-shadow .2s}
 .iostabs button[aria-selected="true"]{color:var(--accent);font-weight:700}
 .iostabs button[aria-selected="true"]::before{background:var(--accent-t);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--accent) 30%,transparent)}

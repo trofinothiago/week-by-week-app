@@ -573,7 +573,7 @@ with sync_playwright() as p:
           S.tab = 'today'; S.todayOpen = ''; render();
           out.hero = document.querySelector('.ios-hero .hn b').textContent === money(J.now != null ? J.now : J.v); out.solid = V.querySelectorAll('.ios-go').length;
           out.todayClosed = [...V.querySelectorAll('.ios-list.folds > details')].length >= 3 && [...V.querySelectorAll('.ios-list.folds > details')].every(d => !d.open); out.h = Math.round(V.getBoundingClientRect().height);
-          const todos = todoList(), used = iosNext(todos).used; S.todoAll = true; render(); const txt = V.textContent; out.lost = todos.slice(used).filter(x => !txt.includes(x.txt)).length; S.todoAll = false;
+          const todos = todoList(), used = iosNext(todos).used; const flat = s => s.toLowerCase().replace(/[^\\p{L}\\p{N}€.%]/gu, ''); S.todoAll = true; render(); const txt = flat(V.textContent); out.lost = todos.slice(used).filter(x => !txt.includes(flat(x.txt))).length; S.todoAll = false;   // a line is drawn in two parts, what to do and its detail: every word and figure is still there
           out.hubs = {}; for (const k of ['money', 'plan', 'settings']){ S.tab = k; S.sub[k] = ''; render(); const b = [...V.querySelectorAll('[data-act=sub]')]; out.hubs[k] = b.length === SUBS[k].length && b.every(x => vis(x) && !/—|NaN|undefined/.test(x.innerText)) && !V.querySelector('.ios-back'); }
           out.bad = []; for (const [tab, sub] of [['week'], ['pay'], ...['money', 'plan', 'settings'].flatMap(k => SUBS[k].map(x => [k, x[0]]))]){
             S.tab = tab; if (sub) S.sub[tab] = sub; S.eOpen = {}; render();
@@ -581,6 +581,12 @@ with sync_playwright() as p:
             if (f.some(d => d.open) || direct.length > 1 || f.some(d => !d.querySelector('summary b').textContent.trim()) || (sub && !V.querySelector('.ios-back'))) out.bad.push(`${tab}/${sub || ''}`); }
           return out; }""")
         check('Layout: Today shows the real money first, then one solid button, then the rest folded; no To do line is lost', r['hero'] and r['solid'] == 1 and r['todayClosed'] and r['lost'] == 0 and r['h'] < 1000, r)
+        al = ev("""() => { const V = document.getElementById('view'), L = e => Math.round(e.getBoundingClientRect().left), R = e => Math.round(e.getBoundingClientRect().right), one = a => new Set(a).size === 1, q = s => [...V.querySelectorAll(s)];
+          S.tab = 'today'; S.todayOpen = ''; S.eOpen = {'today:head': true, 'today:todo': true, 'today:out': true, 'today:more': true}; render();
+          const r = {text: [...q('.ios-row .txt'), ...q('.ios-go .txt')].map(L), card: [...q('.ios-hero'), ...q('.ios-go'), ...q('.ios-list'), ...q('.ios-title h1')].map(L), right: [...q('.ios-hero'), ...q('.ios-go'), ...q('.ios-list'), ...q('.ios-iconbtn')].map(R),
+            tap: q('button, summary').filter(b => b.getBoundingClientRect().height < 43.5).map(b => b.innerText.slice(0, 30)), twoLine: q('.ios-list.folds > details > summary .txt > b').filter(b => b.getClientRects().length > 1).map(b => b.innerText)};
+          S.eOpen = {}; render(); return {ok: one(r.text) && one(r.card) && one(r.right) && !r.tap.length && !r.twoLine.length, ...r}; }""")
+        check('Layout: on Today every text starts on the same line, every card and the title share the same edges, the line titles fit one line, and every button is big enough to tap', al['ok'], al)
         check('Layout: Money, Plan and Settings open on an overview with every section in it, each with its number', all(r['hubs'].values()), r['hubs'])
         check('Layout: in every section the first card is open and each other card is one line that opens, with the way back on top', not r['bad'], r['bad'])
         f = ev("""() => { S.tab = 'money'; S.sub.money = ''; S.eOpen = {}; render(); document.querySelector('#view [data-v=debts]').click(); const a = S.sub.money === 'debts';
