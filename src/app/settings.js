@@ -24,23 +24,22 @@ function setPayday(w, v, ro){   // how often each of us is paid, and on which da
 function vSetup(){
   const v = S.f.set || setFormFrom(st());
   const ro = !S.canWrite;
-  return `<div class="stack">
-  <section class="panel"><header><h2>Setup</h2></header><p class="mut">The fixed numbers of the system. Changing any of them is recorded in History and shows in that week’s report.</p>
-    <div class="form">${['thiago', 'rory'].map(w => { const k = WHO_INC[w].type, cur = v[k] || WHO_INC[w].def; return `<div class="fld"><label for="f_set_${k}">${WHO_INC[w].name}’s income is <small>Changes the payday around bank holidays and the reminders</small></label><select id="f_set_${k}" data-f="set.${k}"${ro ? ' disabled' : ''}>${Object.entries(INC_TYPE).map(([x, l]) => `<option value="${x}"${cur === x ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`; }).join('')}
+  return `<section class="panel"><header><h2>The fixed numbers</h2></header><p class="mut">Changing any of them is recorded in History and shows in that week’s report.</p>
+    <div class="form"><h3>What comes in</h3>${['thiago', 'rory'].map(w => { const k = WHO_INC[w].type, cur = v[k] || WHO_INC[w].def; return `<div class="fld"><label for="f_set_${k}">${WHO_INC[w].name}’s income is <small>For bank holidays and reminders</small></label><select id="f_set_${k}" data-f="set.${k}"${ro ? ' disabled' : ''}>${Object.entries(INC_TYPE).map(([x, l]) => `<option value="${x}"${cur === x ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`; }).join('')}
 ${['thiago', 'rory'].map(w => setPayday(w, v, ro)).join('')}
-      ${SETF.map(([k, l, h]) => { const wP = /Thiago$/.test(k) ? 'thiago' : /Rory$/.test(k) ? 'rory' : null, fP = wP && /^(income|keep)/.test(k) ? (FREQ_PAY[v[WHO_INC[wP].freq]] ? v[WHO_INC[wP].freq] : 'weekly') : null;
+      ${SETF.map(([k, l, h]) => { const head = {transferBills: 'What goes out each week', cardLimit: 'The AIB card', ruleThreshold: 'The wishlist rule'}[k], wP = /Thiago$/.test(k) ? 'thiago' : /Rory$/.test(k) ? 'rory' : null, fP = wP && /^(income|keep)/.test(k) ? (FREQ_PAY[v[WHO_INC[wP].freq]] ? v[WHO_INC[wP].freq] : 'weekly') : null;
         if (fP) l = l.replace('per week', PER_PAY[fP]);
         if (k === 'incomeThiago' || k === 'incomeRory'){ const w = k === 'incomeThiago' ? 'thiago' : 'rory', ty = v[WHO_INC[w].type] || WHO_INC[w].def, ib = fact('illnessBenefit'); h = ty === 'welfare' ? `Social welfare, e.g. Illness Benefit · maximum ${money(factV('illnessBenefit')).replace('.00', '')} a week${ib.next && iso(today()) < ib.next.from ? `, ${money(ib.next.v).replace('.00', '')} from ${dshort(pd(ib.next.from))}` : ''}` : ty === 'salary' ? 'Take-home pay, after tax' : 'What arrives each time'; }
-        if (fP && fP !== 'weekly' && num(v[k]) > 0){ const wv = fP === 'fortnightly' ? num(v[k]) / 2 : num(v[k]) * 12 / 52; h = `${h ? h + ' · ' : ''}about ${money(wv)} a week, ${money(wv * 52 / 12)} a month`; } return `<div class="fld"><label for="f_set_${k}">${l}${h ? ` <small>${h}</small>` : ''}</label><input id="f_set_${k}" data-f="set.${k}" inputmode="decimal" value="${esc(v[k] ?? '')}"${ro ? ' disabled' : ''}></div>`; }).join('')}
-      <div class="fld"><label for="f_set_weekStart">Week starts on</label><select id="f_set_weekStart" data-f="set.weekStart"${ro ? ' disabled' : ''}>${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map((d, i) => `<option value="${i}"${String(v.weekStart ?? 1) === String(i) ? ' selected' : ''}>${d}</option>`).join('')}</select></div>
-      <div class="fld"><label for="f_set_vaultMode">Vaults for bills that don’t come monthly</label><select id="f_set_vaultMode" data-f="set.vaultMode"${ro ? ' disabled' : ''}><option value="one"${(v.vaultMode || 'one') === 'one' ? ' selected' : ''}>One Vault for all of them (recommended)</option><option value="each"${v.vaultMode === 'each' ? ' selected' : ''}>One Vault per bill</option></select></div>
+        if (fP && fP !== 'weekly' && num(v[k]) > 0){ const wv = fP === 'fortnightly' ? num(v[k]) / 2 : num(v[k]) * 12 / 52; h = `${h ? h + ' · ' : ''}about ${money(wv)} a week, ${money(wv * 52 / 12)} a month`; } return `${head ? `<h3>${head}</h3>` : ''}<div class="fld"><label for="f_set_${k}">${l}${h ? ` <small>${h}</small>` : ''}</label><input id="f_set_${k}" data-f="set.${k}" inputmode="decimal" value="${esc(v[k] ?? '')}"${ro ? ' disabled' : ''}></div>`; }).join('')}
+      <h3>How the app counts</h3><div class="fld"><label for="f_set_weekStart">Week starts on</label><select id="f_set_weekStart" data-f="set.weekStart"${ro ? ' disabled' : ''}>${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map((d, i) => `<option value="${i}"${String(v.weekStart ?? 1) === String(i) ? ' selected' : ''}>${d}</option>`).join('')}</select></div>
+      <div class="fld"><label for="f_set_vaultMode">Vaults for bills that don’t come monthly</label><select id="f_set_vaultMode" data-f="set.vaultMode"${ro ? ' disabled' : ''}><option value="one"${(v.vaultMode || 'one') === 'one' ? ' selected' : ''}>One for all (recommended)</option><option value="each"${v.vaultMode === 'each' ? ' selected' : ''}>One per bill</option></select></div>
       <div class="fld wide"><label class="chk"><input type="checkbox" id="f_set_holdBills" data-f="set.holdBills"${v.holdBills ? ' checked' : ''}${ro ? ' disabled' : ''}> Some bills aren’t in the system yet: keep the extra in the Bills Pocket as a reserve</label><small class="mut">Untick once every bill is added. Plan → Budget → Bills Pocket review then shows if less is enough and where the rest goes.</small></div>
       <div class="fld"><label for="f_set_startedOn">System start date <small>The streak counts from here</small></label><input id="f_set_startedOn" type="date" data-f="set.startedOn" value="${esc(v.startedOn ?? '')}"${ro ? ' disabled' : ''}></div>
       <div class="fld wide"><label for="f_set_reasons">Why we’re doing this <small>One reason per line. They appear in the daily shield.</small></label><textarea id="f_set_reasons" data-f="set.reasons" placeholder="So Rory can trust the numbers again.&#10;So the card reaches €0 and stays there."${ro ? ' disabled' : ''}>${esc(v.reasons ?? '')}</textarea></div>
     </div>
     ${errLine()}
     ${ro ? '' : `<div class="actions"><button class="btn strong" data-act="setSave">Save setup</button>${S.f.set ? '<button class="btn" data-act="setCancel">Discard changes</button>' : ''}</div>`}
-  </section></div>`;
+  </section>`;
 }
 function setFormFrom(s){ const o = {}; SETF.forEach(([k]) => { o[k] = has(s[k]) ? String(s[k]) : ''; }); o.typeThiago = s.typeThiago || 'welfare'; o.typeRory = s.typeRory || 'salary'; for (const w of ['rory', 'thiago']){ const W = WHO_INC[w]; o[W.freq] = s[W.freq] || 'weekly'; o[W.anchor] = s[W.anchor] || ''; o[W.mday] = has(s[W.mday]) ? String(s[W.mday]) : ''; } o.weekStart = String(s.weekStart ?? 1); o.paydayRory = has(s.paydayRory) ? String(s.paydayRory) : ''; o.paydayThiago = has(s.paydayThiago) ? String(s.paydayThiago) : ''; o.startedOn = s.startedOn || ''; o.vaultMode = s.vaultMode || 'one'; o.holdBills = !!s.holdBills; o.reasons = (s.reasons || []).join('\n'); return o; }
 async function settingsWrite(patch){ const out = {...st(), ...patch, updatedAt: new Date().toISOString()}; delete out.id; await S.db.doc('config/settings').set(out); }
@@ -90,7 +89,7 @@ async function setSave(){
 function factsPanel(){   // the Irish rules and rates the system uses, with where each one comes from
   const age = dayDiff(pd(factsCheckedOn()), today()), live = !!(S.facts && S.facts.checkedOn);
   const val = (k, f) => k === 'bankHolidays' ? (() => { const n = nextHolidays(today(), 370)[0]; return n ? `next ${dshort(n.d)}` : ''; })() : k === 'pia' ? `opens ${dshort(pd(f.opens))}` : k === 'christmasBonus' ? `week of ${dshort(pd(f.week))}` : ['illnessBenefit'].includes(k) ? money(f.v).replace('.00', '') : k === 'degiro' ? money(f.v) : `${f.v}${f.unit && f.unit.startsWith('%') ? '%' : f.unit || ''}`;
-  return `<section class="panel"><header><h2>Irish rules and rates we use</h2><span class="chip ${age > 9 ? 'warn' : 'ok'}">Checked ${dshort(pd(factsCheckedOn()))}</span></header>
+  return `<section class="panel"><header><h2>Irish rules and rates</h2><span class="chip ${age > 9 ? 'warn' : 'ok'}">Checked ${dshort(pd(factsCheckedOn()))}</span></header>
     <p class="mut fs90">Revenue, Social Welfare, Revolut and DEGIRO. Claude re-checks them every Sunday evening and updates this list; the interest on the emergency fund, the €1M road and the To do list follow on their own.${live ? '' : ' Showing the built-in values until the first weekly check runs.'}</p>
     <div class="facts">${FACT_ORDER.map(k => { const f = fact(k); return `<div class="fact"><div class="fh"><b>${esc(f.label || k)}</b><b>${esc(val(k, f))}</b></div><small>${k === 'bankHolidays' ? `<b>Next 12 months:</b> ${esc(nextHolidays(today(), 365).map(x => `${x.n} ${fWD.format(x.d)} ${dshort(x.d)}`).join(' · '))}. ` : ''}${esc(f.note || '')}${f.next ? ` From ${esc(dlong(pd(f.next.from)))}: ${esc(val(k, {...f, v: f.next.v}))}${k === 'illnessBenefit' ? ' a week' : ''}.` : ''}${f.url ? ` <a href="${esc(f.url)}" target="_blank" rel="noopener">Source</a>` : ''}</small></div>`; }).join('')}</div>
     <p class="mut fs85">General information, not financial or tax advice. For personal advice: a qualified adviser, or MABS for free money advice.</p></section>`;
@@ -119,7 +118,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.19-3';
+const APP_VERSION = '2026.12.19-4';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);
@@ -215,33 +214,33 @@ function screenCheck(){   // draws every section, the three Today sheets and bot
   return {n: list.length + 2, bad, at: new Date().toISOString()};
 }
 function vHealth(){
-  const H = selfCheck(), C = S.health || {}, sc = S._sc, ICON = {ok: '✓', warn: '!', bad: '✕', idle: '•'};
+  const H = selfCheck(), C = S.health || {}, sc = S._sc;
   const stLabel = {ok: 'All good', warn: 'Worth a look', bad: 'Needs fixing'};
   const ids = new Set(watchItems().map(x => x.id)), care = (n, sub, at, bad) => `<div class="ios-row"><span class="dot ${bad ? 'warn' : at ? 'ok' : 'idle'}"></span><span class="txt">${n}<small>${sub}</small></span><span class="end">${at ? dayDiff(localDay(at), today()) < 1 ? 'today' : dshort(new Date(at)) : 'not yet'}</span></div>`;
-  const row = x => `<div class="lrow"><span class="d">${ICON[x.st] || '•'}</span><span class="n"><b>${esc(x.area || '')}</b> <small>${esc(x.t)}</small></span></div>`;
+  const rows = L => `<ul class="todo">${L.map(x => `<li class="${x.st}">${x.area ? `<b>${esc(x.area)}</b> ` : ''}<small>${esc(x.t)}</small></li>`).join('')}</ul>`;
   const sugOpen = (C.suggestions || []).map((x, i) => ({x, i})).filter(({x}) => x && x.title && (!x.status || x.status === 'proposed'));   // the number stays the idea's place in the list, so “aprovo a N” always means the same idea
   const news = S.changelog.filter(c => ['system', 'update'].includes(c.kind) && c.date).sort((a, b) => (b.at || b.date).localeCompare(a.at || a.date)).slice(0, 12);
   const byDay = []; for (const c of news){ const g = byDay.find(x => x.d === c.date); if (g) g.l.push(c); else byDay.push({d: c.date, l: [c]}); }
   return `<div class="stack">
     <section class="panel"><header><h2>System health</h2><span class="mut fs85">Version ${APP_VERSION}</span></header>
       <p class="bigline"><b>${H.st === 'ok' ? 'Everything fits' : stLabel[H.st]}</b> <span class="mut">· live check, every time the page opens</span></p>
-      ${H.items.length ? `<div class="ledger">${H.items.map(row).join('')}</div>` : '<p class="mut">Bills, purchases, transfers, money checks, the card, the Vault, electricity and Setup all fit together. What looks after the app is running.</p>'}
+      ${H.items.length ? rows(H.items) : '<p class="mut">Bills, purchases, transfers, money checks, the card, the Vault, electricity and Setup all fit together. What looks after the app is running.</p>'}
       <div class="actions"><button class="btn" data-act="screenCheck">Check every screen now</button>${sc ? `<span class="mut fs85">${sc.bad.length ? `${sc.bad.length} problem${sc.bad.length > 1 ? 's' : ''}` : `All ${sc.n} sections draw cleanly`}</span>` : ''}</div>
-      ${sc && sc.bad.length ? `<div class="ledger">${sc.bad.map(b => row({st: 'bad', area: 'Screen', t: b})).join('')}</div>` : ''}
+      ${sc && sc.bad.length ? rows(sc.bad.map(b => ({st: 'bad', area: 'Screen', t: b}))) : ''}
     </section>
     <section class="ios-sec"><h2>What looks after the app</h2><div class="ios-list">
       ${care('Every 30 minutes', 'Met Éireann’s warnings for Wexford', (S.weather || {}).at, ids.has('weather'))}
       ${care('Every morning', 'Did everything save, and did the phones get it?', (S.watch || {}).at, !S.watch || !S.watch.at || dayDiff(localDay(S.watch.at), today()) > 1)}
       ${care('Every Sunday, 21:57', 'Claude: the money review, the rules and rates, the preparedness news', SUNDAY.map(([, at]) => at()).sort()[0], ids.has('sunday'))}
       <div class="ios-row"><span class="dot ok"></span><span class="txt">Every change to the app<small>the whole kit of tests on GitHub, before it goes out, and once a week</small></span></div></div></section>
-    ${C.at ? `<section class="panel"><details><summary>The last full check with Claude <span class="mut">(${esc(dshort(new Date(C.at)))}${C.tests ? `, ${esc(C.tests)}` : ''})</span></summary><p><b>${esc(C.summary || stLabel[C.status] || '')}</b></p>
-      ${(C.checks || []).length ? `<div class="ledger">${C.checks.map(row).join('')}</div>` : ''}
-      ${(C.fixes || []).length ? `<h3>Fixed then</h3><div class="ledger">${C.fixes.map(f => row({st: 'ok', area: 'Fixed', t: f.t || f})).join('')}</div>` : ''}</details></section>` : ''}
+    ${C.at ? `<section class="panel"><header><h2>The last full check with Claude</h2><span class="mut fs85">${esc(dshort(new Date(C.at)))}${C.tests ? ` · ${esc(C.tests)}` : ''}</span></header><p><b>${esc(C.summary || stLabel[C.status] || '')}</b></p>
+      ${(C.checks || []).length ? rows(C.checks) : ''}
+      ${(C.fixes || []).length ? `<h3>Fixed then</h3>${rows(C.fixes.map(f => ({st: 'ok', t: f.t || f})))}` : ''}</section>` : ''}
     ${sugOpen.length ? `<section class="panel"><header><h2>Ideas waiting for your OK</h2><span class="mut fs85">Nothing is built until Thiago says yes</span></header>
-      <div class="ledger">${sugOpen.map(({x, i}) => `<div class="lrow"><span class="d">${i + 1}</span><span class="n"><b>${esc(x.title)}</b><br><small>${esc(x.why || '')}${x.effort ? ` · Effort: ${esc(x.effort)}` : ''}${x.value ? ` · Value: ${esc(x.value)}` : ''}</small></span></div>`).join('')}</div>
+      <div class="ledger">${sugOpen.map(({x, i}) => `<div class="lrow"><span class="n"><b>${i + 1}. ${esc(x.title)}</b><small>${esc(x.why || '')}${x.effort ? ` · Effort: ${esc(x.effort)}` : ''}${x.value ? ` · Value: ${esc(x.value)}` : ''}</small></span></div>`).join('')}</div>
     </section>` : ''}
-    ${byDay.length ? `<section class="panel"><details><summary>What’s new <span class="mut">(${news.length} recent change${news.length === 1 ? '' : 's'})</span></summary>
-      ${byDay.map(g => `<h3>${esc(dlong(pd(g.d)))}</h3><ul class="plain">${g.l.map(c => `<li>${esc(String(c.text).replace(/^System (fix|update): /, ''))}</li>`).join('')}</ul>`).join('')}</details>
+    ${byDay.length ? `<section class="panel"><header><h2>What’s new</h2><span class="mut fs85">${news.length} recent change${news.length === 1 ? '' : 's'}</span></header>
+      ${byDay.map(g => `<h3>${esc(dlong(pd(g.d)))}</h3><ul class="plain">${g.l.map(c => `<li>${esc(capital(bare(c)))}</li>`).join('')}</ul>`).join('')}
     </section>` : ''}
   </div>`;
 }
@@ -319,6 +318,7 @@ function ntfSave(){
 /* History is loaded from last month on (every decision too); the older lines come when they're needed: a tap in History, an older week of the report, the backup */
 const histFrom = () => S.db ? S.db.history.from() : null;
 async function histAll(){ try { await S.db.history.all(); return true; } catch (e) { console.warn(e); toast('Couldn’t load the older History. Check the connection and try again.'); return false; } }
+const bare = c => String(c.text || '').replace(/^System (fix|update)( \([^)]*\))?: /, '');   // a History line without the words its tag already says
 function vHistory(){
   const list = S.changelog.slice().sort((a, b) => (b.at || '').localeCompare(a.at || ''));
   const KN = {bill:'Bill', settings:'Setup', card:'Card', decision:'Decision', wishlist:'Wishlist', transfer:'Transfer', check:'Money check', loan:'Loan', plan:'Plan', balance:'Balance', spending:'Purchase', facts:'Rules and rates'};
@@ -326,7 +326,7 @@ function vHistory(){
     ${S.canWrite ? `<section class="panel"><header><h2>Record a decision</h2></header><p class="mut">Big choices worth remembering: a purchase you agreed on, a new rule, a plan for the card.</p>
       <div class="form">${field('dec', 'text', 'What did you decide', {area:true, wide:true, ph:'We agreed: no new games until the card is at €0.'})}</div>
       <div class="actions"><button class="btn strong" data-act="decSave">Save to history</button></div></section>` : ''}
-    <section class="panel"><header><h2>History</h2><span class="mut fs85">Every change to bills, setup and the card is recorded here automatically</span></header>
-    ${list.length ? entryWeeks('hist', list.map(c => ({id: c.id, d: pd(c.date) || localDay(c.at), draw: () => ({what: `<span class="chip idle">${esc(KN[c.kind] || c.kind)}</span> ${esc(String(c.text || '').length > 42 ? `${String(c.text).slice(0, 40)}…` : c.text || '')}`, body: `<p class="fs90">${esc(c.text || '')}</p>`})}))) : '<p class="mut">Nothing yet. The first bill you add will show up here.</p>'}
+    <section class="panel"><header><h2>Every change</h2><span class="mut fs85">Recorded automatically</span></header>
+    ${list.length ? entryWeeks('hist', list.map(c => ({id: c.id, d: pd(c.date) || localDay(c.at), draw: () => ({what: esc(capital(bare(c).replace(/^(Purchase|Week of [^:]+): /, '')).slice(0, 90)), amt: `<span class="chip idle">${esc(KN[c.kind] || capital(String(c.kind || '')))}</span>`, body: `<p class="fs90">${esc(c.text || '')}</p>`})}))) : '<p class="mut">Nothing yet. The first bill you add will show up here.</p>'}
     ${histFrom() ? `<div class="actions"><button class="btn" data-act="histAll"${S.busy ? ' disabled' : ''}>${S.busy ? 'Getting it…' : `Show History before ${dlong(pd(histFrom()))}`}</button></div>` : ''}</section></div>`;
 }

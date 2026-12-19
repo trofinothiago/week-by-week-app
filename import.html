@@ -448,7 +448,7 @@ tfoot td{font-weight:600;background:var(--rule2)}
 .todo{list-style:none;margin:0;padding:0;font-size:var(--fs-text,.95rem)}
 .todo li{position:relative;padding:10px 0 10px 22px}.todo li + li{border-top:.5px solid var(--rule)}
 .todo li::before{content:"";position:absolute;left:0;top:15px;width:10px;height:10px;border-radius:50%;background:var(--muted)}
-.todo li.bad::before{background:var(--bad)} .todo li.warn::before{background:var(--warn)} .todo li.ok::before{background:var(--ok)} .todo li.ok{color:var(--muted)}
+.todo li.bad::before{background:var(--bad)} .todo li.warn::before{background:var(--warn)} .todo li.ok::before{background:var(--ok)} .todo li.ok{color:var(--muted)} .todo b{color:var(--ink)} .todo small{display:block;color:var(--muted);font-size:var(--fs-note,.8rem)}
 .stepn{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--sheet);font-size:.95rem;margin-right:8px;vertical-align:2px}
 details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);padding:6px 0}
 .preview{border:1px dashed var(--rule);border-radius:12px;padding:12px}
@@ -548,9 +548,10 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] .seg{background:var(--fill);border:0;border-radius:9px;padding:2px;gap:2px}
 [data-look="ios"] .seg button{flex:1 1 auto;border:0;border-radius:7px;background:transparent;color:var(--ink);font:500 .9rem var(--f-body);min-height:36px;padding:6px 8px}[data-look="ios"] .actions > .seg,[data-look="ios"] .stack > .actions > .btn{flex:1 1 auto}[data-look="ios"] .panel > header > .seg{flex:1 1 100%}   /* the choices share the whole line */
 [data-look="ios"] .chk input{flex:none}
+[data-look="ios"] .mvnote{border-left:0;border-radius:12px;margin:0;padding:10px 12px;font-size:var(--fs-text)}[data-look="ios"] .empty{border:0;border-radius:12px;background:var(--fill2)}
 [data-look="ios"] :is(p,li,small,.gate span,.lrow .n){text-wrap:pretty}   /* no word alone on the last line */
 [data-look="ios"] .panel[id]{scroll-margin-top:calc(60px + env(safe-area-inset-top,0px))}   /* a card opened by a button stops under the small bar, never behind it */
-[data-look="ios"] :is(.txt,.ios-tile,.gt,.kv,.lrow,.advorder,.fold > summary) small:not(.src)::first-letter{text-transform:uppercase}   /* the small note under a name always starts with a capital */
+[data-look="ios"] :is(.txt,.ios-tile,.gt,.kv,.lrow,.advorder,.fold > summary,.fld > label) small:not(.src)::first-letter{text-transform:uppercase}   /* the small note under a name always starts with a capital */
 [data-look="ios"] a:not(.ios-row,.btn){color:var(--accent);text-decoration:none}
 [data-look="ios"] .clegend > span:has(> .sw){padding-left:20px;text-indent:-20px}[data-look="ios"] .efrow b{margin-left:auto}[data-look="ios"] .cats{gap:14px}[data-look="ios"] .catrow,[data-look="ios"] .prow{row-gap:6px}
 /* a form inside a card is part of it: no box in a box, a thin line before it */
@@ -696,7 +697,7 @@ body.sheet-open{overflow:hidden}
 [data-look="ios"] .verdict h3{font-size:1.08rem;text-wrap:pretty}
 [data-look="ios"] .verdict p{font-size:.94rem}
 @media (max-width:700px){
-  [data-look="ios"] .form{grid-template-columns:minmax(0,1fr);gap:12px}
+  [data-look="ios"] .form{grid-template-columns:minmax(0,1fr);gap:12px}[data-look="ios"] .form > .fld + h3{border-top:.5px solid var(--rule);padding-top:var(--pad);margin-top:4px}
   [data-look="ios"] .form > .fld{grid-column:1/-1}
   [data-look="ios"] .actions > .btn.strong{flex:1 1 100%}
   [data-look="ios"] .gtiles{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -841,6 +842,7 @@ ul.cmpwhy{list-style:none;padding-left:0}
 .eline>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;font:400 .92rem var(--f-body);list-style:none}
 .eline>summary::-webkit-details-marker{display:none}
 .eline[open]>summary{font-weight:600}
+.elist[data-list="hist"] .eline>summary>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* History: one line each, the whole text when it opens */
 .ebody{display:grid;gap:8px;justify-items:start;padding:2px 0 12px}
 .ebody .kv{width:100%}
 .ebody .kv span:nth-child(even){font-family:var(--f-body)}

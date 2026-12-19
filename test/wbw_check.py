@@ -69,7 +69,7 @@ PROBE = r"""() => {
     const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.fontSize) < 2) continue;
     if (fixedAnc(el) || !(el.innerText || '').trim()) continue;
     { let op = 1; for (let q = el; q && q !== document.body; q = q.parentElement) op *= parseFloat(getComputedStyle(q).opacity); if (op < .05) continue; }
-    for (const n of el.childNodes) { if (n.nodeType !== 3 || !n.textContent.trim()) continue; const rg = document.createRange(); rg.selectNodeContents(n); for (const r of rg.getClientRects()) if (r.width > 1 && r.height > 1) leaves.push({el, r}); }
+    for (const n of el.childNodes) { if (n.nodeType !== 3 || !n.textContent.trim()) continue; const rg = document.createRange(); rg.selectNodeContents(n); const cut = cs.overflowX === 'hidden' ? el.getBoundingClientRect().right : Infinity; for (const q of rg.getClientRects()) { const r = {left: q.left, right: Math.min(q.right, cut), top: q.top, bottom: q.bottom}; if (r.right - r.left > 1 && q.height > 1) leaves.push({el, r}); } }   // a line cut with … ends at its own edge
   }
   for (let i = 0; i < leaves.length; i++) for (let j = i + 1; j < leaves.length; j++) {
     const a = leaves[i].r, b = leaves[j].r; if (leaves[i].el === leaves[j].el) continue;
@@ -228,7 +228,7 @@ with sync_playwright() as p:
     sy = ev(r"""() => { const keep = S.health; S.health = {...(keep || {}), at: '2026-11-09T07:45:00Z', tests: '150 of 150 checks passed', checks: [{st: 'ok', area: 'Pay', t: 'kit row'}], fixes: [{t: 'kit fix'}],
         suggestions: [{id: 'a', title: 'Kit idea one', status: 'proposed'}, {id: 'b', title: 'Kit idea built', status: 'built'}, {id: 'c', title: 'Kit idea three', status: 'proposed'}]};
       S.tab = 'settings'; S.sub.settings = 'health'; render(); const v = document.getElementById('view'), t = v.innerText, ds = [...v.querySelectorAll('details')];
-      const r = {one: /1\s*Kit idea one/.test(t), three: /3\s*Kit idea three/.test(t), built: t.includes('Kit idea built'), rowHidden: ds.some(d => !d.open && d.innerHTML.includes('kit row')), newsFolded: ds.some(d => !d.open && /What’s new/.test(d.querySelector('summary').innerText)), selfCheck: t.includes('System health')};
+      const r = {one: /1\. Kit idea one/.test(t), three: /3\. Kit idea three/.test(t), built: t.includes('Kit idea built'), rowHidden: ds.some(d => d.matches('.fold') && d.innerHTML.includes('kit row')), newsFolded: ds.some(d => d.matches('.fold') && /What’s new/.test(d.querySelector('summary').innerText)), selfCheck: t.includes('System health')};
       S.health = {...(keep || {}), suggestions: []}; render(); r.noIdeas = !document.getElementById('view').innerText.includes('Ideas waiting'); S.health = keep; S.tab = 'week'; render(); return r; }""")
     hw = ev("() => { S.tab = 'settings'; S.sub.settings = 'setup'; render(); const t = document.getElementById('view').innerText, r = {gone: !/How it works|What updates on its own/.test(t), setup: t.includes('Save setup') && t.includes('Backup')}; S.tab = 'week'; render(); return r; }")
     check('Setup (cleaner): the two long explanations are gone; the setup form and the backup stay', hw['gone'] and hw['setup'], hw)
@@ -618,6 +618,17 @@ with sync_playwright() as p:
           S.sub.plan = 'compare'; cmpNewForm(); render(); bad(q('.stack > .panel').length === 1 && !!V.querySelector('#cmpPanel') && !q('[data-act=cmpNew]').length, 'a comparison opens on its own'); S.f.cmp = null;
           S.eOpen = {}; S.sub.plan = ''; render(); return out; }""")
         check('Layout: in Plan the notes fit one line, the stages and their dates each share a column, charts can be read, the bills to choose from are a list, and a comparison opens on its own', not pn['bad'], pn['bad'])
+        sn = ev("""() => { const V = document.getElementById('view'), q = s => [...V.querySelectorAll(s)], L = e => Math.round(e.getBoundingClientRect().left), R = e => Math.round(e.getBoundingClientRect().right), one = a => new Set(a).size <= 1, out = {bad: []}, bad = (c, t) => { if (!c) out.bad.push(t); };
+          for (const [s] of SUBS.settings){ S.tab = 'settings'; S.sub.settings = s; S.eOpen = {}; S.err = ''; render(); const T = V.querySelector('h1')?.innerText;
+            bad(one(q('.stack > .fold > summary b').map(L)) && !q('.stack .stack').length, `${s}: lines`);
+            bad(!q('.panel h2').some(h => h.innerText === T), `${s}: the title twice`);
+            q('details').forEach(d => d.open = true);
+            bad(!q('.panel .form > .fld :is(input:not([type=checkbox]),select,textarea)').some(e => R(e) !== R(e.closest('.form'))), `${s}: a field not as wide as the form`); }
+          S.sub.settings = 'setup'; render(); bad(/Plan settings.*Backup.*Notifications/s.test(q('.stack > .fold').map(f => f.innerText).join(' ')), 'Setup: the three lines');
+          S.sub.settings = 'history'; render(); q('details').forEach(d => d.open = true); bad(!q('.elist[data-list=hist] .eline > summary').some(x => x.offsetHeight > 40), 'History: a line on two lines');
+          S.sub.settings = 'health'; render(); bad(!q('.todo li').some(x => /^\s*[!•✓✕]\s/.test(x.innerText)), 'System: a sign on its own');
+          S.eOpen = {}; S.sub.settings = ''; S.tab = 'today'; render(); return out; }""")
+        check('Layout: in Settings no title shows twice, the lines share one column, fields are as wide as the form and each change in History is one line', not sn['bad'], sn['bad'])
         check('Layout: Money, Plan and Settings open on an overview with every section in it, each with its number', all(r['hubs'].values()), r['hubs'])
         check('Layout: in every section the first card is open and each other card is one line that opens, with the way back on top', not r['bad'], r['bad'])
         f = ev("""() => { S.tab = 'money'; S.sub.money = ''; S.eOpen = {}; render(); document.querySelector('#view [data-v=debts]').click(); const a = S.sub.money === 'debts';

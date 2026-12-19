@@ -46,7 +46,7 @@ function todoSetup({t, fl, cs}, add){   // what's missing, what doesn't add up, 
   if (!S.bills.length) add('bad', 'Add your bills, starting with the mortgage.', 'bills', 'Add bills');
   if (!cs) add('warn', 'Log the AIB card balance from the AIB app.', 'week', 'Money check');
   const r = latestRec(); if (r && !r.ok && !r.note) add('bad', `${recHeadline(r)} Log it or explain it.`, 'week', 'Sort it out');
-  { const H = selfCheck(), bad = H.items.filter(x => x.st === 'bad'); if (bad.length) add('bad', `System check: ${bad.length === 1 ? bad[0].t : `${bad.length} things in the data don’t fit`}. Settings → System shows what and where.`, 'system', 'Open'); }
+  { const H = selfCheck(), bad = H.items.filter(x => x.st === 'bad'); if (bad.length) add('bad', `System check: ${bad.length === 1 ? bad[0].t.replace(/\.$/, '') : `${bad.length} things in the data don’t fit`}. Settings → System shows what and where.`, 'system', 'Open'); }
   if (fl.configured) for (const m of dueMoves(addDays(t, 1), 3).filter(m => m.abroad && !moveDone(m))) add('idle', `${m.b.name}: send ${money(m.amount)} through Wise on ${fWD.format(m.sendBy)} ${dshort(m.sendBy)}. It shows up in Pay that day.`, '', '');
 }
 function todoMonth({t, fl, cs}, add){   // the card's statement and payment, the month heading for red, and what to do today in Pay

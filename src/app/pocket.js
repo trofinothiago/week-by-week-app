@@ -188,6 +188,7 @@ function pocketTop(){   // a dip ahead: how much to put in once, by when, and th
   for (let ws = weekStartOf(t); ws <= by; ws = addDays(ws, 7)){ const d = cardPayday(ws); if (d > t && d <= by) days.push(d); }
   return {amt: A.topUp, by, first: A.base.first, owed, days, each: days.length > 1 ? Math.ceil(A.topUp / days.length) : 0};
 }
+function goMove(){ S.tab = 'money'; S.sub.money = 'transfers'; S.todayOpen = ''; S.err = ''; (S.eOpen ||= {})['fold:money/transfers:Move money between accounts'] = true; render(); document.getElementById('movesPanel')?.scrollIntoView({block: 'start'}); }   // the form for a move between accounts, open
 const pocketTopLine = T => `Put ${money(T.amt)} in the Bills Pocket once, by ${fWD.format(T.by)} ${dshort(T.by)}${T.each ? `, or ${money(T.each)} on each payday before then (${T.days.map(dshort).join(', ')})` : ''}${T.owed > .5 ? `. ${money(T.owed)} of it is money taken from it that’s still to go back (rule 1)` : ''}.`;
 function pocketUp(){   // the bills that made the average go up since the weekly amount was last agreed: new ones, and the ones that cost more
   const a = st().pocketReview || {}, since = a.raisedOn || a.on || ''; if (!since) return [];
@@ -237,7 +238,7 @@ async function prApply(){
 function prTop(){   // the one-off top-up, ready to log once the money has moved in Revolut
   const T = pocketTop(); if (!T) return;
   S.f.mv = {date: iso(today()), from: 'joint', to: 'bills', amount: T.amt.toFixed(2), note: `One-off top-up for ${T.first.name} on ${dshort(T.first.d)}`, kind: 'extra', bill: ''};
-  S.tab = 'money'; S.sub.money = 'transfers'; S.todayOpen = ''; S.err = ''; (S.eOpen ||= {})[`fold:money/transfers:${'Move money between accounts'}`] = true; render(); document.getElementById('movesPanel')?.scrollIntoView({block: 'start'}); toast('Move it in Revolut first, then save it here.');
+  goMove(); toast('Move it in Revolut first, then save it here.');
 }
 async function prRaise(){
   const R = pocketReview(); if (!R || !(R.raise > 0) || !needDb()) return;

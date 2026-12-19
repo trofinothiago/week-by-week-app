@@ -132,7 +132,7 @@ function pickList(key, label, act, rows){   // bills to choose from, any number 
   return `<details data-fold="${key}"${(S.eOpen || {})[key] ?? on.length > 0 ? ' open' : ''}><summary>${label}${on.length ? ` <span class="mut fw4">· ${esc(on.map(r => r[1]).join(', '))}</span>` : ''}</summary><div class="ios-list">${rows.map(([id, n, m, sel]) => `<button type="button" class="ios-row bare" data-act="${act}" data-k="${esc(id)}" aria-pressed="${!!sel}"><span class="txt">${esc(n)}</span><span class="end">${money(m).replace('.00', '')}${ico('check')}</span></button>`).join('')}</div></details>`;
 }
 function seg(form, key, choices){
-  const v = (S.f[form] || {})[key];
+  const v = (S.f[form] || {})[key] ?? '';
   return `<div class="seg" role="group">${choices.map(([val, txt]) => `<button type="button" data-act="seg" data-form="${form}" data-key="${key}" data-val="${esc(val)}" aria-pressed="${String(v) === String(val)}">${esc(txt)}</button>`).join('')}</div>`;
 }
 /* ---------- a small picture of one line over time, and how fast it goes ---------- */

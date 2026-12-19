@@ -431,7 +431,7 @@ function billForm(){
       ${isM ? field('bill', 'dueDay', 'Day of the month', {money:true, ph:'1'}) : field('bill', 'anchor', isI ? 'First payment date' : fq === 'annual' ? 'Next date it is charged' : fq === 'weekly' || fq === 'ndays' ? 'A date it was or will be charged' : 'Next date it is charged', {type:'date'})}
       ${field('bill', 'account', 'Paid from', {select: [['bills','Bills Pocket (in the Joint account)'],['joint','Joint account (day to day)'],['card','Charged to the AIB credit card'],['rory',"Rory's personal account"],['thiago',"Thiago's personal account"],['nubank','Nubank (Brazil), sent via Wise']]})}
       ${billChangeBox(b, isM)}
-      ${field('bill', 'charge', 'When it’s charged', {select: [['', 'Not sure yet: the app learns it'], ...Object.entries(CHARGE)], hint: 'App Store and card charges go any day. A direct debit waits for a working day after a weekend or bank holiday. The app learns it from the payments you confirm in Pay.'})}
+      ${field('bill', 'charge', 'When it’s charged', {select: [['', 'Not sure yet: the app learns it'], ...Object.entries(CHARGE)], hint: 'A card is charged any day; a direct debit waits for a working day. The app learns it in Pay.'})}
       ${b.account === 'nubank' ? field('bill', 'brlAmount', 'Amount in reais (R$)', {money:true, ph:'900', hint:'What the bill costs in Brazil'}) : ''}
       ${field('bill', 'cat', 'Category', {select: [['auto', `Automatic${autoCat(b.name) ? ` (${autoCat(b.name)})` : ''}`], ...BILL_CAT_NAMES.map(c => [c, c])], hint: b.cat && b.cat !== 'auto' ? '' : 'From the name; Other when the name doesn’t say'})}
       ${field('bill', 'note', 'Note', {ph:'Optional'})}

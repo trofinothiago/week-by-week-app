@@ -346,7 +346,7 @@ function planSettingsPanel(){
   const p = PL(), fl = flow();
   const v = S.f.plan || planFormFrom(p), ro = !S.canWrite;
   const inp = (k, l, h, ph) => `<div class="fld"><label for="f_plan_${k}">${l}${h ? ` <small>${h}</small>` : ''}</label><input id="f_plan_${k}" data-f="plan.${k}" inputmode="decimal" value="${esc(v[k] ?? '')}" placeholder="${esc(ph || '')}"${ro ? ' disabled' : ''}></div>`;
-  const setPanel = `<section class="panel"><header><h2>Plan settings</h2><span class="mut fs85">Changes are recorded in History</span></header>
+  const setPanel = `<section class="panel"><header><h2>Plan settings</h2><span class="mut fs85">The emergency fund, pensions, work</span></header><p class="mut fs85">Changes are recorded in History.</p>
     <div class="form">${inp('efWeekly', 'Weekly transfer to the emergency fund (€)', 'From the Joint account', String(suggestEf(fl) || ''))}${inp('efBalance', 'Emergency fund balance now (€)', p.efOn ? `last entered ${dshort(pd(p.efOn))}` : 'Also updated by the money check', '0')}${inp('efStarter', 'Starter fund target (€)', 'MABS suggests €500 to €1,000', '1000')}
       <div class="fld"><label for="f_plan_efMonths">Full fund covers</label><select id="f_plan_efMonths" data-f="plan.efMonths"${ro ? ' disabled' : ''}>${EF_MONTHS.map(m => `<option value="${m}"${String(v.efMonths || 12) === String(m) ? ' selected' : ''}>${m} months of essentials${m === 12 ? ' (our goal)' : ''}</option>`).join('')}</select></div>
       <div class="fld"><label for="f_plan_efWhere">Emergency fund is kept in</label><input id="f_plan_efWhere" data-f="plan.efWhere" value="${esc(v.efWhere ?? '')}" placeholder="Revolut Joint · Our Savings"${ro ? ' disabled' : ''}></div>

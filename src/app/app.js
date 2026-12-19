@@ -52,7 +52,7 @@ function iosSheet(){
   if (S.tab !== 'today' || !S.todayOpen) return '';
   const open = S.todayOpen, names = {plus: 'Add', check: 'Check a purchase', log: 'Log a purchase', add: 'Add money'};
   const row = (act, v, icon, col, t, sm) => `<button type="button" class="ios-row" data-act="${act}" ${act === 'tab' ? 'data-to' : 'data-v'}="${v}"><span class="ios-chip ${col}">${ico(icon)}</span><span class="txt"><b>${t}</b><small>${sm}</small></span><span class="end">${ico('chev')}</span></button>`;
-  const body = open === 'plus' && S.canWrite ? `<div class="ios-list">${row('todayOpen', 'log', 'plus', 'c-joint', 'Log a purchase', 'One thing, or split a receipt')}${row('todayOpen', 'check', 'shield', 'c-pocket', 'Check a purchase', 'Before buying: can we, and does Rory know?')}${row('todayOpen', 'add', 'addin', 'c-bills', 'Add money', 'Cash, a gift, a refund, something sold')}${row('tab', 'pay', 'euro', 'c-personal', 'Pay', payToDo().length ? `${payToDo().length} to confirm` : 'nothing to confirm today')}${row('tab', 'week', 'money', 'c-joint', 'Money check', 'Copy the balances from the bank apps')}</div>` : open === 'check' ? checkPanel() : open === 'log' && S.canWrite ? spendFormPanel() : open === 'add' && S.canWrite ? addPanel() : '';
+  const body = open === 'plus' && S.canWrite ? `<div class="ios-list">${row('todayOpen', 'log', 'plus', 'c-joint', 'Log a purchase', 'One thing, or split a receipt')}${row('todayOpen', 'check', 'shield', 'c-pocket', 'Check a purchase', 'Can we, and does Rory know?')}${row('todayOpen', 'add', 'addin', 'c-bills', 'Add money', 'Cash, a gift, a refund, something sold')}${row('tab', 'pay', 'euro', 'c-personal', 'Pay', payToDo().length ? `${payToDo().length} to confirm` : 'nothing to confirm today')}${row('tab', 'week', 'money', 'c-joint', 'Money check', 'Copy the balances from the bank apps')}</div>` : open === 'check' ? checkPanel() : open === 'log' && S.canWrite ? spendFormPanel() : open === 'add' && S.canWrite ? addPanel() : '';
   if (!body) return '';
   const enter = S.sheetEnter ? ' enter' : ''; S.sheetEnter = false;
   return `<div class="ios-sheet${enter}" data-act="sheetBg" role="dialog" aria-modal="true" aria-label="${names[open]}"><div class="sh"><div class="grab"></div><div class="shh"><button type="button" data-act="todayOpen" data-v="">Close</button><b>${names[open]}</b><span></span></div>${body}</div></div>`;
@@ -105,7 +105,7 @@ const HUB = {   // each section's one number and one line, for its tile on the o
   budget: () => { const R = billRoom(); return ['wallet', 'c-bills', R && R.c ? `${Math.round(R.c.pct * 100)}%` : '—', 'of income promised']; },
   compare: () => { const n = S.compare.filter(c => c.status === 'open').length; return ['check', 'c-personal', String(n), n === 1 ? 'open comparison' : 'open comparisons']; },
   ready: () => ['umbrella', 'c-card', `${Math.round(prepNow().pct72)}%`, 'ready for 72 hours'],
-  setup: () => ['gear', 'c-joint', 'Setup', 'Incomes, transfers, card, backup, notifications'],
+  setup: () => ['gear', 'c-joint', 'Setup', 'Incomes, card, backup, notifications'],
   rules: () => ['shield', 'c-pocket', 'Rules', 'Our rules, and the Irish rates we use'],
   health: () => ['check', 'c-bills', 'System', selfCheck().st === 'ok' ? 'Everything fits' : 'Worth a look'],
   history: () => ['week', 'c-personal', 'History', 'Everything that was logged']
@@ -205,7 +205,7 @@ document.addEventListener('click', async e => {
     case 'yearClose': await yearClose(Number(b.dataset.v)); break;
     case 'mvDel': { if (S.confirmMv !== b.dataset.id){ S.confirmMv = b.dataset.id; render(); toast('Click again to delete the move and everything it did.'); break; } S.confirmMv = null; await moveDel(b.dataset.id); break; }
     case 'mvUndo': await moveDel(b.dataset.id); break;
-    case 'goMove': S.tab = 'money'; S.sub.money = 'transfers'; S.err = ''; render(); document.getElementById('movesPanel')?.scrollIntoView({block: 'start'}); break;
+    case 'goMove': goMove(); break;
     case 'cardDel': if (!needDb()) break; { const x = S.cardlog.find(y => y.id === b.dataset.id);
       if (x && x.type === 'payment' && x.weekly){ await cardWkDel(x.weekly); break; }   // a weekly payment: undo the ticks too
       if (x && x.moveId && S.moves.some(m => m.id === x.moveId)){ await moveDel(x.moveId); break; }   // a payment made by a logged move: the move goes too

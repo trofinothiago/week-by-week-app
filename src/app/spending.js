@@ -125,7 +125,7 @@ async function splitSave(){
 function spendFormPanel(){
   const f = S.f.spend;
   return S.canWrite ? `<section class="panel"><header><h2>Log a purchase</h2><button class="btn small" data-act="todayOpen" data-v="">Close</button></header>
-    <p class="mut">Anything that isn’t a bill: the Saturday shop, cigarettes, a game, clothes. Logging is how the report tells the truth without anyone having to ask.</p>
+    <p class="mut">Anything that isn’t a bill: the shop, cigarettes, a game, clothes.</p>
     ${f.sched ? '' : `<div class="fld"><span class="label">One kind of thing, or a receipt with several?</span>${seg('spend', 'split', [['', 'One thing'], ['yes', 'Split a receipt']])}</div>`}
     <div class="form">
       ${field('spend', 'date', 'Date', {type:'date'})}
@@ -134,7 +134,7 @@ function spendFormPanel(){
       ${f.split ? '' : field('spend', 'cat', 'Category', {select: [['','Choose…'], ...CATS.map(c => [c, c])]})}
       ${field('spend', 'paidFrom', 'Paid from', {select: [['joint','Joint account'],['card','AIB credit card'],['bills','Bills Pocket card (rule 1)'],['thiago',"Thiago's personal account"],['rory',"Rory's personal account"],['cash','Cash at home (emergencies only: rule 8)']]})}
     </div>
-    ${f.paidFrom === 'bills' ? `<p class="tip"><b>Rule 1: the Bills Pocket is only for bills.</b> If it had to pay this, log it here as it happened: the Bills Pocket goes down, Rory’s report shows it, and the To do list asks to put it back. When money goes back, log it in Transfers as a move from the Joint account to the Bills Pocket (not as the planned transfer).</p>` : ''}
+    ${f.paidFrom === 'bills' ? `<p class="tip"><b>Rule 1: the Bills Pocket is only for bills.</b> If it had to pay this, log it as it happened: Rory’s report shows it. Then put it back: in Transfers, a move from the Joint account to the Bills Pocket (not the planned transfer).</p>` : ''}
     ${f.split ? splitBox(f) : ''}
     <div class="fld"><span class="label">Who bought it?</span>${seg('spend', 'who', Object.entries(WHO))}</div>
     ${f.split ? '' : `<div class="fld"><span class="label">What kind of purchase</span>${seg('spend', 'kind', Object.entries(KIND))}</div>`}
@@ -142,7 +142,8 @@ function spendFormPanel(){
     ${f.kind === 'impulse' || f.told !== 'before' ? `<div class="form">${field('spend', 'note', 'What was going on when you bought it?', {area:true, wide:true, ph:'Tired after a long day, scrolling the eShop…'})}</div>` : ''}
     ${errLine()}
     ${f.sched ? (() => { const ch = S.cardlog.find(e => e.id === f.sched); return ch ? `<p class="tip">Pre-order: charged to the AIB card on <b>${dlong(pd(ch.date))}</b>. Logging it here links the two, so it’s counted once.</p>` : ''; })() : ''}
-    <div class="actions"><button class="btn strong" data-act="${f.split ? 'splitSave' : 'spendSave'}">${f.split ? 'Log the receipt' : 'Log purchase'}</button>${f.paidFrom === 'card' ? '<span class="chip bad">Goes on the card</span>' : f.paidFrom === 'bills' ? '<span class="chip bad">From the Bills Pocket: rule 1</span>' : ''}${f.sched ? '<button class="btn" data-act="schCancel">Cancel</button>' : ''}</div></section>` : '';
+    ${f.paidFrom === 'card' ? '<p><span class="chip bad">Goes on the card</span></p>' : f.paidFrom === 'bills' ? '<p><span class="chip bad">From the Bills Pocket: rule 1</span></p>' : ''}
+    <div class="actions"><button class="btn strong" data-act="${f.split ? 'splitSave' : 'spendSave'}">${f.split ? 'Log the receipt' : 'Log purchase'}</button>${f.sched ? '<button class="btn" data-act="schCancel">Cancel</button>' : ''}</div></section>` : '';
 }
 async function spendSave(prefill){
   const f = prefill || S.f.spend;

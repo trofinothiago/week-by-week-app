@@ -32,6 +32,7 @@
 .eline>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;font:400 .92rem var(--f-body);list-style:none}
 .eline>summary::-webkit-details-marker{display:none}
 .eline[open]>summary{font-weight:600}
+.elist[data-list="hist"] .eline>summary>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* History: one line each, the whole text when it opens */
 .ebody{display:grid;gap:8px;justify-items:start;padding:2px 0 12px}
 .ebody .kv{width:100%}
 .ebody .kv span:nth-child(even){font-family:var(--f-body)}
