@@ -862,7 +862,7 @@ const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
 const pd = s => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
 /* the big sums are worked out once and kept until a document changes (every change puts a new object in S) or the day does, so going from screen to screen works nothing out again.
    A kept sum reads only SUM_DOCS and today's date: never the time of day, the forms or History. Nobody changes a kept result or a document in place. */
-const SUM_DOCS = ['settings', 'plan', 'facts', 'energy', 'prepCfg', 'advice', 'health', 'bills', 'cardlog', 'spending', 'wishlist', 'weeks', 'wise', 'checks', 'klarna', 'loans', 'assets', 'moves', 'compare', 'answers', 'prep', 'years'];
+const SUM_DOCS = ['settings', 'plan', 'facts', 'energy', 'prepCfg', 'advice', 'health', 'weather', 'watch', 'bills', 'cardlog', 'spending', 'wishlist', 'weeks', 'wise', 'checks', 'klarna', 'loans', 'assets', 'moves', 'compare', 'answers', 'prep', 'years'];
 const kept = {on: '', docs: [], v: new Map()};
 let drawing = false;   // the data can't change in the middle of a drawing: it's looked at once, before it
 function keptFresh(){ const on = iso(today()), docs = SUM_DOCS.map(k => S[k]); if (on !== kept.on || docs.some((d, i) => d !== kept.docs[i])) Object.assign(kept, {on, docs, v: new Map()}); }
@@ -873,7 +873,7 @@ const dim = (y, m) => new Date(y, m+1, 0).getDate();
 const dayDiff = (a, b) => Math.round((b - a) / 86400000);
 const fD = new Intl.DateTimeFormat('en-IE', {day:'numeric', month:'short'});
 const fDY = new Intl.DateTimeFormat('en-IE', {day:'numeric', month:'short', year:'numeric'});
-const fWD = new Intl.DateTimeFormat('en-IE', {weekday:'short'});
+const fWD = new Intl.DateTimeFormat('en-IE', {weekday:'short'}), fHM = new Intl.DateTimeFormat('en-IE', {hour: '2-digit', minute: '2-digit', hour12: false});
 const fMY = new Intl.DateTimeFormat('en-IE', {month:'short', year:'2-digit'});
 const dshort = d => d ? fD.format(d) : '';
 const dlong = d => d ? fDY.format(d) : '';
@@ -3991,8 +3991,8 @@ function loggedThisWeek(){
   activeBills().forEach(b => (b.history || []).filter(h => pd(h.date) && inWeek(h.date, ws)).forEach(h => rows.push({d: h.date, n: occName(b, pd(h.due || h.date)), a: num(h.amount), wise: b.account === 'nubank',
     undo: ed && h.at ? `<button class="linkbtn" data-act="ppUndo" data-id="${esc(b.id)}" data-at="${esc(h.at)}">Undo</button>` : ''})));
   S.wise.filter(w => inWeek(w.date || '', ws) && !activeBills().some(b => (b.history || []).some(h => h.wiseId === w.id))).forEach(w => rows.push({d: w.date, n: `Wise → Nubank${w.purpose ? ' · ' + w.purpose : ''}`, a: num(w.eur), undo: ''}));
-  { const w = S.weeks[iso(ws)] || {}, tr = w.transfers || {}, at = w.transfersAt || {}, am = w.amounts || {};
-    for (const x of transferSteps().filter(y => tr[y.id] && y.amount != null && !(['aib', 'card'].includes(y.id) && weekCardPay(iso(ws))))) rows.push({d: (at[x.id] || iso(cardPayday(ws))).slice(0, 10), n: `${x.from} → ${x.to}`, a: am[x.id] && has(am[x.id].a) ? num(am[x.id].a) : x.amount, undo: ed ? `<button class="linkbtn" data-act="tickKey" data-w="${iso(ws)}" data-id="${esc(x.id)}" data-v="0">Undo</button>` : ''}); }
+  { const w = S.weeks[iso(ws)] || {}, tr = w.transfers || {}, at = w.transfersAt || {};
+    for (const x of transferSteps().filter(y => tr[y.id] && y.amount != null && !(['aib', 'card'].includes(y.id) && weekCardPay(iso(ws))))) rows.push({d: (at[x.id] || iso(cardPayday(ws))).slice(0, 10), n: `${x.from} → ${x.to}`, a: stepSent(iso(ws), x), undo: ed ? `<button class="linkbtn" data-act="tickKey" data-w="${iso(ws)}" data-id="${esc(x.id)}" data-v="0">Undo</button>` : ''}); }
   for (const m of movesIn(ws, addDays(ws, 6))) rows.push({d: m.date, n: `${mvRoute(m)}${m.note ? ` · ${m.note}` : ''} (moved by hand)`, a: num(m.amount), undo: ed ? `<button class="linkbtn" data-act="mvUndo" data-id="${esc(m.id)}">Undo</button>` : ''});
   for (const m of dueMoves(addDays(ws, -3), 12).filter(m => !m.abroad && inWeek(iso(m.sendBy), ws) && ((S.weeks[m.w] || {}).transfers || {})[m.id])) rows.push({d: iso(m.sendBy), n: `${m.from} → ${m.to} (${m.b.name})`, a: m.amount, undo: ed ? `<button class="linkbtn" data-act="tickKey" data-w="${m.w}" data-id="${esc(m.id)}" data-v="0">Undo</button>` : ''});
   if (!rows.length) return '';
@@ -4910,7 +4910,7 @@ function cmpCard(c, E, r){   // one plan: its answer, its numbers, and why
     ${E.svc.length ? `<span>What we’d use</span><span>${esc(r.used.length ? cmpNames(r.used) : 'nothing rated yet')}</span>${r.unused.length ? `<span>Never used</span><span>${esc(cmpNames(r.unused))}</span>` : ''}${r.used.length ? `<span>For each service we use</span><span>${money(k.monthly / r.used.length)} a month</span>` : ''}` : ''}
     <span>Income promised</span><span>${pctTxt(E.before.pct)} → ${pctTxt(r.cAfter.pct)}</span>
     ${r.pocket ? `<span>Bills Pocket, lowest in 13 weeks</span><span>${money(r.pocket.min.v)} on ${dshort(r.pocket.min.d)}</span>` : ''}
-    ${r.safeNew != null && Math.abs(r.safeNew - E.tB) >= 5 ? `<span>Bills Pocket transfer<small>what its bills would need</small></span><span>${money(E.tB)} → ${money(r.safeNew)} a week</span>` : ''}
+    ${r.safeNew != null && Math.abs(r.safeNew - E.tB) >= 5 ? `<span>Bills Pocket<small>a week, for its bills</small></span><span>${money(E.tB)} → ${money(r.safeNew)} a week</span>` : ''}
     ${E.known ? `<span>Shop gap</span><span>${money(E.gap0)} → ${money(r.gap1)} a week</span>` : ''}
     ${r.cardDays != null && isFinite(r.cardDays) ? `<span>AIB card at €0</span><span>${r.cardDays > 0 ? `${r.cardDays} days later` : r.cardDays < 0 ? `${-r.cardDays} days sooner` : 'same day'}</span>` : ''}
     ${r.vaultW ? `<span>Vault, a week</span><span>${money(r.vaultW)} until ${dshort(r.first)}</span>` : ''}
@@ -5123,7 +5123,8 @@ function cmpTodos(){   // free trials about to turn into bills, and the decision
 /* ---------- Ready: our emergency preparedness, for the two of us (Plan → Ready) ----------
    Built from official guidance only (EU 72-hour guidelines, Ireland's Be Emergency Ready). The kit lives in the "prep" collection;
    config/prep holds the cash plan, the Starlink and power plan, our household plan, the official updates and why they're being given.
-   A weekly scheduled task re-checks the official sources and writes config/prep; anything from a source not on the list is hidden. */
+   Claude's Sunday review looks at the official sources and writes config/prep; anything from a source not on the list is hidden.
+   Met Éireann's warnings come from config/weather: the database reads them every 30 minutes (supabase/006_watch.sql). */
 const PREP_STAGE = {1: {n: 'Free steps', why: 'Cost nothing. Do these first.'}, 2: {n: '72 hours for 2', why: 'The EU and Irish baseline: three days without power, water or shops.'}, 3: {n: 'One week for 2', why: 'A longer outage, like Storm Éowyn’s.'}, 4: {n: 'Stay connected', why: 'Starlink Mini and the power to run it when the grid is down.'}};
 const HOME = 'IE';   // where we live: the money rules (bank holidays, welfare, tax, accounts) are always Ireland's, wherever we are
 const REGIONS = ['Europe', 'North America', 'Latin America', 'Asia', 'Middle East', 'Oceania', 'Africa'];
@@ -5269,9 +5270,17 @@ function cashPlan(){ return once('cashPlan', () => {
   return {have, tgt, step, every, amt, next, left, doneBy: next ? addDays(next, Math.max(0, left - 1) * every * 7) : null, agreed: prepAgreed(), from, can, efAcc, due: prepAgreed() && !!next && next <= t, ins, keep, open: !wait.length, wait};
 }); }
 /* official updates: only from the sources on the list */
+const wxWhen = d => `${fWD.format(d)} ${dshort(d)} ${fHM.format(d)}`;
+function wxAlerts(){   // Met Éireann's warnings, in its own words (t, what), with a short line of ours for the To do list and Rory's report (s)
+  return ((S.weather || {}).alerts || []).filter(a => a && a.t && a.from && a.until).map(a => {
+    const f = new Date(a.from), u = new Date(a.until), lv = String(a.level || '');
+    return {id: a.id, date: iso(localDay(a.issued || a.from)), level: !a.home ? 'info' : lv === 'yellow' ? 'watch' : 'act', t: a.t, what: a.what || '', until: a.until, url: 'https://www.met.ie/warnings', when: `${wxWhen(f)} to ${wxWhen(u)}`,
+      s: `${lv.charAt(0).toUpperCase() + lv.slice(1)} ${String(a.type || 'weather').toLowerCase()} warning, ${wxWhen(f)} to ${iso(f) === iso(u) ? fHM.format(u) : wxWhen(u)}`};
+  });
+}
 function prepAlerts(scope = 'both'){   // home: Ireland (Rory's report); both: home plus the country Thiago is in (his Ready and To do)
   const r = {act: 0, watch: 1, info: 2}, here = placeNow().code, want = a => (a.country || HOME) === HOME ? true : scope !== 'home' && a.country === here;
-  return PC().alerts.filter(a => prepAlertOk(a) && prepLive(a) && want(a)).sort((a, b) => (r[a.level] ?? 2) - (r[b.level] ?? 2) || String(b.date || '').localeCompare(String(a.date || ''))); }
+  return PC().alerts.concat(wxAlerts()).filter(a => prepAlertOk(a) && prepLive(a) && want(a)).sort((a, b) => (r[a.level] ?? 2) - (r[b.level] ?? 2) || String(b.date || '').localeCompare(String(a.date || ''))); }
 const prepWhy = () => PC().why.filter(a => a && a.t && prepAllowed(a.url)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
 const prepSrcName = u => { const h = prepHost(u), m = Object.keys(PREP_MEDIA).find(d => h === d || h.endsWith('.' + d)); return m ? PREP_MEDIA[m] : h; };
 const prepSrc = u => { const h = prepHost(u); return h ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(prepSrcName(u))}</a>${prepOfficial(u) ? ' · official' : ''}` : ''; };
@@ -5296,9 +5305,10 @@ function vReady(){
     <p class="mut fs85">${prepAgreed() ? `✓ Rory agreed to this plan${(cfg.agreed || {}).on ? ` on ${dshort(pd(cfg.agreed.on))}` : ''}.` : 'Rory hasn’t agreed to this plan yet: the cash steps wait for him.'} Buying the kit goes one step at a time, from money that’s really free; big items go on the wishlist.</p>
     ${prepAgreeBox()}</section>`;
   const lvlDot = l => l === 'act' ? 'bad' : l === 'watch' ? 'warn' : 'idle';
-  const news = `<section class="panel"><header><h2>What’s happening</h2><span class="mut fs85">${chk == null ? 'Not checked yet' : `Checked ${chk === 0 ? 'today' : chk === 1 ? 'yesterday' : `${chk} days ago`}${chk <= 1 ? ` at ${new Intl.DateTimeFormat('en-IE', {hour: '2-digit', minute: '2-digit'}).format(new Date(cfg.checkedAt))}` : ''}`}</span></header>
-    ${al.length ? `<div class="ledger">${al.slice(0, 8).map(a => `<div class="lrow"><span class="d"><span class="dot ${lvlDot(a.level)}"></span> ${esc(PREP_LVL[a.level] || 'Background')}${(a.country || HOME) !== HOME ? ` · ${esc(PLACES[a.country].name)}` : ''}${a.date ? ` · ${prepDate(a.date)}` : ''}</span><span class="n"><b>${esc(a.t)}</b>${a.what ? `<small>${esc(a.what)}</small>` : ''}<small>${prepSrc(a.url)}</small></span></div>`).join('')}</div>` : `<p class="mut">No official warning for ${esc(cfg.county)} or Ireland${here.home ? '' : ` or ${esc(here.name)}`} right now.</p>`}
-    ${cfg.summary ? `<p class="fs92">${esc(cfg.summary)}</p>` : ''}</section>`;
+  const news = `<section class="panel"><header><h2>What’s happening</h2><span class="mut fs85">${chk == null ? 'Not checked yet' : `News checked ${chk === 0 ? 'today' : chk === 1 ? 'yesterday' : `${chk} days ago`}${chk <= 1 ? ` at ${fHM.format(new Date(cfg.checkedAt))}` : ''}`}</span></header>
+    ${al.length ? `<div class="ledger">${al.slice(0, 8).map(a => `<div class="lrow"><span class="d"><span class="dot ${lvlDot(a.level)}"></span> ${esc(PREP_LVL[a.level] || 'Background')}${(a.country || HOME) !== HOME ? ` · ${esc(PLACES[a.country].name)}` : ''}${a.date ? ` · ${prepDate(a.date)}` : ''}</span><span class="n"><b>${esc(a.t)}</b>${a.when ? `<small><b>${esc(a.when)}</b></small>` : ''}${a.what ? `<small class="prewrap">${esc(a.what)}</small>` : ''}<small>${prepSrc(a.url)}</small></span></div>`).join('')}</div>` : `<p class="mut">No official warning for ${esc(cfg.county)} or Ireland${here.home ? '' : ` or ${esc(here.name)}`} right now.</p>`}
+    ${cfg.summary ? `<p class="fs92">${esc(cfg.summary)}</p>` : ''}
+    ${(S.weather || {}).at ? `<p class="mut fs85">Weather: ${wxAlerts().some(a => a.level !== 'info' && prepLive(a)) ? '' : `no warning for ${esc(cfg.county)}. `}Met Éireann’s own warnings, read every 30 minutes; orange and red ones reach Thiago’s phone.</p>` : ''}</section>`;
   const whyP = `<section class="panel"><header><h2>Why the warnings</h2><span class="mut fs85">Official sources, and centre-right news backed by them</span></header>
     ${why.length ? `<div class="ledger">${why.slice(0, 10).map(a => `<div class="lrow"><span class="d">${a.date ? prepDate(a.date) : ''}</span><span class="n"><b>${esc(a.t)}</b>${a.what ? `<small>${esc(a.what)}</small>` : ''}<small>${prepSrc(a.url)}</small></span></div>`).join('')}</div>` : '<p class="mut">Nothing saved yet.</p>'}</section>`;
   const stages = [1, 2, 3, 4].map(n => prepStageHTML(n)).join('');
@@ -5312,9 +5322,10 @@ function vReady(){
     <span>First year<small>kit and power station once, then the plan each month</small></span><span>about ${money(num(cfg.starlink.kit) + num((prepItems().find(x => x.key === 'station') || {}).cost) + pw.yearly)}</span></div>
     <p class="mut fs85">Why the Mini: it uses about half the power of the Standard dish, so the same battery keeps it going twice as long. No official guidance asks households for satellite internet: the radio and power banks in the 72-hour kit come first. Starlink’s plan goes through Compare, with Rory’s yes, like any new bill.</p>
     ${S.canWrite ? `<div class="actions"><button class="btn" data-act="prepCompare">Compare the Starlink plans</button></div>` : ''}</section>`;
-  return `<div class="stack">${now}${head}${prepWhereHTML(here)}${al.some(a => a.level === 'act') ? news + whyP : ''}${exp.length ? `<section class="panel"><header><h2>Use it and replace it</h2></header><div class="ledger">${exp.map(e => `<div class="lrow"><span class="d">${e.dl < 0 ? 'Expired' : e.dl === 0 ? 'Today' : `In ${e.dl} days`}</span><span class="n"><b>${esc(e.x.name)}</b><small>${e.dl < 0 ? 'expired' : 'expires'} ${dshort(e.d)}: use it in the weekly shop and buy a new one</small></span>${S.canWrite ? `<button class="linkbtn" data-act="prepBuy" data-id="${esc(e.x.id)}">Replaced</button>` : ''}</div>`).join('')}</div></section>` : ''}
-    ${stages}${cash}${sl}${prepMedHTML()}${prepPlanHTML()}${al.some(a => a.level === 'act') ? '' : news + whyP}
-    <section class="panel"><header><h2>Where the information comes from</h2></header><p class="fs92"><b>Official, always first:</b> the European Commission and Council, ${esc(PLACES[HOME].sources)}, NATO and the UN; away from home, the official sources of the country we’re in (its government, weather service and civil protection${here.home ? '' : `; now ${esc(here.name)}: ${esc(here.sources)}`}). Only these can ask us to act or keep an eye on something.</p><p class="fs92"><b>News, for the background and the reasons:</b> centre-right and conservative outlets: The Telegraph, The Times, The Wall Street Journal, the Irish Independent, The Spectator, GB News, Fox News, the Washington Examiner, National Review and Gript. A news report is saved only when an official source backs up the facts.</p><p class="mut fs85">Never Wikipedia or any other site: anything else is hidden and the system check flags it. Claude checks every morning at 7.</p></section></div>`;
+  const act = al.some(a => a.level === 'act');   // something to act on goes above everything else
+  return `<div class="stack">${act ? news : ''}${now}${head}${prepWhereHTML(here)}${exp.length ? `<section class="panel"><header><h2>Use it and replace it</h2></header><div class="ledger">${exp.map(e => `<div class="lrow"><span class="d">${e.dl < 0 ? 'Expired' : e.dl === 0 ? 'Today' : `In ${e.dl} days`}</span><span class="n"><b>${esc(e.x.name)}</b><small>${e.dl < 0 ? 'expired' : 'expires'} ${dshort(e.d)}: use it in the weekly shop and buy a new one</small></span>${S.canWrite ? `<button class="linkbtn" data-act="prepBuy" data-id="${esc(e.x.id)}">Replaced</button>` : ''}</div>`).join('')}</div></section>` : ''}
+    ${stages}${cash}${sl}${prepMedHTML()}${prepPlanHTML()}${act ? '' : news}${whyP}
+    <section class="panel"><header><h2>Where the information comes from</h2></header><p class="fs92"><b>Official, always first:</b> the European Commission and Council, ${esc(PLACES[HOME].sources)}, NATO and the UN (weather warnings: Met Éireann’s open data, in its own words); away from home, the official sources of the country we’re in (its government, weather service and civil protection${here.home ? '' : `; now ${esc(here.name)}: ${esc(here.sources)}`}). Only these can ask us to act or keep an eye on something.</p><p class="fs92"><b>News, for the background and the reasons:</b> centre-right and conservative outlets: The Telegraph, The Times, The Wall Street Journal, the Irish Independent, The Spectator, GB News, Fox News, the Washington Examiner, National Review and Gript. A news report is saved only when an official source backs up the facts.</p><p class="mut fs85">Never Wikipedia or any other site: anything else is hidden and the system check flags it. Claude looks for news every Sunday evening.</p></section></div>`;
 }
 function prepWhereHTML(here){   // where Thiago is: Ready follows the country; the money rules stay Ireland's
   const label = p => p.name.replace(/^the /, ''), opt = ([k, p]) => `<option value="${k}"${here.code === k ? ' selected' : ''}>${esc(label(p))}${k === HOME ? ' (home)' : ''}</option>`;
@@ -5390,7 +5401,7 @@ function prepPlanHTML(){
 /* ---------- To do, the report, the system check ---------- */
 function prepTodos(){
   const out = [], t = today();
-  for (const a of prepAlerts().filter(a => a.level === 'act').slice(0, 2)) out.push({st: 'bad', txt: `Official warning${(a.country || HOME) !== HOME ? ` in ${PLACES[a.country].name}` : ''}: ${a.t} (${prepHost(a.url)}). Plan → Ready says what to do.`, to: 'ready', btn: 'Open', top: true});
+  for (const a of prepAlerts().filter(a => a.level === 'act').slice(0, 2)) out.push({st: 'bad', txt: `Official warning${(a.country || HOME) !== HOME ? ` in ${PLACES[a.country].name}` : ''}: ${a.s || a.t} (${prepHost(a.url)}). Plan → Ready says what to do.`, to: 'ready', btn: 'Open', top: true});
   for (const e of prepExpiring(30).slice(0, 2)) out.push({st: e.dl < 0 ? 'bad' : 'warn', txt: `Ready kit: ${e.x.name} ${e.dl < 0 ? 'expired' : 'expires'} ${dshort(e.d)}. Use it in the weekly shop and replace it.`, to: 'ready', btn: 'Open'});
   for (const x of prepMeds().filter(x => num(x.have) < num(x.qty)).slice(0, 2)) out.push({st: 'warn', txt: `${WHO[x.who] || 'Medicine'}: ${x.name} has ${num(x.have)} days spare. Ask for the repeat prescription to keep ${num(x.qty)}.`, to: 'ready', btn: 'Open'});
   const cp = cashPlan();
@@ -5400,8 +5411,6 @@ function prepTodos(){
   return out;
 }
 function prepHealth(add){
-  const cfg = PC();
-  if (S.prep.length){ const a = cfg.checkedAt ? dayDiff(localDay(cfg.checkedAt), today()) : null; if (a == null || a > 2) add('warn', 'Ready', a == null ? 'The official sources haven’t been checked yet (daily preparedness check).' : `The daily preparedness check last ran ${a} days ago.`); }
   for (const a of (S.prepCfg || {}).alerts || []) if (a && a.url && !prepAllowed(a.url)) add('bad', 'Ready', `An update from ${prepHost(a.url) || 'an unknown site'} isn’t from an allowed source. It’s hidden; remove it from config/prep.`); else if (a && a.url && a.level !== 'info' && !prepOfficial(a.url)) add('warn', 'Ready', `“${String(a.t || '').slice(0, 50)}” comes from ${prepSrcName(a.url)}: only an official source can raise a warning. It’s hidden until an official source confirms it.`);
   { const w = (S.prepCfg || {}).where; if (w && w.country && !PLACES[w.country]) add('warn', 'Ready', `Where we are is set to “${w.country}”, which isn’t on the list of countries; Ready shows home.`); }
   for (const a of (S.prepCfg || {}).alerts || []) if (a && a.country && !PLACES[a.country]) add('warn', 'Ready', `A warning is for “${a.country}”, a country that isn’t on the list; it’s hidden.`);
@@ -5416,13 +5425,13 @@ function prepReport(ws, D, icon){
     [P.pct72 >= 100 ? 'ok' : 'idle', `Kit: ${P.pct72}% ready for 72 hours`, `${PREP_STAGE[P.cur.n].n} next: ${prepOpen(P.cur.n, prepGate()).t.replace(/^free: /, '')}`],
     [cp.have >= cp.tgt - .005 ? 'ok' : 'idle', `Cash at home ${money(cp.have)} of ${money(cp.tgt)}`, cp.have >= cp.tgt - .005 || cp.open ? 'part of the emergency fund, rule 8' : 'waits until the money allows it'],
     ...exp.map(e => ['warn', `${e.x.name}: ${e.dl < 0 ? 'expired' : 'use by'} ${dshort(e.d)}`, 'use it in the shop and replace it']),
-    ...al.map(a => [a.level === 'act' ? 'bad' : 'warn', `Official: ${String(a.t).slice(0, 90)}`, prepHost(a.url)])
+    ...al.map(a => [a.level === 'act' ? 'bad' : 'warn', `Official: ${String(a.s || a.t).slice(0, 90)}`, prepHost(a.url)])
   ];
   return {k: 'ready', t: 'Ready for emergencies', s: `${P.pct72}% ready`, bad: rows.some(([s0]) => s0 === 'bad'), wide: true, body: `<div class="blist">${rows.map(([s, b, sm]) => `<div class="brow">${icon(s)}<span><b>${esc(b)}</b><small>${esc(sm)}</small></span><i></i></div>`).join('')}</div><p class="bsmall"><span>${prepAgreed() ? 'Agreed together.' : 'Not agreed yet.'}</span></p>`};
 }
 function prepHeads(ws){
   const out = [], a = iso(ws), z = iso(addDays(ws, 6));
-  for (const x of prepAlerts('home').filter(x => x.level === 'act').slice(0, 1)) out.push({st: 'bad', i: '!', t: `Official warning: ${String(x.t).slice(0, 70)}`});
+  for (const x of prepAlerts('home').filter(x => x.level === 'act').slice(0, 1)) out.push({st: 'bad', i: '!', t: `Official warning: ${String(x.s || x.t).slice(0, 70)}`});
   const used = S.spending.filter(x => x.paidFrom === 'cash' && x.date >= a && x.date <= z); if (used.length) out.push({st: 'warn', i: '€', t: `Cash at home used: ${money(sumAmt(used))} (rule 8)`});
   return out;
 }
@@ -5652,9 +5661,16 @@ function cardIntPanel(){
     <p class="mut fs85">AIB charges its monthly rate (shown on page 1 of each statement) on each day’s balance, so the amount changes with what the card owed through the month. It only goes to €0 when the card is paid in full.</p></section>`;
 }
 
-/* ---------- system health: the page checks itself every time it opens; Claude runs the full check every Monday ---------- */
-const APP_VERSION = '2026.12.18-4';
-function selfCheck(){ return once('selfCheck', () => {   // cheap checks on the data, run on every open: things that don't fit, and the weekly tasks that should have run
+/* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
+const APP_VERSION = '2026.12.19';
+const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
+function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
+  const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);
+  if (on && dayDiff(on, today()) <= 1) return (W.items || []).filter(x => x && x.t && !(x.id === 'sunday' && SUNDAY.every(([, at]) => since(at()))) && !(x.id === 'weather' && since((S.weather || {}).at)));
+  const late = SUNDAY.filter(([, at]) => { const d = localDay(at()); return !d || dayDiff(d, today()) > 8; }).map(([n]) => n);
+  return [on ? {t: `The morning check hasn’t run since ${dshort(on)}.`} : null, late.length ? {t: `Claude’s Sunday review hasn’t saved ${late.join(', ')} for over a week.`} : null].filter(Boolean);
+}
+function selfCheck(){ return once('selfCheck', () => {   // cheap checks on the data, run on every open: things that don't fit, and what looks after the app
   const items = [], t = today(), add = (st2, area, txt) => items.push({st: st2, area, t: txt});
   const okNum = v => typeof v === 'number' ? isFinite(v) : has(v) && isFinite(Number(v));
   const dOK = v => !!pd(v);
@@ -5675,7 +5691,7 @@ function selfCheck(){ return once('selfCheck', () => {   // cheap checks on the 
       if (b.vault && has(b.saved) && num(b.amount) > 0 && num(b.saved) > num(b.amount) * 1.05 + 1) add('warn', 'Vault', `${nm}: the Vault holds ${money(b.saved)} for a ${money(b.amount)} bill.`);
     }
     // purchases
-    const accOK = ['joint', 'card', 'bills', 'thiago', 'rory'];
+    const accOK = ['joint', 'card', 'bills', 'thiago', 'rory', 'cash'];
     for (const x of S.spending){
       const nm = x.what || 'A purchase';
       if (!dOK(x.date) || !(num(x.amount) > 0)) add('bad', 'Purchases', `${nm}: missing date or amount.`);
@@ -5709,13 +5725,8 @@ function selfCheck(){ return once('selfCheck', () => {   // cheap checks on the 
     // money that should add up
     const r = latestRec(); if (r && !r.ok && !r.note) add('warn', 'Money check', recHeadline(r));
     { const o = potOwed('bills').owe; if (o > .5) add('idle', 'Bills Pocket', `${money(o)} still to put back in the Bills Pocket (rule 1).`); }
-    // the weekly helpers ran
-    const old = (d, n) => !pd(d) || dayDiff(pd(d), t) > n;
-    if (pd(st().startedOn) && dayDiff(pd(st().startedOn), t) > 8){
-      if (old(S.advice && S.advice.date, 8)) add('warn', 'Weekly tasks', `Claude’s Sunday money review hasn’t run since ${S.advice && S.advice.date ? dshort(pd(S.advice.date)) : 'it was set up'}.`);
-      if (old(factsCheckedOn(), 8)) add('warn', 'Weekly tasks', `The Sunday rules and rates check hasn’t run since ${dshort(pd(factsCheckedOn()))}.`);
-      if (S.health && S.health.at && old(String(S.health.at).slice(0, 10), 8)) add('warn', 'Weekly tasks', `Claude’s Monday system check hasn’t run since ${dshort(pd(String(S.health.at).slice(0, 10)))}.`);
-    }
+    // what looks after the app is running
+    if (pd(st().startedOn) && dayDiff(pd(st().startedOn), t) > 8) for (const x of watchItems()) add('warn', 'What looks after the app', x.t);
     { const a = backupAge(); if (a == null || a > 35) add('idle', 'Backup', a == null ? 'No backup downloaded yet.' : `Last backup ${a} days ago.`); }
     cmpHealth(add);
     taxHealth(add);   // Tax summary: every rule from an official source
@@ -5740,7 +5751,7 @@ function screenCheck(){   // draws every section, the three Today sheets and bot
 function vHealth(){
   const H = selfCheck(), C = S.health || {}, sc = S._sc, ICON = {ok: '✓', warn: '!', bad: '✕', idle: '•'};
   const stLabel = {ok: 'All good', warn: 'Worth a look', bad: 'Needs fixing'};
-  const lastRun = C.at ? `${fWD.format(new Date(C.at))} ${dshort(new Date(C.at))}, ${String(new Date(C.at).toTimeString()).slice(0, 5)}` : null;
+  const ids = new Set(watchItems().map(x => x.id)), care = (n, sub, at, bad) => `<div class="ios-row"><span class="dot ${bad ? 'warn' : at ? 'ok' : 'idle'}"></span><span class="txt">${n}<small>${sub}</small></span><span class="end">${at ? dayDiff(localDay(at), today()) < 1 ? 'today' : dshort(new Date(at)) : 'not yet'}</span></div>`;
   const row = x => `<div class="lrow"><span class="d">${ICON[x.st] || '•'}</span><span class="n"><b>${esc(x.area || '')}</b> <small>${esc(x.t)}</small></span></div>`;
   const sugOpen = (C.suggestions || []).map((x, i) => ({x, i})).filter(({x}) => x && x.title && (!x.status || x.status === 'proposed'));   // the number stays the idea's place in the list, so “aprovo a N” always means the same idea
   const news = S.changelog.filter(c => ['system', 'update'].includes(c.kind) && c.date).sort((a, b) => (b.at || b.date).localeCompare(a.at || a.date)).slice(0, 12);
@@ -5748,16 +5759,18 @@ function vHealth(){
   return `<div class="stack">
     <section class="panel"><header><h2>System health</h2><span class="mut fs85">Version ${APP_VERSION}</span></header>
       <p class="bigline"><b>${H.st === 'ok' ? 'Everything fits' : stLabel[H.st]}</b> <span class="mut">· live check, every time the page opens</span></p>
-      ${H.items.length ? `<div class="ledger">${H.items.map(row).join('')}</div>` : '<p class="mut">Bills, purchases, transfers, money checks, the card, the Vault, electricity and Setup all fit together. The weekly tasks ran on time.</p>'}
+      ${H.items.length ? `<div class="ledger">${H.items.map(row).join('')}</div>` : '<p class="mut">Bills, purchases, transfers, money checks, the card, the Vault, electricity and Setup all fit together. What looks after the app is running.</p>'}
       <div class="actions"><button class="btn" data-act="screenCheck">Check every screen now</button>${sc ? `<span class="mut fs85">${sc.bad.length ? `${sc.bad.length} problem${sc.bad.length > 1 ? 's' : ''}` : `All ${sc.n} sections draw cleanly`}</span>` : ''}</div>
       ${sc && sc.bad.length ? `<div class="ledger">${sc.bad.map(b => row({st: 'bad', area: 'Screen', t: b})).join('')}</div>` : ''}
     </section>
-    <section class="panel"><header><h2>Claude’s weekly system check</h2><span class="mut fs85">Every Monday morning</span></header>
-      ${lastRun ? `<p><b>${esc(C.summary || stLabel[C.status] || '')}</b><br><span class="mut fs85">Last run ${esc(lastRun)}${C.tests ? ` · ${esc(C.tests)}` : ''}</span></p>
-        ${(C.checks || []).length || (C.fixes || []).length ? `<details><summary>What was checked${(C.fixes || []).length ? ' and fixed' : ''}</summary>${(C.checks || []).length ? `<div class="ledger">${C.checks.map(row).join('')}</div>` : ''}
-        ${(C.fixes || []).length ? `<h3>Fixed this week</h3><div class="ledger">${C.fixes.map(f => row({st: 'ok', area: 'Fixed', t: f.t || f})).join('')}</div>` : ''}</details>` : ''}`
-      : '<p class="mut">Not run yet.</p>'}
-    </section>
+    <section class="ios-sec"><h2>What looks after the app</h2><div class="ios-list">
+      ${care('Every 30 minutes', 'Met Éireann’s warnings for Wexford', (S.weather || {}).at, ids.has('weather'))}
+      ${care('Every morning', 'Did everything save, and did the phones get it?', (S.watch || {}).at, !S.watch || !S.watch.at || dayDiff(localDay(S.watch.at), today()) > 1)}
+      ${care('Every Sunday, 21:57', 'Claude: the money review, the rules and rates, the preparedness news', SUNDAY.map(([, at]) => at()).sort()[0], ids.has('sunday'))}
+      <div class="ios-row"><span class="dot ok"></span><span class="txt">Every change to the app<small>the whole kit of tests on GitHub, before it goes out, and once a week</small></span></div></div></section>
+    ${C.at ? `<section class="panel"><details><summary>The last full check with Claude <span class="mut">(${esc(dshort(new Date(C.at)))}${C.tests ? `, ${esc(C.tests)}` : ''})</span></summary><p><b>${esc(C.summary || stLabel[C.status] || '')}</b></p>
+      ${(C.checks || []).length ? `<div class="ledger">${C.checks.map(row).join('')}</div>` : ''}
+      ${(C.fixes || []).length ? `<h3>Fixed then</h3><div class="ledger">${C.fixes.map(f => row({st: 'ok', area: 'Fixed', t: f.t || f})).join('')}</div>` : ''}</details></section>` : ''}
     ${sugOpen.length ? `<section class="panel"><header><h2>Ideas waiting for your OK</h2><span class="mut fs85">Nothing is built until Thiago says yes</span></header>
       <div class="ledger">${sugOpen.map(({x, i}) => `<div class="lrow"><span class="d">${i + 1}</span><span class="n"><b>${esc(x.title)}</b><br><small>${esc(x.why || '')}${x.effort ? ` · Effort: ${esc(x.effort)}` : ''}${x.value ? ` · Value: ${esc(x.value)}` : ''}</small></span></div>`).join('')}</div>
     </section>` : ''}
@@ -5797,7 +5810,7 @@ function backupPanel(){
 }
 /* ---------- notifications on this phone (the app's data layer gives 'notify'; each of us chooses for ourselves) ---------- */
 const NTF_KINDS = {viewer: [['asks', 'Thiago is asking you'], ['decided', 'Decisions, and anything decided without you'], ['buys', 'Purchases and card charges'], ['shop', 'The shop, cigarettes and drinks'], ['pots', 'Bills Pocket, Vault or emergency fund used'], ['moves', 'Bills paid, transfers and money added'], ['edits', 'Anything changed, undone or deleted'], ['report', 'The weekly report']],
-  editor: [['answers', 'Rory’s answers']]};
+  editor: [['answers', 'Rory’s answers'], ['weather', 'Orange and red weather warnings for Wexford'], ['system', 'Something in the app stopped working']]};
 const NTF_STATE = {install: 'To get notifications, open Week by Week from its icon on the Home Screen (in Safari: Share → Add to Home Screen). The iPhone only allows them there, from iOS 16.4.',
   unsupported: 'This browser can’t show notifications from Week by Week.', blocked: 'Notifications are blocked for Week by Week on this phone. Turn them on in the iPhone’s Settings → Notifications → Week by Week, then come back here.',
   off: 'Off on this phone.', on: 'On for this phone.'};
@@ -5811,7 +5824,7 @@ function ntfBody(){
     ${N.state === 'off' ? `<div class="actions"><button class="btn strong" data-act="ntfOn"${busy}>Turn on for this phone</button></div>` : N.state === 'on' ? `<div class="actions"><button class="btn" data-act="ntfTest"${busy}>Send me a test</button><button class="btn" data-act="ntfOff"${busy}>Turn off</button></div>` : ''}
     <div class="form">${kinds.map(t).join('')}
       ${kinds.some(([k]) => f[k] === 'evening') ? field('ntf', 'digestAt', 'Evening summary at', {type: 'time'}) : ''}
-      <div class="fld"><span class="label">Quiet hours <small>What comes in them waits until they end</small></span>${seg('ntf', 'quiet', [['yes', 'Quiet hours'], ['no', 'None']])}</div>
+      <div class="fld"><span class="label">Quiet hours <small>What comes in them waits until they end${ntfRole() === 'editor' ? '; a red weather warning doesn’t wait' : ''}</small></span>${seg('ntf', 'quiet', [['yes', 'Quiet hours'], ['no', 'None']])}</div>
       ${f.quiet === 'yes' ? `${field('ntf', 'qFrom', 'From', {type: 'time'})}${field('ntf', 'qTo', 'To', {type: 'time'})}` : ''}</div>
     ${formEnd(S.errAt === 'ntf', 'ntfSave', 'Save my choices', busy)}
     <p class="mut fs85">Your own choices, on your own account: nobody else sees or changes them. ${ntfRole() === 'viewer' ? 'The shop, cigarettes and drinks can come together in the evening, with the totals.' : 'Rory chooses his in his own app.'}</p>`;
@@ -6390,7 +6403,7 @@ function todoIncome({t, ws}, add){   // paydays moved by a bank holiday, social 
   for (const who of ['thiago', 'rory'].filter(w => incType(w) === 'welfare')){ const ib = fact('illnessBenefit'), nx = ib.next, inc = incWeekly(who), nm = WHO_INC[who].name;   // social welfare changes that touch our income
     if (nx && pd(nx.from) && inc > 0 && inc < num(nx.v) - .005 && dayDiff(t, pd(nx.from)) <= 21 && dayDiff(pd(nx.from), t) <= 35) add('idle', `Social welfare goes up from ${dlong(pd(nx.from))} (Illness Benefit maximum ${money(ib.v).replace('.00', '')} → ${money(nx.v).replace('.00', '')} a week). When ${nm}’s first new payment lands, change the income in Settings so every transfer follows.`, 'setup', 'Open Settings');
     const cb = fact('christmasBonus'), w = pd(cb.week); if (w && inc > 0 && dayDiff(t, w) <= 21 && dayDiff(w, t) <= 7) add('idle', `Christmas Bonus, week of ${dshort(w)}: Illness Benefit gets it only after 12 months on the payment. If it arrives, log it in Transfers (${nm} → Joint, an extra move) and decide together where it goes.`, 'transfers', 'Transfers'); }
-  if (dayDiff(pd(factsCheckedOn()), t) > 9) add('idle', `Irish rules and rates were last checked on ${dshort(pd(factsCheckedOn()))}. The weekly check may have missed a week: see Settings → Rules.`, 'rules', 'See them');
+  if (dayDiff(pd(factsCheckedOn()), t) > 9) add('idle', `Irish rules and rates were last checked on ${dshort(pd(factsCheckedOn()))}. Claude’s Sunday review may have missed a week: see Settings → Rules.`, 'rules', 'See them');
 }
 function todoWeek({t, ws, wsI, fl}, add, out){   // the week: card charges to log, the money check, the advisor, the plan, the report to Rory
   for (const e of S.cardlog.filter(e => e.type === 'scheduled' && !S.spending.some(x => x.sched === e.id))) out.push({st: 'bad', txt: `${e.note || 'A card charge'} (${money(e.amount)}, on the card ${dshort(pd(e.date))}) isn’t logged as a purchase yet, so Rory’s report doesn’t show it. Say who it’s for, need or want, and whether Rory knew.`, act: 'schLog', id: e.id, btn: 'Log it'});
@@ -6674,7 +6687,7 @@ function factsPanel(){   // the Irish rules and rates the system uses, with wher
   const age = dayDiff(pd(factsCheckedOn()), today()), live = !!(S.facts && S.facts.checkedOn);
   const val = (k, f) => k === 'bankHolidays' ? (() => { const n = nextHolidays(today(), 370)[0]; return n ? `next ${dshort(n.d)}` : ''; })() : k === 'pia' ? `opens ${dshort(pd(f.opens))}` : k === 'christmasBonus' ? `week of ${dshort(pd(f.week))}` : ['illnessBenefit'].includes(k) ? money(f.v).replace('.00', '') : k === 'degiro' ? money(f.v) : `${f.v}${f.unit && f.unit.startsWith('%') ? '%' : f.unit || ''}`;
   return `<section class="panel"><header><h2>Irish rules and rates we use</h2><span class="chip ${age > 9 ? 'warn' : 'ok'}">Checked ${dshort(pd(factsCheckedOn()))}</span></header>
-    <p class="mut fs90">Revenue, Social Welfare, Revolut and DEGIRO. Claude re-checks them every Sunday morning and updates this list; the interest on the emergency fund, the €1M road and the To do list follow on their own.${live ? '' : ' Showing the built-in values until the first weekly check runs.'}</p>
+    <p class="mut fs90">Revenue, Social Welfare, Revolut and DEGIRO. Claude re-checks them every Sunday evening and updates this list; the interest on the emergency fund, the €1M road and the To do list follow on their own.${live ? '' : ' Showing the built-in values until the first weekly check runs.'}</p>
     <div class="facts">${FACT_ORDER.map(k => { const f = fact(k); return `<div class="fact"><div class="fh"><b>${esc(f.label || k)}</b><b>${esc(val(k, f))}</b></div><small>${k === 'bankHolidays' ? `<b>Next 12 months:</b> ${esc(nextHolidays(today(), 365).map(x => `${x.n} ${fWD.format(x.d)} ${dshort(x.d)}`).join(' · '))}. ` : ''}${esc(f.note || '')}${f.next ? ` From ${esc(dlong(pd(f.next.from)))}: ${esc(val(k, {...f, v: f.next.v}))}${k === 'illnessBenefit' ? ' a week' : ''}.` : ''}${f.url ? ` <a href="${esc(f.url)}" target="_blank" rel="noopener">Source</a>` : ''}</small></div>`; }).join('')}</div>
     <p class="mut fs85">General information, not financial or tax advice. For personal advice: a qualified adviser, or MABS for free money advice.</p></section>`;
 }
@@ -7232,13 +7245,7 @@ render();
   appUse('notify').then(ntfLoad);
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; sched(); if (S.ntf) S.ntf.api.state().then(st => { if (S.ntf && st !== S.ntf.state){ S.ntf.state = st; render(); } }).catch(() => {}); });   // back on the screen: drawn again (the day may have changed), and the iPhone's Settings may have too
   const onErr = e => console.warn(e);
-  db.doc('config/settings').onSnapshot(s => { S.settings = s.exists ? {...s.data()} : {}; S.got.settings = true; sched(); }, onErr);
-  db.doc('config/plan').onSnapshot(s => { S.plan = s.exists ? {...s.data()} : {}; S.got.plan = true; sched(); }, onErr);
-  db.doc('config/facts').onSnapshot(s => { S.facts = s.exists ? {...s.data()} : {}; S.got.facts = true; sched(); }, onErr);
-  db.doc('config/energy').onSnapshot(s => { S.energy = s.exists ? {...s.data()} : {}; S.got.energy = true; sched(); }, onErr);
-  db.doc('config/prep').onSnapshot(s => { S.prepCfg = s.exists ? {...s.data()} : {}; S.got.prepCfg = true; sched(); }, onErr);
-  db.doc('config/advice').onSnapshot(s => { S.advice = s.exists ? {...s.data()} : {}; S.got.advice = true; sched(); }, onErr);
-  db.doc('config/health').onSnapshot(s => { S.health = s.exists ? {...s.data()} : {}; S.got.health = true; sched(); }, onErr);
+  for (const [id, key] of Object.entries({settings: 'settings', plan: 'plan', facts: 'facts', energy: 'energy', prep: 'prepCfg', advice: 'advice', health: 'health', weather: 'weather', watch: 'watch'})) db.doc('config/' + id).onSnapshot(s => { S[key] = s.exists ? {...s.data()} : {}; S.got[key] = true; sched(); }, onErr);
   for (const name of DATA_COLLS){
     db.collection(name).onSnapshot(q => {
       const arr = q.docs.map(d => ({id: d.id, ...d.data()}));

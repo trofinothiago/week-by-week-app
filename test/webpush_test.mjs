@@ -3,7 +3,7 @@
 // the VAPID signature and claims, the size limit, and the request the push service receives.
 // usage: node test/webpush_test.mjs
 import crypto from 'node:crypto';
-import ece from 'http_ece';
+import * as ece from 'http_ece';
 import { b64u, newVapid, encrypt, vapidHeader, payload, sendPush } from '../supabase/functions/push/webpush.mjs';
 
 let pass = 0, fail = 0;

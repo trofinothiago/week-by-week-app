@@ -1,0 +1,40 @@
+# Week by Week: every change is tested here before it goes out, and once a week on that week's real dates.
+# Only invented data (test/household.py): our own never leaves the database, and this repository is public.
+name: Check the app
+on:
+  push:
+  schedule:
+    - cron: '20 5 * * 1'   # Monday morning: the calendar moves on (bank holidays, month ends) even when the code doesn't
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  code:
+    name: The database, the sender and the built app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps: &setup
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Tools
+        run: |
+          sudo apt-get install -y -q fonts-inter >/dev/null
+          npm install --no-save --no-audit --no-fund @electric-sql/pglite@0.6.3 @supabase/supabase-js@2.120.1 jspdf@2.5.1 html2canvas@1.4.1 http_ece@1.2.3
+          pip install -q playwright==1.63.0 && python -m playwright install --with-deps chromium
+      - name: Everything
+        run: python test/all.py ${{ github.job }} ${{ matrix.now }}
+  kit:
+    name: The whole kit, ${{ matrix.now }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        now: ['2027-03-12T18:00', '2027-03-22T07:45', today]
+    steps: *setup

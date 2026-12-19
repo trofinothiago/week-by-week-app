@@ -220,7 +220,7 @@ with sync_playwright() as p:
     ev("() => { document.querySelector('#view .preview').closest('details').open = true; }"); check('Week: the folded report opens and draws', 'What we owe' in view() and not any(s in view() for s in BAD))
     tw = ev("() => { const p = [...document.querySelectorAll('#view .panel')].find(x => /Transfers/.test(x.querySelector('h2')?.innerText || '')), d = p && p.querySelector('details'); return {folded: !!d && !d.open && !!d.querySelector('[data-act=wkToggle]'), pay: !!p?.querySelector('[data-act=tab][data-to=pay]')}; }")
     check('Week: the transfer list is folded (Pay confirms them on their day), with a button to Pay', tw['folded'] and tw['pay'], tw)
-    sy = ev("""() => { const keep = S.health; S.health = {...(keep || {}), at: '2026-11-09T07:45:00Z', tests: '150 of 150 checks passed', checks: [{st: 'ok', area: 'Pay', t: 'kit row'}], fixes: [{t: 'kit fix'}],
+    sy = ev(r"""() => { const keep = S.health; S.health = {...(keep || {}), at: '2026-11-09T07:45:00Z', tests: '150 of 150 checks passed', checks: [{st: 'ok', area: 'Pay', t: 'kit row'}], fixes: [{t: 'kit fix'}],
         suggestions: [{id: 'a', title: 'Kit idea one', status: 'proposed'}, {id: 'b', title: 'Kit idea built', status: 'built'}, {id: 'c', title: 'Kit idea three', status: 'proposed'}]};
       S.tab = 'settings'; S.sub.settings = 'health'; render(); const v = document.getElementById('view'), t = v.innerText, ds = [...v.querySelectorAll('details')];
       const r = {one: /1\s*Kit idea one/.test(t), three: /3\s*Kit idea three/.test(t), built: t.includes('Kit idea built'), rowHidden: ds.some(d => !d.open && d.innerHTML.includes('kit row')), newsFolded: ds.some(d => !d.open && /What’s new/.test(d.querySelector('summary').innerText)), selfCheck: t.includes('System health')};
@@ -265,7 +265,7 @@ with sync_playwright() as p:
         const r = {listed: !!it, shown: document.getElementById('view').innerText.includes('Kit card bill')}; if (it){ S.f.chk['p_' + it.id] = true; r.owed = cardOwedFrom('chk', 'card').owed; }
         S.bills = bl; S.f.chk = {date: iso(today())}; render(); return r; }""")
     check('Money check: a bill charged to the card in the last 7 days (Claude) can be ticked as still pending, and counts in what we really owe', cb.get('listed') and cb.get('shown') and abs(cb.get('owed', 0) - 1022.14) < .005, cb)
-    jt = ev("""() => { S.tab = 'today'; S.todayOpen = ''; render(); const J = jointShow(weekStartOf(today())), w = jointWait(J), tileT = document.querySelector('#view .ios-hero .hn').innerText;
+    jt = ev(r"""() => { S.tab = 'today'; S.todayOpen = ''; render(); const J = jointShow(weekStartOf(today())), w = jointWait(J), tileT = document.querySelector('#view .ios-hero .hn').innerText;
         const r = {wait: w, tile: tileT.replace(/\s+/g, ' '), now: J.now, still: J.still, v: J.v}, real = J.now != null, free = v => v < -.005 ? money(-v) + ' short' : money(v) + ' free';
         r.ok = !real ? !tileT.includes('In the Joint now') : tileT.includes('In the Joint now') && tileT.includes(money(J.now)) && (w ? tileT.includes(money(J.after)) && /after payday/.test(tileT) : J.still > .005 ? tileT.includes(free(J.v) + ' after ' + money(J.still) + ' for the shop') : tileT.includes(free(J.v)));
         S.canWrite = false; S.tab = 'week'; render(); const rv = document.getElementById('view').innerText; r.rory = !real || (/in the joint now/i.test(rv) && rv.includes(m0(J.now)) && (w ? /after payday/i.test(rv) : J.still > .005 ? /for the shop/.test(rv) : true)); S.canWrite = true; render(); return r; }""")
@@ -341,6 +341,8 @@ with sync_playwright() as p:
         last = max(h, key=lambda x: x.get('at', ''))
         act('ppUndo', id=it['id'], at=last['at'])
         check(f"Pay: Undo puts {it['name']} back", len(ev(f"() => S.bills.find(b => b.id === '{it['id']}').history || []")) == h0 and any(x['key'] == it['key'] for x in ev("() => payToDo().map(x => ({key: x.key}))")))
+        ev("() => { const k = iso(weekStartOf(today())), x = S.weeks[k] || {}; S.weeks = {...S.weeks, [k]: {...x, transfers: {...x.transfers, vaults: true}, amounts: {}, vaultSplit: {a: 30, b: 17.31}}}; }")
+        check("Pay: “Done this week” shows the Vault amount that really went (the week's split), not today's plan", ev("() => loggedThisWeek().replace(/<[^>]+>/g, ' ')").count('€47.31') == 1)
     step('pay', f_pay)
 
     # ---- 5. a whole week: transfers on payday, card payment, the Sunday money check, delete it ----
@@ -972,6 +974,39 @@ with sync_playwright() as p:
         check('Ready: the backup holds the kit and config/prep', ev("() => { const d = backupData(); return (d.prep || []).length > 0 && !!(d.config.prep || {}).cash; }"))
     step('ready', f_ready)
 
+    # ---- 9c. what looks after the app: Met Éireann's warnings (config/weather) and the morning check (config/watch), both written by the database ----
+    def f_watch():
+        load(NOW); Z = lambda d: d.strftime('%Y-%m-%dT%H:%M:%SZ'); H = lambda h: Z(NOW + datetime.timedelta(hours=h))
+        def wx(lst, at0=0): ev(f"() => {{ S.weather = {{at: '{H(at0)}', alerts: {json.dumps(lst)}}}; render(); }}")
+        W = lambda **o: {**{'id': 'kitwx', 'level': 'orange', 'type': 'Wind', 't': 'Status Orange - Wind warning for Cork, Wexford', 'what': 'Kit very strong winds.\n• Kit fallen trees', 'from': H(5), 'until': H(11), 'issued': H(-1), 'home': True}, **o}
+        ready = lambda: (ev("() => { S.tab = 'plan'; S.sub.plan = 'ready'; render(); }"), view())[1]
+        todo = lambda: ev("() => todoList().map(x => x.txt)"); rep = lambda: ev("() => { const ws = weekStartOf(today()); return reportFull(ws, reportData(ws)).replace(/<[^>]+>/g, ' '); }")
+        wx([]); v = ready()
+        check('Weather: with no warning, Ready says so and names Met Éireann', 'no warning for Wexford. Met Éireann’s own warnings' in v, v[-900:])
+        wx([W()]); v = ready(); fit = ev(PROBE); T = todo()
+        check('Weather: an orange warning for Wexford shows in Met Éireann’s own words, with its times and its source, and fits the phone', all(x in v for x in ['Status Orange - Wind warning for Cork, Wexford', 'Kit very strong winds.', '• Kit fallen trees', 'met.ie', 'Act now']) and not fit, fit[:4])
+        check('Weather: it goes first on the To do list and into Rory’s report, in one short line', T and T[0].startswith('Official warning: Orange wind warning, ') and 'Orange wind warning, ' in rep(), T[:1])
+        wx([W(level='yellow', t='Status Yellow - Wind warning for Wexford')]); v = ready()
+        check('Weather: a yellow one is “keep an eye on it”, never on the To do list', 'Keep an eye on it' in v and not any('wind warning' in t for t in todo()))
+        wx([W(home=False, level='red', t='Status Red - Wind warning for Mayo')]); v = ready()
+        check('Weather: a warning for somewhere else is background only', 'Status Red - Wind warning for Mayo' in v and 'no warning for Wexford' in v and not any('wind warning' in t for t in todo()) and 'wind warning' not in rep())
+        wx([W(until=H(-1), **{'from': H(-6)})])
+        check('Weather: a warning that ended goes by itself', 'Status Orange' not in ready() and not any('wind warning' in t for t in todo()))
+        area = lambda: ev("() => selfCheck().items.filter(x => x.area === 'What looks after the app').map(x => x.t)")
+        def wt(at0, items, saved): ev(f"() => {{ S.watch = {{at: '{H(at0)}', items: {json.dumps(items)}}}; S.advice = {{...S.advice, at: '{H(saved)}'}}; S.facts = {{...S.facts, checkedAt: '{H(saved)}'}}; S.prepCfg = {{...S.prepCfg, checkedAt: '{H(saved)}'}}; render(); }}")
+        wt(-2, [], -20); a0 = area()
+        wt(-2, [{'id': 'sunday', 't': 'Kit the review didn’t save.'}, {'id': 'push', 't': 'Kit 1 notification'}], -20); a1 = area()
+        wt(-2, [{'id': 'sunday', 't': 'Kit the review didn’t save.'}, {'id': 'push', 't': 'Kit 1 notification'}], -1); a2 = area()
+        check('Morning check: nothing wrong says nothing; what it found shows in System; a review saved since then clears its line', a0 == [] and a1 == ['Kit the review didn’t save.', 'Kit 1 notification'] and a2 == ['Kit 1 notification'], [a0, a1, a2])
+        wt(-72, [], -300); a3 = area()
+        check('Morning check: when it stops, the page says so and looks at the Sunday review itself', len(a3) == 2 and 'morning check hasn’t run' in a3[0] and 'the money review, the rules and rates, the preparedness news' in a3[1], a3)
+        ev("() => { S.tab = 'settings'; S.sub.settings = 'health'; render(); }"); v = view(); fit = ev(PROBE)
+        check('System: what looks after the app is listed with when it last ran, and fits the phone', all(x in v for x in ['Every 30 minutes', 'Every morning', 'Every Sunday, 21:57', 'Every change to the app']) and 'Every Monday' not in v and not fit, fit[:4])
+        check('Backup: the weather and the morning check stay out of it (they’re not ours to keep)', ev("() => { const c = backupData().config; return !('weather' in c) && !('watch' in c); }"))
+        ev(f"async () => {{ await S.db.collection('spending').add({{date: '{NOW.date()}', what: 'Kit cash', amount: 5, cat: 'Health', who: 'both', kind: 'need', told: 'before', paidFrom: 'cash'}}); }}"); w()
+        check('Self-check: a purchase paid from the cash at home is a known account', not ev("() => selfCheck().items.some(x => /unknown account/.test(x.t))"))
+    step('watch', f_watch)
+
     # ---- 9d. a bill paid early by hand: it leaves on the day it was paid, once, and Undo takes it back ----
     def f_early():
         load(NOW)
@@ -1013,7 +1048,8 @@ with sync_playwright() as p:
             if a['n'] != b['n'] and x['id'] != 'electricity': bad.append([x['name'], 'counted', a['n'], b['n']])
             if a['mon'] != b['mon'] and x['id'] != 'electricity': bad.append([x['name'], 'its month', a['mon'], b['mon']])
             if abs(a['month'] - b['month']) > .01: bad.append([x['name'], 'this month’s result', a['month'], b['month']])
-            if not b['next'] or b['next'] <= x['due']: bad.append([x['name'], 'still says it’s next', b['next']])
+            if not b['next'] or (a['next'] == x['due'] and b['next'] <= x['due']) or (a['next'] != x['due'] and b['next'] != a['next']):   # one due today is still to be paid when a later one is paid ahead
+                bad.append([x['name'], 'still says it’s next', b['next']])
             at0 = ev(f"() => S.bills.find(b => b.id === {json.dumps(x['id'])}).history.find(h => h.due === '{x['due']}').at"); ev(f"async () => {{ await ppUndo({json.dumps(x['id'])}, '{at0}'); }}"); w(60); c = snap(x)
             if abs(c['pot'] - a['pot']) > .01 or c['n'] != a['n']: bad.append([x['name'], 'Undo', a, c])
         check(f'Paid ahead: {len(L)} bills, each paid tonight: the Bills Pocket goes down now and only once, its month and this month’s result don’t change, the next one is the one after, and Undo takes it back', not bad, bad[:5])
@@ -1069,10 +1105,9 @@ with sync_playwright() as p:
         mon_in = 0 <= (NOW.date() - datetime.date.fromisoformat(R['mon'])).days <= 2   # a direct debit shows in Pay from its day for 3 days
         check('When it’s charged: Pay, the Bills Pocket and “going out” expect it on the next working day, and Pay asks the day it left with one tap (fits the phone)', P['on'] == (R['mon'] if mon_in else None) and P['out'] == [R['mon']] and P['wk'] == [[R['mon'], 10]] and (not mon_in or (len(P['btns']) >= 2 and any('Left' in b for b in P['btns']))) and not pf, [P, pf[:3]])
         # two weekend payments in a row that left on their day teach the bill: it becomes an any-day bill, with one History line
-        L = ev(f"""async () => {{ const s1 = pd('{R['sat']}'), s0 = addDays(s1, -28);
-            await ppSave('b:kitcharge:' + iso(s0), true, iso(s0)); const b1 = S.bills.find(x => x.id === 'kitcharge'), c1 = b1.charge;
-            await ppSave('b:kitcharge:' + iso(s1), true, iso(s1)); const b2 = S.bills.find(x => x.id === 'kitcharge');
-            await new Promise(r => setTimeout(r, 400));
+        L = ev(f"""async () => {{ const s1 = pd('{R['sat']}'), s0 = addDays(s1, -28), drawn = () => new Promise(r => setTimeout(r, 400));   // what was saved reaches the page a moment later
+            await ppSave('b:kitcharge:' + iso(s0), true, iso(s0)); await drawn(); const b1 = S.bills.find(x => x.id === 'kitcharge'), c1 = b1.charge;
+            await ppSave('b:kitcharge:' + iso(s1), true, iso(s1)); await drawn(); const b2 = S.bills.find(x => x.id === 'kitcharge');
             return {{c1, c2: b2.charge, left: (b2.history || []).map(h => [h.due, h.date, h.left]), log: S.changelog.filter(x => /Kit charge: learned/.test(x.text || '')).map(x => [x.text, x.tell]),
               next: billDays(b2, addDays(s1, 28), addDays(s1, 32)).map(o => iso(o.d)), want: iso(addDays(s1, 28))}}; }}"""); w(400)
         check('When it’s charged: two weekend payments in a row that left on their day make it an any-day bill (one History line, nobody told), and the next one is expected on its day', L['c1'] == 'work' and L['c2'] == 'any' and all(h[2] == 'due' for h in L['left']) and len(L['log']) == 1 and not L['log'][0][1] and L['next'] == [L['want']], L)
@@ -1209,7 +1244,7 @@ with sync_playwright() as p:
         m0 = ev("() => [flow().free, pocketStart().v, jointShow(weekStartOf(today())).v]")
         pick('prepWhere', 'GB'); w(400)
         ev("() => { S.tab = 'plan'; S.sub.plan = 'ready'; render(); }"); v = view(); fit = ev(PROBE)
-        away = ev("""() => ({w: (S.prepCfg || {}).where, log: S.changelog.some(x => x.kind === 'ready' && /Where we are: the UK \(set by hand/.test(x.text || '')), mine: prepAlerts().map(a => a.t), todo: todoList().filter(x => /Official warning/.test(x.txt)).map(x => x.txt),
+        away = ev(r"""() => ({w: (S.prepCfg || {}).where, log: S.changelog.some(x => x.kind === 'ready' && /Where we are: the UK \(set by hand/.test(x.text || '')), mine: prepAlerts().map(a => a.t), todo: todoList().filter(x => /Official warning/.test(x.txt)).map(x => x.txt),
             rory: prepAlerts('home').map(a => a.t), heads: headsUp(weekStartOf(today()), reportData(weekStartOf(today())), true).map(x => x.t), m: [flow().free, pocketStart().v, jointShow(weekStartOf(today())).v]})""")
         check('Ready away (the UK, set by hand): its official warning shows and goes on the To do list, a news "act" stays hidden, home warnings stay, and History says so', away['w'] and away['w']['country'] == 'GB' and away['w']['by'] == 'hand' and away['log'] and 'Kit UK warning' in away['mine'] and 'Kit home warning' in away['mine'] and 'Kit UK news act' not in away['mine'] and any('in the UK' in t for t in away['todo']) and 'The UK' in v and '999 or 112' in v and not fit, {k: away[k] for k in ['w', 'mine', 'todo']})
         check('Away from home: Rory’s report keeps the home warnings only, and no money number changes', 'Kit UK warning' not in away['rory'] and 'Kit home warning' in away['rory'] and not any('Kit UK' in t for t in away['heads']) and all(abs(a - b) < .005 for a, b in zip(m0, away['m'])), {'rory': away['rory'], 'm0': m0, 'm': away['m']})
@@ -1504,7 +1539,7 @@ with sync_playwright() as p:
             C = ev("""() => { const r2 = v => v == null ? null : Math.round(v * 100) / 100, t = today(), ws = weekStartOf(t), D = reportData(ws), J = jointShow(ws), cs = cardState(), A = advisor(), Y = yearData(t.getFullYear()), m = monthResult(t), P = planState(), B = balanceSheet();
                 const a = iso(monthStart(t)), z = iso(t), shared = S.spending.filter(x => sharedBuy(x) && x.date >= a && x.date <= z && (!m || x.date >= iso(m.a))).reduce((v, x) => v + num(x.amount), 0), cr = commitReal(monthStart(t));
                 const ess = c => S.spending.filter(x => x.cat === c && x.date >= iso(cr.a) && x.date <= iso(cr.z)).reduce((v, x) => v + num(x.amount), 0);
-                return {joint: [r2(J.now), r2(D.jointW.now), r2(jointNow().v)], card: [r2(cs && cs.bal), r2(D.cardNow), r2(Y.end && Y.end.card), r2(A.bal)], ef: [r2(efEstimate().amount), r2(P && P.ef), r2(Y.end && Y.end.ef)],
+                return {joint: [r2(J.now), r2(D.jointW.now), r2(jointNow().now)], card: [r2(cs && cs.bal), r2(D.cardNow), r2(Y.end && Y.end.card), r2(A.bal)], ef: [r2(efEstimate().amount), r2(P && P.ef), r2(Y.end && Y.end.ef)],
                   monthBuys: [r2(m ? -m.spendSum : 0), r2(shared)], ess: [[r2(cr.g.groceries || 0), r2(ess('Groceries'))], [r2(cr.g.cigarettes || 0), r2(ess('Cigarettes'))], [r2(cr.g.drinks || 0), r2(ess('Drinks'))]], wants: [r2(A.allowance), r2(prepGate().wants)],
                   payIn: [r2(cr.got), r2((m ? m.inSum - m.rows.filter(r => r.kind === 'in' && /not ticked yet/.test(r.name)).reduce((v, r) => v + r.amt, 0) : 0) + cr.g.personal)],
                   yearSum: [r2(Y.months.reduce((v, x) => v + x.net, 0)), r2(Y.net)], short: [num(flow().free) < 0, prepGate().why.some(x => /short/.test(x.s))]}; }""")

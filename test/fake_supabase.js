@@ -15,7 +15,7 @@
   window.__store = new Proxy({}, {get: (_, c) => Object.fromEntries(Object.entries(store[c] || {}).map(([k, v]) => [k, v.data])), ownKeys: () => Object.keys(store), getOwnPropertyDescriptor: () => ({enumerable: true, configurable: true})});
   window.__writes = []; window.__saved = []; window.__calls = [];
   window.__pushDevices = {}; window.__pushPrefs = {}; window.__pushTests = [];
-  const PUSH_DEFAULTS = {buys: 'now', shop: 'evening', moves: 'now', pots: 'now', asks: 'now', decided: 'now', edits: 'now', report: 'now', answers: 'now', digestAt: '21:00', quiet: {from: '23:00', to: '08:00'}};   // as private.push_prefs_of
+  const PUSH_DEFAULTS = {buys: 'now', shop: 'evening', moves: 'now', pots: 'now', asks: 'now', decided: 'now', edits: 'now', report: 'now', answers: 'now', weather: 'now', system: 'now', digestAt: '21:00', quiet: {from: '23:00', to: '08:00'}};   // as private.push_prefs_of
 
   const b64 = o => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
   const unb64 = s => JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/')));
