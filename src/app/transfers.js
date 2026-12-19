@@ -139,19 +139,19 @@ async function stepSave(wsI, id, quick){
   const body = {...cur, amounts: am, transfers: tr, updatedAt: new Date().toISOString()}; delete body.id; stampTicks(cur, body);
   try { await weekSet(wsI, body); await logChange('transfer', `Week of ${weekLabel(pd(wsI))}: ${txt}`); if (S.f.amt) delete S.f.amt[key]; S.payOpen = null; toast('Done'); render(); } catch (e) { writeErr(e); }
 }
+const xRoute = (from, to, col) => `<div class="route"><span>${esc(from)}</span><span><span aria-hidden="true">→</span> <span class="acc c-${col}">${esc(to)}</span></span></div>`;   // where the money leaves, and under it where it goes
 function transfersPanel(ws){
   const fl = flow(), steps = stepsFor(ws), wsI = iso(ws), tr = (S.weeks[wsI] || {}).transfers || {}, am = weekAmounts(wsI), done = steps.filter(x => tr[x.id]).length;
   const list = `<ol class="xsteps">${steps.map(x => `<li class="xstep${tr[x.id] ? ' done' : ''}">
-      <div class="route">${esc(x.from)} <span aria-hidden="true">→</span> <span class="acc c-${x.tc}">${esc(x.to)}</span></div>
+      ${xRoute(x.from, x.to, x.tc)}
       <div class="amt">${(() => { const r = am[x.id], cp = x.id === 'card' ? weekCardPay(wsI) : null; return x.id === 'card' ? (cp ? `${money(cp.amount)}${Math.abs(num(cp.amount) - num(st().cardWeekly)) >= .005 ? `<small class="planned">plan ${money(st().cardWeekly)}</small>` : ''}` : '<span class="mut fs90">Not logged</span>') : x.amount == null ? 'Balance' : r && has(r.a) && Math.abs(num(r.a) - num(r.p)) >= .005 ? `${money(r.a)}<small class="planned">plan ${money(r.p)}</small>` : x.amount > 0 ? money(x.amount) : '<span class="mut fs90">Not set</span>'; })()}</div>
       <div class="when">${esc(x.when)}</div>
-      <label class="chk"><input type="checkbox" data-act="wkToggle" data-w="${wsI}" data-k="${esc(x.id)}"${tr[x.id] ? ' checked' : ''}${S.canWrite ? '' : ' disabled'}> Done</label>
+      <div class="xdone"><label class="chk"><input type="checkbox" data-act="wkToggle" data-w="${wsI}" data-k="${esc(x.id)}"${tr[x.id] ? ' checked' : ''}${S.canWrite ? '' : ' disabled'}> Done</label>${x.amount != null && S.canWrite ? `<label class="realamt">Sent <input id="f_amt_${wsI}_${esc(x.id)}" data-f="amt.${wsI}.${esc(x.id)}" inputmode="decimal" placeholder="${esc(String(x.amount.toFixed(2)))}" value="${esc((S.f.amt || {})[`${wsI}.${x.id}`] ?? (am[x.id] && has(am[x.id].a) ? String(am[x.id].a) : ''))}"></label>` : ''}</div>
       ${x.id === 'card' ? cardPayStep(wsI) : ''}
-      ${x.amount != null && S.canWrite ? `<label class="realamt">Actually sent <input id="f_amt_${wsI}_${esc(x.id)}" data-f="amt.${wsI}.${esc(x.id)}" inputmode="decimal" placeholder="${esc(String(x.amount.toFixed(2)))}" value="${esc((S.f.amt || {})[`${wsI}.${x.id}`] ?? (am[x.id] && has(am[x.id].a) ? String(am[x.id].a) : ''))}"></label>` : ''}
     </li>`).join('')}</ol>`;
   const mv = dueMoves(ws, 27);
-  const moves = mv.length ? `<h3>Money to move before a bill</h3><ul class="xsteps plain">${mv.map(m => `<li class="xstep${moveDone(m) ? ' done' : ''}">
-      <div class="route">${esc(m.from)} <span aria-hidden="true">→</span> <span class="acc c-${m.abroad ? 'personal' : 'bills'}">${esc(m.to)}</span></div>
+  const moves = mv.length ? `<h3>Money to move before a bill</h3><ul class="xsteps nonum">${mv.map(m => `<li class="xstep${moveDone(m) ? ' done' : ''}">
+      ${xRoute(m.from, m.to, m.abroad ? 'personal' : 'bills')}
       <div class="amt">${money(m.amount)}</div>
       <div class="when">Send by ${fWD.format(m.sendBy)} ${dshort(m.sendBy)} · ${esc(m.b.name)} due ${dshort(m.due)}</div>
       <div class="note">${m.toCard ? 'Charged straight to the card: send the Vault money to AIB savings and pay it off the card.' : m.abroad ? `Wise converts it to reais${m.b.brlAmount ? ` (the bill is ${reais(m.b.brlAmount)})` : ''}. Then log it in Money → Transfers.` : 'Move it the day before, so the direct debit finds the money.'}</div>
@@ -159,9 +159,9 @@ function transfersPanel(ws){
   return `<section class="panel"><header><h2><span class="stepn">1</span> Transfers</h2><span class="chip ${done === steps.length ? 'ok' : done ? 'warn' : 'idle'}">${done} of ${steps.length} done</span></header>
     ${fl.jointDay < 0 ? `<div class="banner"><b>The transfers add up to more than comes in</b>, by ${money(-fl.jointDay)} a week. Lower a transfer in Settings.</div>` : ''}
     ${adjPanel(ws)}
-    ${iso(ws) === iso(weekStartOf(today())) && S.canWrite ? `<p class="mut fs90">Each transfer shows up in Pay on its day: confirm it there, with the real amount if it was different.</p><div class="actions"><button class="btn" data-act="tab" data-to="pay">Open Pay</button></div>` : ''}
-    <details><summary>See or change the transfers</summary><div class="mt10">${list}
-    ${S.canWrite ? `<div class="actions"><button class="btn" data-act="amtSave" data-w="${wsI}">Save the real amounts</button><span class="mut fs88">Only if a transfer wasn’t the planned amount. Leave a box empty when it was.</span></div>` : ''}
+    ${iso(ws) === iso(weekStartOf(today())) && S.canWrite ? `<p class="mut fs90">Confirm each transfer in Pay, on its day, with the real amount.</p><div class="actions"><button class="btn" data-act="tab" data-to="pay">Open Pay</button></div>` : ''}
+    <details><summary>See or change the transfers</summary><div class="stack mt4">${list}
+    ${S.canWrite ? `<div class="actions"><button class="btn" data-act="amtSave" data-w="${wsI}">Save the real amounts</button><span class="mut fs85">Only when the amount wasn’t the planned one. Leave the others empty.</span></div>` : ''}
     ${moves}</div></details></section>`;
 }
 /* ---------- moving money between our accounts, by hand ---------- */
@@ -377,7 +377,7 @@ function vTransfersPage(){
     ${movesPanel()}
     <section class="panel"><header><h2>Coming up: money to move before a bill</h2><span class="mut fs85">Next 4 weeks</span></header>
       <p class="mut">Bills saved in a Vault, or paid in Brazil, need one extra move before they are due.</p>
-      ${mv.length ? `<ul class="xsteps plain">${mv.map(m => `<li class="xstep${moveDone(m) ? ' done' : ''}"><div class="route">${esc(m.from)} <span aria-hidden="true">→</span> <span class="acc c-${m.abroad ? 'personal' : 'bills'}">${esc(m.to)}</span></div><div class="amt">${money(m.amount)}</div>
+      ${mv.length ? `<ul class="xsteps nonum">${mv.map(m => `<li class="xstep${moveDone(m) ? ' done' : ''}"><div class="route">${esc(m.from)} <span aria-hidden="true">→</span> <span class="acc c-${m.abroad ? 'personal' : 'bills'}">${esc(m.to)}</span></div><div class="amt">${money(m.amount)}</div>
         <div class="when">Send by ${fWD.format(m.sendBy)} ${dshort(m.sendBy)} · ${esc(m.b.name)} due ${dshort(m.due)}</div>
         <div class="note">${m.toCard ? 'Charged straight to the card: send the Vault money to AIB savings and pay it off the card.' : m.abroad ? `Wise converts it to reais${m.b.brlAmount ? ` (the bill is ${reais(m.b.brlAmount)})` : ''}. Send it 3 days early, then log it below.` : 'Move it the day before, so the direct debit finds the money.'}</div>
         <label class="chk"><input type="checkbox" data-act="wkToggle" data-k="${esc(m.id)}" data-w="${m.w}"${moveDone(m) ? ' checked' : ''}${S.canWrite ? '' : ' disabled'}> Done</label></li>`).join('')}</ul>` : '<p class="mut">Nothing to move in the next four weeks. Bills that come every 2 months or once a year, and bills paid in Brazil, show up here when they are close.</p>'}</section>

@@ -208,16 +208,15 @@ details summary{cursor:pointer;font-weight:600}
 .xsteps{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:x}
 .xstep{counter-increment:x;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 12px;align-items:start;border:1px solid var(--rule);border-radius:10px;padding:12px;background:var(--sheet)}
 .xstep::before{content:counter(x);grid-row:span 4;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--sheet);font:700 .9rem var(--f-mono)}
-.xstep .route{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:600;min-width:0}
+.xstep .route{display:grid;gap:2px;justify-items:start;font-weight:600;min-width:0}
 .xstep .amt{font:600 1.25rem var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
-.xstep .when,.xstep .note,.xstep .chk{grid-column:2/-1}
+.xstep > :nth-child(n+3){grid-column:2/-1}
 .xstep .when{color:var(--muted);font-size:.88rem}
 .xstep .note{font-size:.92rem}
 .xstep.done{border-color:var(--ok);background:var(--ok-t)}
-.xsteps.plain .xstep{grid-template-columns:minmax(0,1fr) auto}
-.xsteps.plain .xstep::before{display:none}
-.xsteps.plain .xstep .when,.xsteps.plain .xstep .note,.xsteps.plain .xstep .chk{grid-column:1/-1}
-@media (max-width:480px){.xstep{grid-template-columns:30px minmax(0,1fr)}.xstep .amt{text-align:left;grid-column:2}}
+.xsteps.nonum .xstep{grid-template-columns:minmax(0,1fr) auto}
+.xsteps.nonum .xstep::before{display:none}
+.xsteps.nonum .xstep > :nth-child(n+3){grid-column:1/-1}
 
 /* ledger rows */
 .ledger{display:grid}
@@ -330,31 +329,30 @@ tfoot td{font-weight:600;background:var(--rule2)}
 .paper .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .paper .panel{padding:12px 14px;gap:8px}
 /* weekly card payments */
-.payacts{margin-top:8px}
-.paidlist{display:grid;gap:4px;font-size:.92rem}
-.paidlist>div{display:grid;grid-template-columns:minmax(0,1fr) auto 52px;gap:10px;align-items:center;padding:4px 0;border-bottom:1px dashed var(--rule)}
-.paidlist>div>span:first-child{color:var(--ok)}
+.payacts{margin-top:12px}
+.paidlist{display:grid}
+.paidlist>div{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 0}
+.paidlist>div>span:first-child,.paidlist>div>span:nth-child(2){color:var(--ok)}.paidlist>div>span:first-child{align-self:start}
+.paidlist small{display:block;color:var(--muted)}.paidlist .linkbtn{margin-left:4px}
 .payclear{border:1px solid var(--ok);border-radius:12px;padding:14px;color:var(--ok)}
-.paynext{font-size:.9rem;margin-top:8px}
-.payextra{margin-top:14px}.payextra summary{cursor:pointer;color:var(--muted);font-size:.92rem}
 .vbox{display:grid;gap:8px;margin:10px 0 14px}
 .vweek{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;border:1px solid var(--rule);border-radius:12px;padding:10px 12px;background:var(--sheet)}
 .vweek .actions{margin:0}
 @media (max-width:600px){.vweek{grid-template-columns:1fr}}
 .paylist{display:grid;gap:8px}
-.payrow{border:1px solid var(--rule);border-radius:12px;padding:10px 12px;background:var(--sheet)}
+.payrow{border:1px solid var(--rule);border-radius:12px;padding:12px;background:var(--sheet)}
 .payrow.open{border-color:var(--ink)}
-.paymain{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center}
-.paymain small{display:block;color:var(--muted);font-size:.82rem;margin-top:2px}
-.payr{text-align:right}.payr .mono{font-weight:700}
-.payform{margin-top:10px;padding-top:10px;border-top:1px dashed var(--rule)}
+.paymain{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline}   /* the name and its amount on one line, the note and when under them */
+.paymain>div{display:contents}.paymain>div:first-child small{grid-area:2/1}.paymain small{color:var(--muted)}
+.payr>*{text-align:right}.payr .mono{font-weight:700;grid-area:1/2}
+.payform{display:grid;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)}
 
-@media (max-width:600px){.gtiles.three{grid-template-columns:1fr}.paymain{grid-template-columns:minmax(0,1fr) auto}.paymain .btn{grid-column:1/-1;justify-self:start}}
-.cardpay{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.88rem}
+@media (max-width:600px){.gtiles.three{grid-template-columns:1fr}}
+.cardpay{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.88rem}
 .cardpay input{width:80px;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:5px 8px;font:inherit;color:var(--ink)}
-.cardpay .btn.on{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
 /* real transfer amounts */
-.xstep .realamt{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted);grid-column:1/-1}
+.xdone{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.xstep .realamt{display:flex;align-items:center;gap:8px;color:var(--muted)}
 .xstep .realamt input{width:110px;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:5px 8px;font:inherit;color:var(--ink)}
 .amt .planned{display:block;font-size:.75rem;font-weight:400;color:var(--muted);text-decoration:line-through}
 .adjbox{border:1px solid var(--warn);background:var(--warn-t);border-radius:10px;padding:12px 14px;display:grid;gap:8px}
@@ -551,7 +549,10 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] .btn{border:0;border-radius:12px;background:var(--accent-t);color:var(--accent);font:600 1rem var(--f-body);min-height:44px;padding:10px 16px;letter-spacing:-.01em}
 [data-look="ios"] .btn.strong{background:var(--accent);color:#fff}
 [data-look="ios"] .btn.danger{background:var(--bad-t);color:var(--bad)}
-[data-look="ios"] .btn.small{min-height:32px;padding:5px 12px;border-radius:999px;font-size:.88rem}
+[data-look="ios"] .btn.small{min-height:32px;padding:5px 12px;border-radius:999px;font-size:var(--fs-note)}
+[data-look="ios"] .btn.small,[data-look="ios"] .linkbtn{position:relative}[data-look="ios"] .btn.small::after,[data-look="ios"] .linkbtn::after{content:"";position:absolute;inset:-7px -4px}[data-look="ios"] .linkbtn::after{inset:-13px -8px}   /* small to the eye, 44 px for the finger */
+[data-look="ios"] .linkbtn{text-decoration:none}
+[data-look="ios"] .actions:has(> .btn.strong) > .btn:not(.small){flex:1 1 auto}   /* next to a main button, the others fill their line too */
 [data-look="ios"] .btn:active{opacity:.6}
 [data-look="ios"] .fld label,[data-look="ios"] .fld .label{font:500 .85rem var(--f-body);color:var(--muted);text-transform:none;letter-spacing:0}
 [data-look="ios"] input:not([type=checkbox]):not([type=radio]),[data-look="ios"] select,[data-look="ios"] textarea{border:0;border-radius:10px;background:var(--fill);font-size:17px;min-height:44px;padding:10px 12px}
@@ -561,6 +562,15 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 
 [data-look="ios"] input[type=checkbox]{accent-color:var(--okf);width:22px;height:22px}
 
+/* a line that opens inside a card: the same look as the cards that open, never the browser's triangle */
+[data-look="ios"] details:not(.fold,.eline,.bfold) > summary:not(.ios-row){display:block;position:relative;padding:12px 24px 12px 0;list-style:none;font:600 var(--fs-text)/20px var(--f-body);color:var(--ink)}
+[data-look="ios"] details:not(.fold,.eline,.bfold) > summary:not(.ios-row)::-webkit-details-marker{display:none}
+[data-look="ios"] details:not(.fold,.eline,.bfold) > summary:not(.ios-row)::after{content:"";position:absolute;right:5px;top:calc(50% - 3px);width:5.5px;height:5.5px;border-top:1.2px solid var(--muted);border-right:1.2px solid var(--muted);opacity:.6;transform:rotate(45deg)}
+[data-look="ios"] details[open]:not(.fold,.eline,.bfold) > summary:not(.ios-row)::after{transform:rotate(135deg)}
+[data-look="ios"] .panel > * + details:not(.eline){border-top:.5px solid var(--rule)}[data-look="ios"] .panel > details + details{margin-top:calc(-1 * var(--col))}
+[data-look="ios"] .panel > details[open]:not(.eline){padding-bottom:var(--col)}
+[data-look="ios"] .panel > * + h3{margin-top:8px}
+[data-look="ios"] textarea{field-sizing:content}
 /* large title and the small bar that appears when scrolling */
 .ios-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top,0px)) 0 var(--gap)}
 .ios-title h1{font:700 var(--fs-title)/44px var(--f-display);letter-spacing:.01em}
@@ -655,6 +665,10 @@ a.ios-row{text-decoration:none}
 .fold > .panel{padding-top:4px}.said{display:none!important}
 .stack > .fold + .fold{margin-top:calc(1px - var(--gap));border-top-left-radius:0;border-top-right-radius:0}
 .stack > .fold:has(+ .fold){border-bottom-left-radius:0;border-bottom-right-radius:0}
+.ios-row.bare{--in:0px;--lead:calc(-1 * var(--col));grid-template-columns:minmax(0,1fr) auto;min-height:44px}.ios-row.bare + .ios-row.bare::before{right:0}   /* a row of choices inside a card */
+/* Week: the dates between the two arrows */
+[data-look="ios"] .weekbar{grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;padding:8px;text-align:center}
+.weekbar b{display:block;font:600 1.0625rem var(--f-display)}.weekbar .back svg{transform:rotate(180deg)}.weekbar button:disabled{opacity:.35;cursor:default}
 /* sheets */
 .ios-sheet{position:fixed;inset:0;z-index:60;display:grid;align-items:end;background:rgba(0,0,0,.32)}
 .ios-sheet .sh{background:var(--bg);border-radius:14px 14px 0 0;max-height:92vh;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px 16px calc(24px + env(safe-area-inset-bottom,0px));width:100%;max-width:720px;justify-self:center}
@@ -684,7 +698,7 @@ body.sheet-open{overflow:hidden}
 [data-look="ios"] .kv{font-size:.95rem}
 [data-look="ios"] .bighead > b{font-size:1.9rem}
 [data-look="ios"] .fld label small,[data-look="ios"] .fld .label small{display:block;font-size:.75rem;font-weight:400;margin-top:1px;line-height:1.3}
-[data-look="ios"] .verdict h3{font-size:1.08rem}
+[data-look="ios"] .verdict h3{font-size:1.08rem;text-wrap:pretty}
 [data-look="ios"] .verdict p{font-size:.94rem}
 @media (max-width:700px){
   [data-look="ios"] .form{grid-template-columns:minmax(0,1fr);gap:12px}
@@ -744,10 +758,11 @@ body.sheet-open{overflow:hidden}
 .dleg{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px 12px;font-size:.9rem;align-items:center;min-width:0;flex:1 1 240px}
 .bsmall:not(:has(.bi)){display:block}
 @media (max-width:700px){
-  .kv{grid-template-columns:fit-content(50%) minmax(0,1fr);gap:6px 12px;align-items:baseline}
+  .kv{grid-template-columns:minmax(0,1fr) fit-content(50%);gap:6px 12px;align-items:baseline}
   .kv span:nth-child(odd) small{display:block;font-size:.78rem}
   .kv span:nth-child(even){overflow-wrap:anywhere}
   .lrow{grid-template-columns:minmax(0,1fr) fit-content(48%);grid-template-areas:"d d" "n a";row-gap:3px}
+  [data-look="ios"] .lrow{padding-left:0;padding-right:0}
   .lrow .d{grid-area:d;font-size:.78rem}
   .lrow .d:empty{display:none}
   .lrow .n{grid-area:n}
@@ -766,19 +781,25 @@ body.sheet-open{overflow:hidden}
   .cycleg span.due::before{background:var(--bad)}
   .cycleg span.due b{color:var(--bad)}
   .gt,.tile{min-width:0;overflow-wrap:anywhere}
+  [data-look="ios"] .panel .gt{padding:0;border-radius:0;background:none}[data-look="ios"] .panel .gtiles{gap:var(--gap)}
+  /* three numbers: one line each, the number on the right */
+  [data-look="ios"] .gtiles.three{grid-template-columns:minmax(0,1fr);gap:var(--col)}[data-look="ios"] .gtiles.three .gt{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px var(--col)}[data-look="ios"] .gtiles.three .gt > b{font-size:1.0625rem}[data-look="ios"] .gtiles.three .gt > :nth-child(n+3){grid-column:1/-1}
   .dleg{column-gap:8px;font-size:.86rem}
   .dleg .dp{min-width:0}
 }
 /* the weekly steps: compact rows */
 [data-look="ios"] .xsteps{gap:8px}
-[data-look="ios"] .xstep{border:0;border-radius:14px;background:var(--fill2);padding:12px 12px 12px 10px;gap:2px 10px}
+[data-look="ios"] .xstep{border:0;border-radius:12px;background:var(--fill2);padding:12px;gap:4px var(--col);grid-template-columns:26px minmax(0,1fr) auto}
+[data-look="ios"] .xstep .chk{min-height:32px}
 [data-look="ios"] .xstep.done{background:var(--ok-t)}
 [data-look="ios"] .xstep::before{width:26px;height:26px;font:600 .8rem var(--f-body);background:var(--accent)}
 [data-look="ios"] .xstep.done::before{background:var(--okf)}
-[data-look="ios"] .xstep .route{font-size:.95rem}
-[data-look="ios"] .xstep .amt{font:700 1.15rem var(--f-display)}
-[data-look="ios"] .xstep .when,[data-look="ios"] .xstep .note{font-size:.8rem}
-[data-look="ios"] .xstep input:not([type=checkbox]){min-height:36px;max-width:130px;padding:6px 10px;font-size:16px}
+[data-look="ios"] .xstep .route{font-size:var(--fs-text)}
+[data-look="ios"] .xstep .amt{font:700 1.0625rem var(--f-display)}
+[data-look="ios"] .xstep .when,[data-look="ios"] .xstep .note,[data-look="ios"] .xstep .realamt,[data-look="ios"] .cardpay{font-size:var(--fs-note)}
+[data-look="ios"] .realamt input:not([type=checkbox]){width:104px;min-height:40px;text-align:right}
+/* what went to the card this week: the usual amounts on one line, another amount under them */
+[data-look="ios"] .cardpay{gap:8px}[data-look="ios"] .cardpay > .mut{flex:1 1 100%}[data-look="ios"] .cardpay .btn[data-v]:not([data-v=""]){flex:1 1 20%}[data-look="ios"] .cardpay input{flex:1 1 40%;width:0}[data-look="ios"] .cardpay .btn{min-height:44px;border-radius:12px;font-size:var(--fs-text)}[data-look="ios"] .cardpay .btn.on{background:var(--accent);color:#fff}
 [data-look="ios"] .acc{font-size:.68rem}
 /* Plan → Ready: kit rows with their buttons under the name */
 .lrow.prow{grid-template-areas:"d d" "n n" "b b"}
@@ -815,7 +836,7 @@ body.sheet-open{overflow:hidden}
 .elist{display:grid;gap:4px}
 .eweek>summary{font-size:.95rem}
 .eweek .eweek{margin-left:16px}
-.eline{border-bottom:1px dashed var(--rule)}
+.eline{border-bottom:.5px solid var(--rule)}
 .eline>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;font:400 .92rem var(--f-body);list-style:none}
 .eline>summary::-webkit-details-marker{display:none}
 .eline[open]>summary{font-weight:600}

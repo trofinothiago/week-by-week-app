@@ -23,11 +23,12 @@ const ICO = {
 };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ''}</svg>`;
 const IOS_TITLES = {today: 'Today', week: 'This week', pay: 'Pay', money: 'Money', plan: 'Plan', settings: 'Settings'};
+const weekPast = () => !!S.reportWeek && S.reportWeek !== iso(weekStartOf(today()));
+const iosName = () => ((SUBS[S.tab] || []).find(x => x[0] === S.sub[S.tab]) || [])[1] || (S.tab === 'week' && weekPast() ? 'Past week' : IOS_TITLES[S.tab] || '');   // the screen's name, for its title and for the small bar that appears when scrolling
 function iosTitle(){
-  const t = today(), sub = S.tab === 'week' ? weekLabel(S.reportWeek ? pd(S.reportWeek) : weekStartOf(t)) : new Intl.DateTimeFormat('en-IE', {weekday: 'long', day: 'numeric', month: 'long'}).format(t);
-  const sec = (SUBS[S.tab] || []).find(x => x[0] === S.sub[S.tab]);
-  if (sec) return `<button type="button" class="ios-back" data-act="hub" data-to="${S.tab}">${ico('chev')}${IOS_TITLES[S.tab]}</button><div class="ios-title sec"><h1>${sec[1]}</h1></div>`;
-  return `<div class="ios-title"><div><h1>${IOS_TITLES[S.tab] || ''}</h1>${SUBS[S.tab] ? '' : `<p>${esc(sub)}</p>`}</div>${S.tab === 'settings' ? '' : `<button type="button" class="ios-iconbtn" data-act="hub" data-to="settings" aria-label="Settings">${ico('gear')}</button>`}</div>`;
+  const sub = SUBS[S.tab] || S.tab === 'week' ? '' : new Intl.DateTimeFormat('en-IE', {weekday: 'long', day: 'numeric', month: 'long'}).format(today());   // Week shows its dates between the two arrows
+  if (SUBS[S.tab] && S.sub[S.tab]) return `<button type="button" class="ios-back" data-act="hub" data-to="${S.tab}">${ico('chev')}${IOS_TITLES[S.tab]}</button><div class="ios-title sec"><h1>${iosName()}</h1></div>`;
+  return `<div class="ios-title"><div><h1>${iosName()}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${S.tab === 'settings' ? '' : `<button type="button" class="ios-iconbtn" data-act="hub" data-to="settings" aria-label="Settings">${ico('gear')}</button>`}</div>`;
 }
 const capital = s => s.replace(/^./, c => c.toUpperCase());
 function todoParts(txt){   // a To do line in two parts: what to do, and the detail under it
@@ -132,7 +133,7 @@ function render(){
   document.documentElement.dataset.look = iosOn ? 'ios' : 'classic';
   keptFresh(); drawing = true;
   { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) { console.error(e); } nb.innerHTML = [['today', 'Today'], ['week', 'Week'], ['pay', 'Pay'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'pay' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); }
-    const nv = document.getElementById('iosnav'); if (nv) nv.textContent = IOS_TITLES[S.tab] || ''; }
+    const nv = document.getElementById('iosnav'); if (nv) nv.textContent = iosName(); }
   try { html += !S.canWrite && !S.noDb ? vRory() : `${iosTitle()}${VIEWS[S.tab]()}${iosSheet()}`; } catch (e) { console.error(e); html += `<div class="banner">Something went wrong drawing this tab: ${esc(e.message)}</div>`; }
   drawing = false;
   $('#view').innerHTML = html;

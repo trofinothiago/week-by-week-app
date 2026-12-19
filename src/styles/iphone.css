@@ -93,7 +93,10 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] .btn{border:0;border-radius:12px;background:var(--accent-t);color:var(--accent);font:600 1rem var(--f-body);min-height:44px;padding:10px 16px;letter-spacing:-.01em}
 [data-look="ios"] .btn.strong{background:var(--accent);color:#fff}
 [data-look="ios"] .btn.danger{background:var(--bad-t);color:var(--bad)}
-[data-look="ios"] .btn.small{min-height:32px;padding:5px 12px;border-radius:999px;font-size:.88rem}
+[data-look="ios"] .btn.small{min-height:32px;padding:5px 12px;border-radius:999px;font-size:var(--fs-note)}
+[data-look="ios"] .btn.small,[data-look="ios"] .linkbtn{position:relative}[data-look="ios"] .btn.small::after,[data-look="ios"] .linkbtn::after{content:"";position:absolute;inset:-7px -4px}[data-look="ios"] .linkbtn::after{inset:-13px -8px}   /* small to the eye, 44 px for the finger */
+[data-look="ios"] .linkbtn{text-decoration:none}
+[data-look="ios"] .actions:has(> .btn.strong) > .btn:not(.small){flex:1 1 auto}   /* next to a main button, the others fill their line too */
 [data-look="ios"] .btn:active{opacity:.6}
 [data-look="ios"] .fld label,[data-look="ios"] .fld .label{font:500 .85rem var(--f-body);color:var(--muted);text-transform:none;letter-spacing:0}
 [data-look="ios"] input:not([type=checkbox]):not([type=radio]),[data-look="ios"] select,[data-look="ios"] textarea{border:0;border-radius:10px;background:var(--fill);font-size:17px;min-height:44px;padding:10px 12px}
@@ -103,6 +106,15 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 
 [data-look="ios"] input[type=checkbox]{accent-color:var(--okf);width:22px;height:22px}
 
+/* a line that opens inside a card: the same look as the cards that open, never the browser's triangle */
+[data-look="ios"] details:not(.fold,.eline,.bfold) > summary:not(.ios-row){display:block;position:relative;padding:12px 24px 12px 0;list-style:none;font:600 var(--fs-text)/20px var(--f-body);color:var(--ink)}
+[data-look="ios"] details:not(.fold,.eline,.bfold) > summary:not(.ios-row)::-webkit-details-marker{display:none}
+[data-look="ios"] details:not(.fold,.eline,.bfold) > summary:not(.ios-row)::after{content:"";position:absolute;right:5px;top:calc(50% - 3px);width:5.5px;height:5.5px;border-top:1.2px solid var(--muted);border-right:1.2px solid var(--muted);opacity:.6;transform:rotate(45deg)}
+[data-look="ios"] details[open]:not(.fold,.eline,.bfold) > summary:not(.ios-row)::after{transform:rotate(135deg)}
+[data-look="ios"] .panel > * + details:not(.eline){border-top:.5px solid var(--rule)}[data-look="ios"] .panel > details + details{margin-top:calc(-1 * var(--col))}
+[data-look="ios"] .panel > details[open]:not(.eline){padding-bottom:var(--col)}
+[data-look="ios"] .panel > * + h3{margin-top:8px}
+[data-look="ios"] textarea{field-sizing:content}
 /* large title and the small bar that appears when scrolling */
 .ios-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top,0px)) 0 var(--gap)}
 .ios-title h1{font:700 var(--fs-title)/44px var(--f-display);letter-spacing:.01em}
@@ -197,6 +209,10 @@ a.ios-row{text-decoration:none}
 .fold > .panel{padding-top:4px}.said{display:none!important}
 .stack > .fold + .fold{margin-top:calc(1px - var(--gap));border-top-left-radius:0;border-top-right-radius:0}
 .stack > .fold:has(+ .fold){border-bottom-left-radius:0;border-bottom-right-radius:0}
+.ios-row.bare{--in:0px;--lead:calc(-1 * var(--col));grid-template-columns:minmax(0,1fr) auto;min-height:44px}.ios-row.bare + .ios-row.bare::before{right:0}   /* a row of choices inside a card */
+/* Week: the dates between the two arrows */
+[data-look="ios"] .weekbar{grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;padding:8px;text-align:center}
+.weekbar b{display:block;font:600 1.0625rem var(--f-display)}.weekbar .back svg{transform:rotate(180deg)}.weekbar button:disabled{opacity:.35;cursor:default}
 /* sheets */
 .ios-sheet{position:fixed;inset:0;z-index:60;display:grid;align-items:end;background:rgba(0,0,0,.32)}
 .ios-sheet .sh{background:var(--bg);border-radius:14px 14px 0 0;max-height:92vh;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px 16px calc(24px + env(safe-area-inset-bottom,0px));width:100%;max-width:720px;justify-self:center}
@@ -226,7 +242,7 @@ body.sheet-open{overflow:hidden}
 [data-look="ios"] .kv{font-size:.95rem}
 [data-look="ios"] .bighead > b{font-size:1.9rem}
 [data-look="ios"] .fld label small,[data-look="ios"] .fld .label small{display:block;font-size:.75rem;font-weight:400;margin-top:1px;line-height:1.3}
-[data-look="ios"] .verdict h3{font-size:1.08rem}
+[data-look="ios"] .verdict h3{font-size:1.08rem;text-wrap:pretty}
 [data-look="ios"] .verdict p{font-size:.94rem}
 @media (max-width:700px){
   [data-look="ios"] .form{grid-template-columns:minmax(0,1fr);gap:12px}
@@ -286,10 +302,11 @@ body.sheet-open{overflow:hidden}
 .dleg{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px 12px;font-size:.9rem;align-items:center;min-width:0;flex:1 1 240px}
 .bsmall:not(:has(.bi)){display:block}
 @media (max-width:700px){
-  .kv{grid-template-columns:fit-content(50%) minmax(0,1fr);gap:6px 12px;align-items:baseline}
+  .kv{grid-template-columns:minmax(0,1fr) fit-content(50%);gap:6px 12px;align-items:baseline}
   .kv span:nth-child(odd) small{display:block;font-size:.78rem}
   .kv span:nth-child(even){overflow-wrap:anywhere}
   .lrow{grid-template-columns:minmax(0,1fr) fit-content(48%);grid-template-areas:"d d" "n a";row-gap:3px}
+  [data-look="ios"] .lrow{padding-left:0;padding-right:0}
   .lrow .d{grid-area:d;font-size:.78rem}
   .lrow .d:empty{display:none}
   .lrow .n{grid-area:n}
@@ -308,19 +325,25 @@ body.sheet-open{overflow:hidden}
   .cycleg span.due::before{background:var(--bad)}
   .cycleg span.due b{color:var(--bad)}
   .gt,.tile{min-width:0;overflow-wrap:anywhere}
+  [data-look="ios"] .panel .gt{padding:0;border-radius:0;background:none}[data-look="ios"] .panel .gtiles{gap:var(--gap)}
+  /* three numbers: one line each, the number on the right */
+  [data-look="ios"] .gtiles.three{grid-template-columns:minmax(0,1fr);gap:var(--col)}[data-look="ios"] .gtiles.three .gt{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px var(--col)}[data-look="ios"] .gtiles.three .gt > b{font-size:1.0625rem}[data-look="ios"] .gtiles.three .gt > :nth-child(n+3){grid-column:1/-1}
   .dleg{column-gap:8px;font-size:.86rem}
   .dleg .dp{min-width:0}
 }
 /* the weekly steps: compact rows */
 [data-look="ios"] .xsteps{gap:8px}
-[data-look="ios"] .xstep{border:0;border-radius:14px;background:var(--fill2);padding:12px 12px 12px 10px;gap:2px 10px}
+[data-look="ios"] .xstep{border:0;border-radius:12px;background:var(--fill2);padding:12px;gap:4px var(--col);grid-template-columns:26px minmax(0,1fr) auto}
+[data-look="ios"] .xstep .chk{min-height:32px}
 [data-look="ios"] .xstep.done{background:var(--ok-t)}
 [data-look="ios"] .xstep::before{width:26px;height:26px;font:600 .8rem var(--f-body);background:var(--accent)}
 [data-look="ios"] .xstep.done::before{background:var(--okf)}
-[data-look="ios"] .xstep .route{font-size:.95rem}
-[data-look="ios"] .xstep .amt{font:700 1.15rem var(--f-display)}
-[data-look="ios"] .xstep .when,[data-look="ios"] .xstep .note{font-size:.8rem}
-[data-look="ios"] .xstep input:not([type=checkbox]){min-height:36px;max-width:130px;padding:6px 10px;font-size:16px}
+[data-look="ios"] .xstep .route{font-size:var(--fs-text)}
+[data-look="ios"] .xstep .amt{font:700 1.0625rem var(--f-display)}
+[data-look="ios"] .xstep .when,[data-look="ios"] .xstep .note,[data-look="ios"] .xstep .realamt,[data-look="ios"] .cardpay{font-size:var(--fs-note)}
+[data-look="ios"] .realamt input:not([type=checkbox]){width:104px;min-height:40px;text-align:right}
+/* what went to the card this week: the usual amounts on one line, another amount under them */
+[data-look="ios"] .cardpay{gap:8px}[data-look="ios"] .cardpay > .mut{flex:1 1 100%}[data-look="ios"] .cardpay .btn[data-v]:not([data-v=""]){flex:1 1 20%}[data-look="ios"] .cardpay input{flex:1 1 40%;width:0}[data-look="ios"] .cardpay .btn{min-height:44px;border-radius:12px;font-size:var(--fs-text)}[data-look="ios"] .cardpay .btn.on{background:var(--accent);color:#fff}
 [data-look="ios"] .acc{font-size:.68rem}
 /* Plan → Ready: kit rows with their buttons under the name */
 .lrow.prow{grid-template-areas:"d d" "n n" "b b"}

@@ -204,16 +204,15 @@ details summary{cursor:pointer;font-weight:600}
 .xsteps{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:x}
 .xstep{counter-increment:x;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 12px;align-items:start;border:1px solid var(--rule);border-radius:10px;padding:12px;background:var(--sheet)}
 .xstep::before{content:counter(x);grid-row:span 4;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--sheet);font:700 .9rem var(--f-mono)}
-.xstep .route{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:600;min-width:0}
+.xstep .route{display:grid;gap:2px;justify-items:start;font-weight:600;min-width:0}
 .xstep .amt{font:600 1.25rem var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
-.xstep .when,.xstep .note,.xstep .chk{grid-column:2/-1}
+.xstep > :nth-child(n+3){grid-column:2/-1}
 .xstep .when{color:var(--muted);font-size:.88rem}
 .xstep .note{font-size:.92rem}
 .xstep.done{border-color:var(--ok);background:var(--ok-t)}
-.xsteps.plain .xstep{grid-template-columns:minmax(0,1fr) auto}
-.xsteps.plain .xstep::before{display:none}
-.xsteps.plain .xstep .when,.xsteps.plain .xstep .note,.xsteps.plain .xstep .chk{grid-column:1/-1}
-@media (max-width:480px){.xstep{grid-template-columns:30px minmax(0,1fr)}.xstep .amt{text-align:left;grid-column:2}}
+.xsteps.nonum .xstep{grid-template-columns:minmax(0,1fr) auto}
+.xsteps.nonum .xstep::before{display:none}
+.xsteps.nonum .xstep > :nth-child(n+3){grid-column:1/-1}
 
 /* ledger rows */
 .ledger{display:grid}

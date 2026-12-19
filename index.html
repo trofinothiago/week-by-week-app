@@ -213,16 +213,15 @@ details summary{cursor:pointer;font-weight:600}
 .xsteps{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:x}
 .xstep{counter-increment:x;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 12px;align-items:start;border:1px solid var(--rule);border-radius:10px;padding:12px;background:var(--sheet)}
 .xstep::before{content:counter(x);grid-row:span 4;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--sheet);font:700 .9rem var(--f-mono)}
-.xstep .route{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:600;min-width:0}
+.xstep .route{display:grid;gap:2px;justify-items:start;font-weight:600;min-width:0}
 .xstep .amt{font:600 1.25rem var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
-.xstep .when,.xstep .note,.xstep .chk{grid-column:2/-1}
+.xstep > :nth-child(n+3){grid-column:2/-1}
 .xstep .when{color:var(--muted);font-size:.88rem}
 .xstep .note{font-size:.92rem}
 .xstep.done{border-color:var(--ok);background:var(--ok-t)}
-.xsteps.plain .xstep{grid-template-columns:minmax(0,1fr) auto}
-.xsteps.plain .xstep::before{display:none}
-.xsteps.plain .xstep .when,.xsteps.plain .xstep .note,.xsteps.plain .xstep .chk{grid-column:1/-1}
-@media (max-width:480px){.xstep{grid-template-columns:30px minmax(0,1fr)}.xstep .amt{text-align:left;grid-column:2}}
+.xsteps.nonum .xstep{grid-template-columns:minmax(0,1fr) auto}
+.xsteps.nonum .xstep::before{display:none}
+.xsteps.nonum .xstep > :nth-child(n+3){grid-column:1/-1}
 
 /* ledger rows */
 .ledger{display:grid}
@@ -335,31 +334,30 @@ tfoot td{font-weight:600;background:var(--rule2)}
 .paper .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .paper .panel{padding:12px 14px;gap:8px}
 /* weekly card payments */
-.payacts{margin-top:8px}
-.paidlist{display:grid;gap:4px;font-size:.92rem}
-.paidlist>div{display:grid;grid-template-columns:minmax(0,1fr) auto 52px;gap:10px;align-items:center;padding:4px 0;border-bottom:1px dashed var(--rule)}
-.paidlist>div>span:first-child{color:var(--ok)}
+.payacts{margin-top:12px}
+.paidlist{display:grid}
+.paidlist>div{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 0}
+.paidlist>div>span:first-child,.paidlist>div>span:nth-child(2){color:var(--ok)}.paidlist>div>span:first-child{align-self:start}
+.paidlist small{display:block;color:var(--muted)}.paidlist .linkbtn{margin-left:4px}
 .payclear{border:1px solid var(--ok);border-radius:12px;padding:14px;color:var(--ok)}
-.paynext{font-size:.9rem;margin-top:8px}
-.payextra{margin-top:14px}.payextra summary{cursor:pointer;color:var(--muted);font-size:.92rem}
 .vbox{display:grid;gap:8px;margin:10px 0 14px}
 .vweek{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;border:1px solid var(--rule);border-radius:12px;padding:10px 12px;background:var(--sheet)}
 .vweek .actions{margin:0}
 @media (max-width:600px){.vweek{grid-template-columns:1fr}}
 .paylist{display:grid;gap:8px}
-.payrow{border:1px solid var(--rule);border-radius:12px;padding:10px 12px;background:var(--sheet)}
+.payrow{border:1px solid var(--rule);border-radius:12px;padding:12px;background:var(--sheet)}
 .payrow.open{border-color:var(--ink)}
-.paymain{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center}
-.paymain small{display:block;color:var(--muted);font-size:.82rem;margin-top:2px}
-.payr{text-align:right}.payr .mono{font-weight:700}
-.payform{margin-top:10px;padding-top:10px;border-top:1px dashed var(--rule)}
+.paymain{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline}   /* the name and its amount on one line, the note and when under them */
+.paymain>div{display:contents}.paymain>div:first-child small{grid-area:2/1}.paymain small{color:var(--muted)}
+.payr>*{text-align:right}.payr .mono{font-weight:700;grid-area:1/2}
+.payform{display:grid;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)}
 
-@media (max-width:600px){.gtiles.three{grid-template-columns:1fr}.paymain{grid-template-columns:minmax(0,1fr) auto}.paymain .btn{grid-column:1/-1;justify-self:start}}
-.cardpay{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.88rem}
+@media (max-width:600px){.gtiles.three{grid-template-columns:1fr}}
+.cardpay{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.88rem}
 .cardpay input{width:80px;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:5px 8px;font:inherit;color:var(--ink)}
-.cardpay .btn.on{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
 /* real transfer amounts */
-.xstep .realamt{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted);grid-column:1/-1}
+.xdone{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.xstep .realamt{display:flex;align-items:center;gap:8px;color:var(--muted)}
 .xstep .realamt input{width:110px;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:5px 8px;font:inherit;color:var(--ink)}
 .amt .planned{display:block;font-size:.75rem;font-weight:400;color:var(--muted);text-decoration:line-through}
 .adjbox{border:1px solid var(--warn);background:var(--warn-t);border-radius:10px;padding:12px 14px;display:grid;gap:8px}
@@ -556,7 +554,10 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] .btn{border:0;border-radius:12px;background:var(--accent-t);color:var(--accent);font:600 1rem var(--f-body);min-height:44px;padding:10px 16px;letter-spacing:-.01em}
 [data-look="ios"] .btn.strong{background:var(--accent);color:#fff}
 [data-look="ios"] .btn.danger{background:var(--bad-t);color:var(--bad)}
-[data-look="ios"] .btn.small{min-height:32px;padding:5px 12px;border-radius:999px;font-size:.88rem}
+[data-look="ios"] .btn.small{min-height:32px;padding:5px 12px;border-radius:999px;font-size:var(--fs-note)}
+[data-look="ios"] .btn.small,[data-look="ios"] .linkbtn{position:relative}[data-look="ios"] .btn.small::after,[data-look="ios"] .linkbtn::after{content:"";position:absolute;inset:-7px -4px}[data-look="ios"] .linkbtn::after{inset:-13px -8px}   /* small to the eye, 44 px for the finger */
+[data-look="ios"] .linkbtn{text-decoration:none}
+[data-look="ios"] .actions:has(> .btn.strong) > .btn:not(.small){flex:1 1 auto}   /* next to a main button, the others fill their line too */
 [data-look="ios"] .btn:active{opacity:.6}
 [data-look="ios"] .fld label,[data-look="ios"] .fld .label{font:500 .85rem var(--f-body);color:var(--muted);text-transform:none;letter-spacing:0}
 [data-look="ios"] input:not([type=checkbox]):not([type=radio]),[data-look="ios"] select,[data-look="ios"] textarea{border:0;border-radius:10px;background:var(--fill);font-size:17px;min-height:44px;padding:10px 12px}
@@ -566,6 +567,15 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 
 [data-look="ios"] input[type=checkbox]{accent-color:var(--okf);width:22px;height:22px}
 
+/* a line that opens inside a card: the same look as the cards that open, never the browser's triangle */
+[data-look="ios"] details:not(.fold,.eline,.bfold) > summary:not(.ios-row){display:block;position:relative;padding:12px 24px 12px 0;list-style:none;font:600 var(--fs-text)/20px var(--f-body);color:var(--ink)}
+[data-look="ios"] details:not(.fold,.eline,.bfold) > summary:not(.ios-row)::-webkit-details-marker{display:none}
+[data-look="ios"] details:not(.fold,.eline,.bfold) > summary:not(.ios-row)::after{content:"";position:absolute;right:5px;top:calc(50% - 3px);width:5.5px;height:5.5px;border-top:1.2px solid var(--muted);border-right:1.2px solid var(--muted);opacity:.6;transform:rotate(45deg)}
+[data-look="ios"] details[open]:not(.fold,.eline,.bfold) > summary:not(.ios-row)::after{transform:rotate(135deg)}
+[data-look="ios"] .panel > * + details:not(.eline){border-top:.5px solid var(--rule)}[data-look="ios"] .panel > details + details{margin-top:calc(-1 * var(--col))}
+[data-look="ios"] .panel > details[open]:not(.eline){padding-bottom:var(--col)}
+[data-look="ios"] .panel > * + h3{margin-top:8px}
+[data-look="ios"] textarea{field-sizing:content}
 /* large title and the small bar that appears when scrolling */
 .ios-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top,0px)) 0 var(--gap)}
 .ios-title h1{font:700 var(--fs-title)/44px var(--f-display);letter-spacing:.01em}
@@ -660,6 +670,10 @@ a.ios-row{text-decoration:none}
 .fold > .panel{padding-top:4px}.said{display:none!important}
 .stack > .fold + .fold{margin-top:calc(1px - var(--gap));border-top-left-radius:0;border-top-right-radius:0}
 .stack > .fold:has(+ .fold){border-bottom-left-radius:0;border-bottom-right-radius:0}
+.ios-row.bare{--in:0px;--lead:calc(-1 * var(--col));grid-template-columns:minmax(0,1fr) auto;min-height:44px}.ios-row.bare + .ios-row.bare::before{right:0}   /* a row of choices inside a card */
+/* Week: the dates between the two arrows */
+[data-look="ios"] .weekbar{grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;padding:8px;text-align:center}
+.weekbar b{display:block;font:600 1.0625rem var(--f-display)}.weekbar .back svg{transform:rotate(180deg)}.weekbar button:disabled{opacity:.35;cursor:default}
 /* sheets */
 .ios-sheet{position:fixed;inset:0;z-index:60;display:grid;align-items:end;background:rgba(0,0,0,.32)}
 .ios-sheet .sh{background:var(--bg);border-radius:14px 14px 0 0;max-height:92vh;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px 16px calc(24px + env(safe-area-inset-bottom,0px));width:100%;max-width:720px;justify-self:center}
@@ -689,7 +703,7 @@ body.sheet-open{overflow:hidden}
 [data-look="ios"] .kv{font-size:.95rem}
 [data-look="ios"] .bighead > b{font-size:1.9rem}
 [data-look="ios"] .fld label small,[data-look="ios"] .fld .label small{display:block;font-size:.75rem;font-weight:400;margin-top:1px;line-height:1.3}
-[data-look="ios"] .verdict h3{font-size:1.08rem}
+[data-look="ios"] .verdict h3{font-size:1.08rem;text-wrap:pretty}
 [data-look="ios"] .verdict p{font-size:.94rem}
 @media (max-width:700px){
   [data-look="ios"] .form{grid-template-columns:minmax(0,1fr);gap:12px}
@@ -749,10 +763,11 @@ body.sheet-open{overflow:hidden}
 .dleg{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px 12px;font-size:.9rem;align-items:center;min-width:0;flex:1 1 240px}
 .bsmall:not(:has(.bi)){display:block}
 @media (max-width:700px){
-  .kv{grid-template-columns:fit-content(50%) minmax(0,1fr);gap:6px 12px;align-items:baseline}
+  .kv{grid-template-columns:minmax(0,1fr) fit-content(50%);gap:6px 12px;align-items:baseline}
   .kv span:nth-child(odd) small{display:block;font-size:.78rem}
   .kv span:nth-child(even){overflow-wrap:anywhere}
   .lrow{grid-template-columns:minmax(0,1fr) fit-content(48%);grid-template-areas:"d d" "n a";row-gap:3px}
+  [data-look="ios"] .lrow{padding-left:0;padding-right:0}
   .lrow .d{grid-area:d;font-size:.78rem}
   .lrow .d:empty{display:none}
   .lrow .n{grid-area:n}
@@ -771,19 +786,25 @@ body.sheet-open{overflow:hidden}
   .cycleg span.due::before{background:var(--bad)}
   .cycleg span.due b{color:var(--bad)}
   .gt,.tile{min-width:0;overflow-wrap:anywhere}
+  [data-look="ios"] .panel .gt{padding:0;border-radius:0;background:none}[data-look="ios"] .panel .gtiles{gap:var(--gap)}
+  /* three numbers: one line each, the number on the right */
+  [data-look="ios"] .gtiles.three{grid-template-columns:minmax(0,1fr);gap:var(--col)}[data-look="ios"] .gtiles.three .gt{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px var(--col)}[data-look="ios"] .gtiles.three .gt > b{font-size:1.0625rem}[data-look="ios"] .gtiles.three .gt > :nth-child(n+3){grid-column:1/-1}
   .dleg{column-gap:8px;font-size:.86rem}
   .dleg .dp{min-width:0}
 }
 /* the weekly steps: compact rows */
 [data-look="ios"] .xsteps{gap:8px}
-[data-look="ios"] .xstep{border:0;border-radius:14px;background:var(--fill2);padding:12px 12px 12px 10px;gap:2px 10px}
+[data-look="ios"] .xstep{border:0;border-radius:12px;background:var(--fill2);padding:12px;gap:4px var(--col);grid-template-columns:26px minmax(0,1fr) auto}
+[data-look="ios"] .xstep .chk{min-height:32px}
 [data-look="ios"] .xstep.done{background:var(--ok-t)}
 [data-look="ios"] .xstep::before{width:26px;height:26px;font:600 .8rem var(--f-body);background:var(--accent)}
 [data-look="ios"] .xstep.done::before{background:var(--okf)}
-[data-look="ios"] .xstep .route{font-size:.95rem}
-[data-look="ios"] .xstep .amt{font:700 1.15rem var(--f-display)}
-[data-look="ios"] .xstep .when,[data-look="ios"] .xstep .note{font-size:.8rem}
-[data-look="ios"] .xstep input:not([type=checkbox]){min-height:36px;max-width:130px;padding:6px 10px;font-size:16px}
+[data-look="ios"] .xstep .route{font-size:var(--fs-text)}
+[data-look="ios"] .xstep .amt{font:700 1.0625rem var(--f-display)}
+[data-look="ios"] .xstep .when,[data-look="ios"] .xstep .note,[data-look="ios"] .xstep .realamt,[data-look="ios"] .cardpay{font-size:var(--fs-note)}
+[data-look="ios"] .realamt input:not([type=checkbox]){width:104px;min-height:40px;text-align:right}
+/* what went to the card this week: the usual amounts on one line, another amount under them */
+[data-look="ios"] .cardpay{gap:8px}[data-look="ios"] .cardpay > .mut{flex:1 1 100%}[data-look="ios"] .cardpay .btn[data-v]:not([data-v=""]){flex:1 1 20%}[data-look="ios"] .cardpay input{flex:1 1 40%;width:0}[data-look="ios"] .cardpay .btn{min-height:44px;border-radius:12px;font-size:var(--fs-text)}[data-look="ios"] .cardpay .btn.on{background:var(--accent);color:#fff}
 [data-look="ios"] .acc{font-size:.68rem}
 /* Plan → Ready: kit rows with their buttons under the name */
 .lrow.prow{grid-template-areas:"d d" "n n" "b b"}
@@ -820,7 +841,7 @@ body.sheet-open{overflow:hidden}
 .elist{display:grid;gap:4px}
 .eweek>summary{font-size:.95rem}
 .eweek .eweek{margin-left:16px}
-.eline{border-bottom:1px dashed var(--rule)}
+.eline{border-bottom:.5px solid var(--rule)}
 .eline>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;font:400 .92rem var(--f-body);list-style:none}
 .eline>summary::-webkit-details-marker{display:none}
 .eline[open]>summary{font-weight:600}
@@ -1448,7 +1469,7 @@ function payEarlyForm(){
   if (!L.length) return '<p class="mut mt8">There’s no bill still to pay.</p>';
   if (!L.some(x => x.key === f.key)){ f.key = L[0].key; f.amount = ''; }
   const it = L.find(x => x.key === f.key);
-  return `<div class="payform"><div class="form">${field('pe', 'key', 'Which bill', {select: L.map(x => [x.key, `${x.name} · ${money(x.amount)} · due ${dshort(x.d)}`])})}${field('pe', 'date', 'Paid on', {type: 'date'})}${field('pe', 'amount', 'Amount paid (€)', {money: true, ph: num(it.amount).toFixed(2)})}${it.b.account === 'nubank' ? field('pe', 'fee', 'Wise fee (€)', {money: true, ph: '1.20', hint: 'In the amount above'}) : ''}</div>
+  return `<div class="payform"><div class="form">${field('pe', 'key', 'Which bill', {select: L.map(x => [x.key, `${x.name} ${money(x.amount)}, ${dshort(x.d)}`])})}${field('pe', 'date', 'Paid on', {type: 'date'})}${field('pe', 'amount', 'Amount paid (€)', {money: true, ph: num(it.amount).toFixed(2)})}${it.b.account === 'nubank' ? field('pe', 'fee', 'Wise fee (€)', {money: true, ph: '1.20', hint: 'In the amount above'}) : ''}</div>
     ${outAsk('pe', 'out', f.date)}
     <p class="mvnote ok">Its money leaves on the day you paid, once, and Pay won’t ask for it on ${dshort(it.d)}. It still counts as ${esc(fMon.format(it.d))}’s bill, so no month closes wrong. If the direct debit is still on, it should take nothing (check the next bill).</p>
     ${formEnd(S.errAt === 'pe', 'payEarly', 'Log it as paid')}</div>`;
@@ -1991,7 +2012,7 @@ function cardPayStep(wsI){
   const p = weekCardPay(wsI), plan = num(st().cardWeekly);
   if (!S.canWrite) return '';
   const f = (S.f.cpay || {})[wsI] ?? '';
-  return `<div class="cardpay"><span class="mut">Paid to the card this week:</span>
+  return `<div class="cardpay"><span class="mut">Paid to the card this week</span>
     ${[20, 50, 100].concat(plan && ![20, 50, 100].includes(plan) ? [plan] : []).map(v => `<button class="btn small${p && num(p.amount) === v ? ' on' : ''}" data-act="cardWk" data-w="${wsI}" data-v="${v}">€${v}</button>`).join('')}
     <input id="f_cpay_${wsI}" data-f="cpay.${wsI}" inputmode="decimal" placeholder="Other" value="${esc(f)}"><button class="btn small" data-act="cardWk" data-w="${wsI}" data-v="">Save</button>
     ${p ? `<button class="linkbtn" data-act="cardWkDel" data-w="${wsI}">Undo</button>` : ''}</div>`;
@@ -3110,19 +3131,19 @@ async function stepSave(wsI, id, quick){
   const body = {...cur, amounts: am, transfers: tr, updatedAt: new Date().toISOString()}; delete body.id; stampTicks(cur, body);
   try { await weekSet(wsI, body); await logChange('transfer', `Week of ${weekLabel(pd(wsI))}: ${txt}`); if (S.f.amt) delete S.f.amt[key]; S.payOpen = null; toast('Done'); render(); } catch (e) { writeErr(e); }
 }
+const xRoute = (from, to, col) => `<div class="route"><span>${esc(from)}</span><span><span aria-hidden="true">→</span> <span class="acc c-${col}">${esc(to)}</span></span></div>`;   // where the money leaves, and under it where it goes
 function transfersPanel(ws){
   const fl = flow(), steps = stepsFor(ws), wsI = iso(ws), tr = (S.weeks[wsI] || {}).transfers || {}, am = weekAmounts(wsI), done = steps.filter(x => tr[x.id]).length;
   const list = `<ol class="xsteps">${steps.map(x => `<li class="xstep${tr[x.id] ? ' done' : ''}">
-      <div class="route">${esc(x.from)} <span aria-hidden="true">→</span> <span class="acc c-${x.tc}">${esc(x.to)}</span></div>
+      ${xRoute(x.from, x.to, x.tc)}
       <div class="amt">${(() => { const r = am[x.id], cp = x.id === 'card' ? weekCardPay(wsI) : null; return x.id === 'card' ? (cp ? `${money(cp.amount)}${Math.abs(num(cp.amount) - num(st().cardWeekly)) >= .005 ? `<small class="planned">plan ${money(st().cardWeekly)}</small>` : ''}` : '<span class="mut fs90">Not logged</span>') : x.amount == null ? 'Balance' : r && has(r.a) && Math.abs(num(r.a) - num(r.p)) >= .005 ? `${money(r.a)}<small class="planned">plan ${money(r.p)}</small>` : x.amount > 0 ? money(x.amount) : '<span class="mut fs90">Not set</span>'; })()}</div>
       <div class="when">${esc(x.when)}</div>
-      <label class="chk"><input type="checkbox" data-act="wkToggle" data-w="${wsI}" data-k="${esc(x.id)}"${tr[x.id] ? ' checked' : ''}${S.canWrite ? '' : ' disabled'}> Done</label>
+      <div class="xdone"><label class="chk"><input type="checkbox" data-act="wkToggle" data-w="${wsI}" data-k="${esc(x.id)}"${tr[x.id] ? ' checked' : ''}${S.canWrite ? '' : ' disabled'}> Done</label>${x.amount != null && S.canWrite ? `<label class="realamt">Sent <input id="f_amt_${wsI}_${esc(x.id)}" data-f="amt.${wsI}.${esc(x.id)}" inputmode="decimal" placeholder="${esc(String(x.amount.toFixed(2)))}" value="${esc((S.f.amt || {})[`${wsI}.${x.id}`] ?? (am[x.id] && has(am[x.id].a) ? String(am[x.id].a) : ''))}"></label>` : ''}</div>
       ${x.id === 'card' ? cardPayStep(wsI) : ''}
-      ${x.amount != null && S.canWrite ? `<label class="realamt">Actually sent <input id="f_amt_${wsI}_${esc(x.id)}" data-f="amt.${wsI}.${esc(x.id)}" inputmode="decimal" placeholder="${esc(String(x.amount.toFixed(2)))}" value="${esc((S.f.amt || {})[`${wsI}.${x.id}`] ?? (am[x.id] && has(am[x.id].a) ? String(am[x.id].a) : ''))}"></label>` : ''}
     </li>`).join('')}</ol>`;
   const mv = dueMoves(ws, 27);
-  const moves = mv.length ? `<h3>Money to move before a bill</h3><ul class="xsteps plain">${mv.map(m => `<li class="xstep${moveDone(m) ? ' done' : ''}">
-      <div class="route">${esc(m.from)} <span aria-hidden="true">→</span> <span class="acc c-${m.abroad ? 'personal' : 'bills'}">${esc(m.to)}</span></div>
+  const moves = mv.length ? `<h3>Money to move before a bill</h3><ul class="xsteps nonum">${mv.map(m => `<li class="xstep${moveDone(m) ? ' done' : ''}">
+      ${xRoute(m.from, m.to, m.abroad ? 'personal' : 'bills')}
       <div class="amt">${money(m.amount)}</div>
       <div class="when">Send by ${fWD.format(m.sendBy)} ${dshort(m.sendBy)} · ${esc(m.b.name)} due ${dshort(m.due)}</div>
       <div class="note">${m.toCard ? 'Charged straight to the card: send the Vault money to AIB savings and pay it off the card.' : m.abroad ? `Wise converts it to reais${m.b.brlAmount ? ` (the bill is ${reais(m.b.brlAmount)})` : ''}. Then log it in Money → Transfers.` : 'Move it the day before, so the direct debit finds the money.'}</div>
@@ -3130,9 +3151,9 @@ function transfersPanel(ws){
   return `<section class="panel"><header><h2><span class="stepn">1</span> Transfers</h2><span class="chip ${done === steps.length ? 'ok' : done ? 'warn' : 'idle'}">${done} of ${steps.length} done</span></header>
     ${fl.jointDay < 0 ? `<div class="banner"><b>The transfers add up to more than comes in</b>, by ${money(-fl.jointDay)} a week. Lower a transfer in Settings.</div>` : ''}
     ${adjPanel(ws)}
-    ${iso(ws) === iso(weekStartOf(today())) && S.canWrite ? `<p class="mut fs90">Each transfer shows up in Pay on its day: confirm it there, with the real amount if it was different.</p><div class="actions"><button class="btn" data-act="tab" data-to="pay">Open Pay</button></div>` : ''}
-    <details><summary>See or change the transfers</summary><div class="mt10">${list}
-    ${S.canWrite ? `<div class="actions"><button class="btn" data-act="amtSave" data-w="${wsI}">Save the real amounts</button><span class="mut fs88">Only if a transfer wasn’t the planned amount. Leave a box empty when it was.</span></div>` : ''}
+    ${iso(ws) === iso(weekStartOf(today())) && S.canWrite ? `<p class="mut fs90">Confirm each transfer in Pay, on its day, with the real amount.</p><div class="actions"><button class="btn" data-act="tab" data-to="pay">Open Pay</button></div>` : ''}
+    <details><summary>See or change the transfers</summary><div class="stack mt4">${list}
+    ${S.canWrite ? `<div class="actions"><button class="btn" data-act="amtSave" data-w="${wsI}">Save the real amounts</button><span class="mut fs85">Only when the amount wasn’t the planned one. Leave the others empty.</span></div>` : ''}
     ${moves}</div></details></section>`;
 }
 /* ---------- moving money between our accounts, by hand ---------- */
@@ -3348,7 +3369,7 @@ function vTransfersPage(){
     ${movesPanel()}
     <section class="panel"><header><h2>Coming up: money to move before a bill</h2><span class="mut fs85">Next 4 weeks</span></header>
       <p class="mut">Bills saved in a Vault, or paid in Brazil, need one extra move before they are due.</p>
-      ${mv.length ? `<ul class="xsteps plain">${mv.map(m => `<li class="xstep${moveDone(m) ? ' done' : ''}"><div class="route">${esc(m.from)} <span aria-hidden="true">→</span> <span class="acc c-${m.abroad ? 'personal' : 'bills'}">${esc(m.to)}</span></div><div class="amt">${money(m.amount)}</div>
+      ${mv.length ? `<ul class="xsteps nonum">${mv.map(m => `<li class="xstep${moveDone(m) ? ' done' : ''}"><div class="route">${esc(m.from)} <span aria-hidden="true">→</span> <span class="acc c-${m.abroad ? 'personal' : 'bills'}">${esc(m.to)}</span></div><div class="amt">${money(m.amount)}</div>
         <div class="when">Send by ${fWD.format(m.sendBy)} ${dshort(m.sendBy)} · ${esc(m.b.name)} due ${dshort(m.due)}</div>
         <div class="note">${m.toCard ? 'Charged straight to the card: send the Vault money to AIB savings and pay it off the card.' : m.abroad ? `Wise converts it to reais${m.b.brlAmount ? ` (the bill is ${reais(m.b.brlAmount)})` : ''}. Send it 3 days early, then log it below.` : 'Move it the day before, so the direct debit finds the money.'}</div>
         <label class="chk"><input type="checkbox" data-act="wkToggle" data-k="${esc(m.id)}" data-w="${m.w}"${moveDone(m) ? ' checked' : ''}${S.canWrite ? '' : ' disabled'}> Done</label></li>`).join('')}</ul>` : '<p class="mut">Nothing to move in the next four weeks. Bills that come every 2 months or once a year, and bills paid in Brazil, show up here when they are close.</p>'}</section>
@@ -3463,23 +3484,23 @@ function payRow(it){
   const t = today(), open = S.payOpen === it.key;
   const auto = ['card', 'step', 'stmt'].includes(it.kind) || (it.kind === 'bill' && autoBill(it.b));
   const when = !it.late ? 'today' : auto ? `since ${fWD.format(it.on)} ${dshort(it.on)}` : `<span class="neg">late · ${fWD.format(it.on)} ${dshort(it.on)}</span>`;
-  if (it.kind === 'step' || it.kind === 'move' || it.kind === 'stmt') return `<div class="payrow${open ? ' open' : ''}"><div class="paymain"><div><b>${esc(it.name)}</b><small>${esc(it.kind === 'step' ? `${it.x.when}. ${it.x.id === 'rory' || it.x.id === 'thiago' ? 'Weekly transfer.' : 'Weekly transfer from the Joint account.'}` : it.kind === 'move' ? `${it.m.b.name} is due ${fWD.format(it.m.due)} ${dshort(it.m.due)}. ${it.m.toCard ? 'Send the Vault money to AIB savings and pay it off the card.' : 'Move it today, so the direct debit finds the money.'}` : `Due today. Paid to the card since the statement of ${dshort(it.c.S)}: ${money(it.paid)}. Check in the AIB app that at least the minimum payment is covered.`)}</small></div><div class="payr"><span class="mono">${it.amount != null ? money(it.amount) : ''}</span><small>${it.kind === 'stmt' && !it.late ? 'due today' : when}</small></div></div>
+  if (it.kind === 'step' || it.kind === 'move' || it.kind === 'stmt') return `<div class="payrow${open ? ' open' : ''}"><div class="paymain"><div><b>${esc(it.kind === 'step' ? shortRoute(it.x.from, it.x.to) : it.kind === 'move' ? shortRoute(it.m.from, it.m.to) : it.name)}</b><small>${esc(it.kind === 'step' ? `${it.x.when}. ${it.x.id === 'rory' || it.x.id === 'thiago' ? 'Weekly transfer.' : 'Weekly transfer from the Joint account.'}` : it.kind === 'move' ? `${it.m.b.name} is due ${fWD.format(it.m.due)} ${dshort(it.m.due)}. ${it.m.toCard ? 'Send the Vault money to AIB savings and pay it off the card.' : 'Move it today, so the direct debit finds the money.'}` : `Due today. Paid to the card since the statement of ${dshort(it.c.S)}: ${money(it.paid)}. Check in the AIB app that at least the minimum payment is covered.`)}</small></div><div class="payr"><span class="mono">${it.amount != null ? money(it.amount) : ''}</span><small>${it.kind === 'stmt' && !it.late ? 'due today' : when}</small></div></div>
     ${S.canWrite ? confirmActs(it) : ''}${open && it.kind === 'step' ? `<div class="payform">${stepForm(iso(it.ws), it.x)}</div>` : ''}</div>`;
   if (it.kind === 'card') return `<div class="payrow"><div class="paymain"><div><b>AIB credit card</b><small>This week’s payment from AIB savings. Pay what you can.</small></div><div class="payr"><span class="mono">${money(it.amount)}</span><small>${when}</small></div></div>${S.canWrite ? `<div class="payform">${cardPayStep(iso(it.ws))}</div>` : ''}</div>`;
   const b = it.b, quick = !b.variable && b.account !== 'nubank';
   return `<div class="payrow${open ? ' open' : ''}"><div class="paymain"><div><b>${esc(b.name)}</b><small>${esc(payHow(it))}</small></div><div class="payr"><span class="mono">${b.variable ? '≈ ' : ''}${money(it.amount)}</span><small>${when}</small></div></div>
-    ${S.canWrite ? `<div class="actions payacts">${quick ? payQuick(it) : ''}<button class="btn small${open ? ' on' : ''}" data-act="payOpen" data-k="${esc(it.key)}">${open ? 'Close' : quick ? 'The amount was different' : b.account === 'nubank' ? 'Log the Wise transfer' : 'Enter the amount on the bill'}</button></div>` : ''}
+    ${S.canWrite ? `<div class="actions payacts">${quick ? payQuick(it) : ''}<button class="btn" data-act="payOpen" data-k="${esc(it.key)}">${open ? 'Close' : quick ? 'The amount was different' : b.account === 'nubank' ? 'Log the Wise transfer' : 'Enter the amount on the bill'}</button></div>` : ''}
     ${open ? `<div class="payform">${payForm(it)}</div>` : ''}</div>`;
 }
 function payQuick(it){   // ✓ Paid; a direct debit or card charge due on a weekend or bank holiday asks the day it left (one tap), so the money check is right and the app learns the bill
-  const k = esc(it.key), nx = nextWorkingDay(it.d), btn = (d, txt) => `<button class="btn small strong" data-act="ppQuick" data-k="${k}" data-v="${iso(d)}">${txt}</button>`;
+  const k = esc(it.key), nx = nextWorkingDay(it.d), btn = (d, txt) => `<button class="btn strong" data-act="ppQuick" data-k="${k}" data-v="${iso(d)}">${txt}</button>`;
   if (!chargeLeft(it.b, it.d, iso(it.d))) return btn(it.on, `✓ Paid ${money(it.amount)}`);
   return btn(it.d, `✓ Left ${fWD.format(it.d)} ${dshort(it.d)}`) + (nx <= today() ? btn(nx, `✓ Left ${fWD.format(nx)} ${dshort(nx)}`) : '');
 }
 function confirmActs(it){
-  if (it.kind === 'step') return `<div class="actions payacts"><button class="btn small strong" data-act="stepDone" data-w="${iso(it.ws)}" data-id="${esc(it.x.id)}">✓ Done, ${money(it.amount)} sent</button><button class="btn small${S.payOpen === it.key ? ' on' : ''}" data-act="payOpen" data-k="${esc(it.key)}">${S.payOpen === it.key ? 'Close' : 'A different amount was sent'}</button></div>`;
-  if (it.kind === 'move') return `<div class="actions payacts"><button class="btn small strong" data-act="tickKey" data-w="${it.m.w}" data-id="${esc(it.m.id)}" data-v="1">✓ Done, ${money(it.amount)} moved</button></div>`;
-  return `<div class="actions payacts"><button class="btn small strong" data-act="tickKey" data-w="${it.w}" data-id="${esc(it.k)}" data-v="1">✓ The minimum is covered</button><button class="btn small" data-act="payOpen" data-k="extra">Paid extra to the card</button></div>`;
+  if (it.kind === 'step') return `<div class="actions payacts"><button class="btn strong" data-act="stepDone" data-w="${iso(it.ws)}" data-id="${esc(it.x.id)}">✓ Done, ${money(it.amount)} sent</button><button class="btn" data-act="payOpen" data-k="${esc(it.key)}">${S.payOpen === it.key ? 'Close' : 'A different amount was sent'}</button></div>`;
+  if (it.kind === 'move') return `<div class="actions payacts"><button class="btn strong" data-act="tickKey" data-w="${it.m.w}" data-id="${esc(it.m.id)}" data-v="1">✓ Done, ${money(it.amount)} moved</button></div>`;
+  return `<div class="actions payacts"><button class="btn strong" data-act="tickKey" data-w="${it.w}" data-id="${esc(it.k)}" data-v="1">✓ The minimum is covered</button><button class="btn" data-act="payOpen" data-k="extra">Paid extra to the card</button></div>`;
 }
 function stepForm(wsI, x){
   const key = `${wsI}.${x.id}`;
@@ -3568,29 +3589,29 @@ function weekColsSVG(hist, C){
   const hi = niceUp(max), y = v => T + (H - T - B) * (1 - v / hi);
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Purchases, bills and card payments per week">
     ${yGrid([0, hi / 2, hi], y, L, W, R, {C, dx: 8, fs: 12, fmt: shortMoney})}
-    ${hist.map((h, i) => { const cx = L + slot * i + slot / 2; return `<g><title>${esc(weekLabel(h.ws))}: purchases ${esc(money(h.spend))}, bills and debts ${esc(money(h.bills))}, card ${esc(money(h.card))}</title>${keys.map(([k, c], j) => { const x0 = cx - 1.5 * bw - 2 + j * (bw + 2), v = h[k], top = y(v); return v > 0 ? `<rect x="${x0.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, y(0) - top).toFixed(1)}" rx="3" fill="${c}"${h.cur ? ' fill-opacity=".6"' : ''}/>` : ''; }).join('')}${monoText(cx.toFixed(1), H - 8, esc(dshort(h.ws)), C.muted, {anchor: 'middle'})}</g>`; }).join('')}
+    ${hist.map((h, i) => { const cx = L + slot * i + slot / 2; return `<g><title>${esc(weekLabel(h.ws))}: purchases ${esc(money(h.spend))}, bills and debts ${esc(money(h.bills))}, card ${esc(money(h.card))}</title>${keys.map(([k, c], j) => { const x0 = cx - 1.5 * bw - 2 + j * (bw + 2), v = h[k], top = y(v); return v > 0 ? `<rect x="${x0.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, y(0) - top).toFixed(1)}" rx="3" fill="${c}"${h.cur ? ' fill-opacity=".6"' : ''}/>` : ''; }).join('')}${narrowScreen() && (n - 1 - i) % 2 ? '' : monoText(cx.toFixed(1), H - 8, esc(dshort(h.ws)), C.muted, {anchor: 'middle'})}</g>`; }).join('')}
   </svg>`;
 }
 function loggedThisWeek(){
   const ws = weekStartOf(today()), rows = [], ed = S.canWrite;
-  S.cardlog.filter(e => e.type === 'payment' && (e.weekly === iso(ws) || (!e.weekly && inWeek(e.date || '', ws)))).forEach(e => rows.push({d: e.date, n: e.weekly ? 'AIB card · weekly payment' : `AIB card · ${e.note || 'extra payment'}`, a: num(e.amount),
+  S.cardlog.filter(e => e.type === 'payment' && (e.weekly === iso(ws) || (!e.weekly && inWeek(e.date || '', ws)))).forEach(e => rows.push({d: e.date, n: 'AIB card', s: e.weekly ? 'weekly payment' : e.note || 'extra payment', a: num(e.amount),
     undo: !ed ? '' : e.weekly ? `<button class="linkbtn" data-act="cardWkDel" data-w="${esc(e.weekly)}">Undo</button>` : `<button class="linkbtn" data-act="cardDel" data-id="${esc(e.id)}">Undo</button>`}));
-  activeBills().forEach(b => (b.history || []).filter(h => pd(h.date) && inWeek(h.date, ws)).forEach(h => rows.push({d: h.date, n: occName(b, pd(h.due || h.date)), a: num(h.amount), wise: b.account === 'nubank',
+  activeBills().forEach(b => (b.history || []).filter(h => pd(h.date) && inWeek(h.date, ws)).forEach(h => rows.push({d: h.date, n: occName(b, pd(h.due || h.date)), a: num(h.amount), s: b.account === 'nubank' ? 'via Wise' : '',
     undo: ed && h.at ? `<button class="linkbtn" data-act="ppUndo" data-id="${esc(b.id)}" data-at="${esc(h.at)}">Undo</button>` : ''})));
-  S.wise.filter(w => inWeek(w.date || '', ws) && !activeBills().some(b => (b.history || []).some(h => h.wiseId === w.id))).forEach(w => rows.push({d: w.date, n: `Wise → Nubank${w.purpose ? ' · ' + w.purpose : ''}`, a: num(w.eur), undo: ''}));
+  S.wise.filter(w => inWeek(w.date || '', ws) && !activeBills().some(b => (b.history || []).some(h => h.wiseId === w.id))).forEach(w => rows.push({d: w.date, n: 'Wise → Nubank', s: w.purpose, a: num(w.eur), undo: ''}));
   { const w = S.weeks[iso(ws)] || {}, tr = w.transfers || {}, at = w.transfersAt || {};
-    for (const x of transferSteps().filter(y => tr[y.id] && y.amount != null && !(['aib', 'card'].includes(y.id) && weekCardPay(iso(ws))))) rows.push({d: (at[x.id] || iso(cardPayday(ws))).slice(0, 10), n: `${x.from} → ${x.to}`, a: stepSent(iso(ws), x), undo: ed ? `<button class="linkbtn" data-act="tickKey" data-w="${iso(ws)}" data-id="${esc(x.id)}" data-v="0">Undo</button>` : ''}); }
-  for (const m of movesIn(ws, addDays(ws, 6))) rows.push({d: m.date, n: `${mvRoute(m)}${m.note ? ` · ${m.note}` : ''} (moved by hand)`, a: num(m.amount), undo: ed ? `<button class="linkbtn" data-act="mvUndo" data-id="${esc(m.id)}">Undo</button>` : ''});
-  for (const m of dueMoves(addDays(ws, -3), 12).filter(m => !m.abroad && inWeek(iso(m.sendBy), ws) && ((S.weeks[m.w] || {}).transfers || {})[m.id])) rows.push({d: iso(m.sendBy), n: `${m.from} → ${m.to} (${m.b.name})`, a: m.amount, undo: ed ? `<button class="linkbtn" data-act="tickKey" data-w="${m.w}" data-id="${esc(m.id)}" data-v="0">Undo</button>` : ''});
+    for (const x of transferSteps().filter(y => tr[y.id] && y.amount != null && !(['aib', 'card'].includes(y.id) && weekCardPay(iso(ws))))) rows.push({d: (at[x.id] || iso(cardPayday(ws))).slice(0, 10), n: shortRoute(x.from, x.to.split(' · ')[0]), s: x.to.split(' · ')[1], a: stepSent(iso(ws), x), undo: ed ? `<button class="linkbtn" data-act="tickKey" data-w="${iso(ws)}" data-id="${esc(x.id)}" data-v="0">Undo</button>` : ''}); }
+  for (const m of movesIn(ws, addDays(ws, 6))) rows.push({d: m.date, n: mvRoute(m), s: `${m.note ? `${m.note} · ` : ''}by hand`, a: num(m.amount), undo: ed ? `<button class="linkbtn" data-act="mvUndo" data-id="${esc(m.id)}">Undo</button>` : ''});
+  for (const m of dueMoves(addDays(ws, -3), 12).filter(m => !m.abroad && inWeek(iso(m.sendBy), ws) && ((S.weeks[m.w] || {}).transfers || {})[m.id])) rows.push({d: iso(m.sendBy), n: shortRoute(m.from, m.to), s: m.b.name, a: m.amount, undo: ed ? `<button class="linkbtn" data-act="tickKey" data-w="${m.w}" data-id="${esc(m.id)}" data-v="0">Undo</button>` : ''});
   if (!rows.length) return '';
   rows.sort((x, y) => x.d.localeCompare(y.d));
-  return `<h3>Done this week</h3><div class="paidlist">${rows.map(r => `<div><span>✓ ${esc(dshort(pd(r.d)))} · ${esc(r.n)}${r.wise ? ' (via Wise)' : ''}</span><span class="mono">${money(r.a)}</span><span>${r.undo}</span></div>`).join('')}</div>`;
+  return `<h3>Done this week</h3><div class="paidlist">${rows.map(r => `<div><span>✓</span><span>${esc(r.n)}<small>${esc(dshort(pd(r.d)))}${r.s ? ` · ${esc(r.s)}` : ''}</small></span><span class="mono">${money(r.a)}</span><span>${r.undo}</span></div>`).join('')}</div>`;
 }
 function vPay(){
   const t = today(), C = RC_LIVE, all = payNow(), todo = all.filter(x => !x.logged), nx = payNext();
   const extraOpen = S.payOpen === 'extra';
   const extra = S.canWrite ? `<details class="payextra"${extraOpen || S.payOpen === 'early' ? ' open' : ''}><summary>Paid something that isn’t listed here?</summary>
-      <div class="actions mt8"><button class="btn small${extraOpen ? ' on' : ''}" data-act="payOpen" data-k="extra">Extra payment to the card</button><button class="btn small" data-act="todayOpen" data-v="log">It was a purchase</button><button class="btn small" data-act="goMove">I moved money between accounts</button><button class="btn small${S.payOpen === 'early' ? ' on' : ''}" data-act="payOpen" data-k="early">A bill, paid early</button></div>${S.payOpen === 'early' ? payEarlyForm() : ''}
+      ${[['payOpen" data-k="extra', 'Extra payment to the card'], ['todayOpen" data-v="log', 'It was a purchase'], ['goMove', 'I moved money between accounts'], ['payOpen" data-k="early', 'A bill, paid early']].map(([act, l]) => `<button type="button" class="ios-row bare" data-act="${act}"><span class="txt">${l}</span><span class="end">${ico('chev')}</span></button>`).join('')}${S.payOpen === 'early' ? payEarlyForm() : ''}
       ${extraOpen ? `<div class="payform"><div class="form">${field('pay', 'amount', 'Extra payment to the card (€)', {money: true, ph: '400'})}${field('pay', 'date', 'Date', {type: 'date'})}${field('pay', 'note', 'What was it', {ph: 'Money from a sale'})}</div>${errLine(!String(S.errAt || '').startsWith('pp'))}<div class="actions"><button class="btn strong" data-act="cardPay" data-type="payment">Log extra payment</button></div></div>` : ''}</details>` : '';
   const A = weekAvgs(), cur = A.hist[A.hist.length - 1] || {spend: 0, bills: 0, card: 0}, vs = (now, avg) => A.partial ? '' : avg > 0 ? `<span class="${now > avg * 1.1 ? 'neg' : now < avg * .9 ? 'pos' : 'mut'}">${now > avg ? '▲' : '▼'} ${money(Math.abs(now - avg)).replace('.00', '')} vs average</span>` : '<span class="mut">no average yet</span>';
   const avgPanel = `<section class="panel"><header><h2>Our weekly averages</h2><span class="mut fs85">${A.partial ? 'From this week only. Averages settle after a few weeks.' : `Average of the last ${A.n} full week${A.n === 1 ? '' : 's'}`}</span></header>
@@ -3601,9 +3622,9 @@ function vPay(){
     ${A.hist.length >= 2 ? `<div class="chartwrap">${weekColsSVG(A.hist, C)}</div>
     <div class="ckey"><span><i class="sw" style="background:${C.s1}"></i>Purchases</span><span><i class="sw" style="background:${C.s2}"></i>Bills and debts</span><span><i class="sw" style="background:${C.s3}"></i>Card payments</span><span class="mut">Faded: this week so far</span></div>` : ''}
     <h3>Purchases per week, by category</h3>${hbarsHTML(Object.entries(A.cats).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => ({label: k, v, c: C.s1})), {empty: 'No purchases yet.'})}</section>`;
-  const nextLine = nx.length ? `<p class="mut paynext">Next: ${nx.map(x => esc(x.name)).join(', ')} · ${dayDiff(t, nx[0].on) === 1 ? 'tomorrow' : `${fWD.format(nx[0].on)} ${dshort(nx[0].on)}`}. It shows up here on that day.</p>` : '';
+  const nextLine = nx.length ? `<p class="mut paynext">Next: ${nx.map(x => esc(x.name)).join(', ')} · ${dayDiff(t, nx[0].on) === 1 ? 'tomorrow' : `${fWD.format(nx[0].on)} ${dshort(nx[0].on)}`}</p>` : '';
   return `<div class="stack">
-    <section class="panel"><header><h2>To do today</h2><span class="mut fs85">Payments and transfers only show up here on their day</span></header>
+    <section class="panel"><header><h2>To do today</h2><span class="mut fs85">Each thing shows on its day</span></header>
       ${todo.length ? `<div class="paylist">${todo.map(payRow).join('')}</div>` : `<div class="payclear"><b>✓ Nothing to pay or move today.</b></div>`}
       ${nextLine}
       ${loggedThisWeek()}
@@ -3659,7 +3680,7 @@ async function chkSave(){
 function checkFormPanel(ws){
   const isCur = iso(ws) === iso(weekStartOf(today()));
   const ck = sortedChecks().filter(c => inWeek(c.date, ws)).pop(), r = ck ? recFor(ck.id) : null;
-  if (!isCur) return `<section class="panel"><header><h2><span class="stepn">2</span> Money check</h2></header>${ck ? `<p>Done on ${dlong(pd(ck.date))}: net position <b class="mono">${money(checkNet(ck))}</b>.</p>${r ? recHTML(r, {rows: true}) : ''}` : '<p class="mut">No money check that week.</p>'}${checksList()}</section>`;
+  if (!isCur) return `<section class="panel"><header><h2><span class="stepn">2</span> Money check</h2><span class="chip ${ck ? 'ok' : 'idle'}">${ck ? `✓ Done ${dshort(pd(ck.date))}` : 'Not done'}</span></header>${ck ? `<p>Done on ${dlong(pd(ck.date))}: net position <b class="mono">${money(checkNet(ck))}</b>.</p>${r ? recHTML(r, {rows: true}) : ''}` : '<p class="mut">No money check that week.</p>'}${checksList()}</section>`;
   const f = S.f.chk, typed = CHK_KEYS.some(k => has(f[k]));
   const form = S.canWrite ? `<p class="mut">Open Revolut and the AIB app and copy the balances. Fill every box: that’s how the system checks every euro is accounted for.</p>
     <div class="form">${field('chk', 'date', 'Date', {type:'date'})}${field('chk', 'joint', 'Joint account (€)', {money:true, ph:'240.00', hint:'Main balance'})}${field('chk', 'bills', 'Bills Pocket (€)', {money:true, ph:'410.00'})}${field('chk', 'vaults', 'All bill Vaults (€)', {money:true, ph:'190.00'})}${field('chk', 'ef', 'Emergency fund (€)', {money:true, ph:'0.00', hint: efAer() > 0 ? 'Savings balance, interest included' : ''})}${field('chk', 'aib', 'AIB savings (€)', {money:true, ph:'100.00'})}${field('chk', 'card', 'AIB card: balance in the app (€)', {money:true, ph:'2038.02', hint:'The big number on the card screen'})}${enOn() ? field('chk', 'kwh', 'Electricity: kWh so far', {money:true, ph: '29.01', hint: 'Optional · Energia app, up to yesterday'}) : ''}</div>
@@ -3738,21 +3759,21 @@ function recHTML(r, opts = {}){
   const stt = recState(r), line = (l, v, b) => `<span>${b ? `<b>${l}</b>` : l}</span><span>${b ? `<b>${v}</b>` : v}</span>`;
   const sgn = v => `${v < 0 ? '−' : '+'}${money(Math.abs(v))}`;
   return `<div class="verdict ${stt}"><h3>${stt === 'ok' ? '✓ ' : stt === 'bad' ? '✕ ' : '! '}${esc(recHeadline(r))}</h3>
-    ${!r.ok ? `<p>${r.gap < 0 ? 'Usually a purchase that wasn’t logged, a Wise transfer that wasn’t logged, or a bill that cost more than its entry.' : 'Usually a refund or money in that wasn’t logged, or a bill that hasn’t gone out yet.'}</p>` : ''}
+    ${!r.ok && !r.note ? `<p>${r.gap < 0 ? 'Usually a purchase that wasn’t logged, a Wise transfer that wasn’t logged, or a bill that cost more than its entry.' : 'Usually a refund or money in that wasn’t logged, or a bill that hasn’t gone out yet.'}</p>` : ''}
     ${r.note ? `<p><b>Explained:</b> ${esc(r.note)}</p>` : ''}</div>
-    <div class="kv">${line('Money in (paydays, refunds, money added)', sgn(r.inSum))}${line('Bills, debts, Wise, card interest', sgn(r.billSum))}${line('Logged purchases (Joint and card)', sgn(r.spendSum))}${r.outSum ? line('Moved to a personal account', sgn(r.outSum)) : ''}${r.cashSum ? line('Taken out as cash at home', sgn(r.cashSum)) : ''}${line('Expected change', sgn(r.expected), true)}${line('Real change in the accounts', sgn(r.actual), true)}${line('Difference', sgn(r.gap), true)}</div>
-    ${opts.rows ? `<details><summary class="mut fs90">See every item counted</summary><div class="ledger">${r.rows.slice().sort((x, y) => (x.d || r.z) - (y.d || r.z)).map(x => `<div class="lrow"><span class="d">${x.d ? dshort(x.d) : '—'}</span><span class="n">${esc(x.name)} <small>${x.kind === 'in' ? 'money in' : x.kind === 'spend' ? 'logged purchase' : x.kind === 'out' ? 'moved out' : 'bill or debt'}</small></span><span class="a">${sgn(x.amt)}</span></div>`).join('')}</div></details>` : ''}`;
+    <div class="kv">${line('Money in<small>Paydays, refunds, money added</small>', sgn(r.inSum))}${line('Bills and debts<small>Wise and card interest too</small>', sgn(r.billSum))}${line('Logged purchases<small>From the Joint and the card</small>', sgn(r.spendSum))}${r.outSum ? line('Moved to a personal account', sgn(r.outSum)) : ''}${r.cashSum ? line('Taken out as cash at home', sgn(r.cashSum)) : ''}${line('Expected change', sgn(r.expected), true)}${line('Real change', sgn(r.actual), true)}${line('Difference', sgn(r.gap), true)}</div>
+    ${opts.rows ? `<details><summary class="mut fs90">See every item counted</summary><div class="ledger">${r.rows.slice().sort((x, y) => (x.d || r.z) - (y.d || r.z)).map(x => `<div class="lrow"><span class="d"></span><span class="n">${esc(x.name)} <small>${x.d ? `${dshort(x.d)} · ` : ''}${x.kind === 'in' ? 'money in' : x.kind === 'spend' ? 'logged purchase' : x.kind === 'out' ? 'moved out' : 'bill or debt'}</small></span><span class="a">${sgn(x.amt)}</span></div>`).join('')}</div></details>` : ''}`;
 }
 function vRecon(){
   const r = latestRec(), cs = sortedChecks(), last = cs[cs.length - 1];
-  const head = `<section class="panel"><header><h2>Does the money add up?</h2><span class="mut fs85">Compares two money checks with everything logged in between</span></header>`;
+  const head = `<section class="panel"><header><h2>Does the money add up?</h2><span class="mut fs85">The last two checks against what was logged</span></header>`;
   if (!r) return `${head}<p class="mut">${last && !chkComplete(last) ? 'The last money check has empty boxes. Fill every box, including the emergency fund if you have one, so the system can check that every euro is accounted for.' : 'From the second complete money check on, the system works out what the accounts should hold and compares it with what they really hold. If money left without being logged, it shows here and in Rory’s report.'}</p></section>`;
   const f = (S.f.gap || {})[r.c1.id] ?? '';
-  const act = !r.ok && S.canWrite ? `<div class="actions">${r.gap < 0 ? `<button class="btn strong" data-act="gapLog" data-id="${esc(r.c1.id)}">It was a purchase: log ${money(-r.gap)}</button><button class="btn" data-act="gapUnk" data-id="${esc(r.c1.id)}">We can’t explain it: log as unexplained</button>` : ''}</div>
+  const act = !r.ok && S.canWrite ? `<div class="actions">${r.gap < 0 ? `<button class="btn strong" data-act="gapLog" data-id="${esc(r.c1.id)}">It was a purchase: log ${money(-r.gap)}</button><button class="btn" data-act="gapUnk" data-id="${esc(r.c1.id)}">Log it as unexplained</button>` : ''}</div>
     <div class="fld"><label for="f_gap_${esc(r.c1.id)}">${r.note ? 'Change the explanation' : 'Or explain it'} <small>Rory sees this next to the difference in the report</small></label><textarea id="f_gap_${esc(r.c1.id)}" data-f="gap.${esc(r.c1.id)}" placeholder="The electricity bill was €12 more than usual.">${esc(f || r.note)}</textarea></div>
     <div class="actions"><button class="btn" data-act="gapNote" data-id="${esc(r.c1.id)}">Save explanation</button></div>` : '';
   return `${head}${recHTML(r, {rows: true})}${act}
-    <p class="mut fs85">Counted as money in: each payday’s transfer to the Joint account, refunds, money moved in from outside and the savings interest (estimated). Counted as money out: bills, loans, Klarna, Wise transfers, card interest (the real amount from the statement once it’s typed in Money → Debts, an estimate until then; counted the day after the statement date, when AIB adds it), every purchase logged from the Joint account or the card, and money moved to a personal account. Moves between our own accounts don’t count. Differences under ${money(r.tol)} are ignored.</p></section>`;
+    <details><summary>How it’s counted</summary><p class="mut fs85">Counted as money in: each payday’s transfer to the Joint account, refunds, money moved in from outside and the savings interest (estimated). Counted as money out: bills, loans, Klarna, Wise transfers, card interest (the real amount from the statement once it’s typed in Money → Debts, an estimate until then; counted the day after the statement date, when AIB adds it), every purchase logged from the Joint account or the card, and money moved to a personal account. Moves between our own accounts don’t count. Differences under ${money(r.tol)} are ignored.</p></details></section>`;
 }
 async function gapAction(a, b){
   const r = recFor(b.dataset.id); if (!r) return;
@@ -6710,7 +6731,7 @@ function todoIncome({t, ws}, add){   // paydays moved by a bank holiday, social 
   if (dayDiff(pd(factsCheckedOn()), t) > 9) add('idle', `Irish rules and rates were last checked on ${dshort(pd(factsCheckedOn()))}. Claude’s Sunday review may have missed a week: see Settings → Rules.`, 'rules', 'See them');
 }
 function todoWeek({t, ws, wsI, fl}, add, out){   // the week: card charges to log, the money check, the advisor, the plan, the report to Rory
-  for (const e of S.cardlog.filter(e => e.type === 'scheduled' && !S.spending.some(x => x.sched === e.id))) out.push({st: 'bad', txt: `${e.note || 'A card charge'} (${money(e.amount)}, on the card ${dshort(pd(e.date))}) isn’t logged as a purchase yet, so Rory’s report doesn’t show it. Say who it’s for, need or want, and whether Rory knew.`, act: 'schLog', id: e.id, btn: 'Log it'});
+  for (const e of S.cardlog.filter(e => e.type === 'scheduled' && !S.spending.some(x => x.sched === e.id))) out.push({st: 'bad', txt: `Log ${e.note || 'a card charge'} as a purchase: ${money(e.amount)}, on the card ${dshort(pd(e.date))}. Rory’s report doesn’t show it yet. Say who it’s for, need or want, and whether Rory knew.`, act: 'schLog', id: e.id, btn: 'Log it'});
   const lastChk = sortedChecks().pop();
   if (fl.configured && (!lastChk || pd(lastChk.date) < ws)) add('idle', 'This week’s money check: copy 6 balances, 2 minutes.', 'week', 'Do it');
   { const AD = fl.configured ? advisor() : null;   // the advisor's week: tighten, Sunday's sweep, wishlist answers
@@ -6727,18 +6748,15 @@ function todoWeek({t, ws, wsI, fl}, add, out){   // the week: card charges to lo
 /* ---------- Week ---------- */
 function vWeek(){
   const cur = weekStartOf(today()), ws = S.reportWeek ? pd(S.reportWeek) : cur, isCur = iso(ws) === iso(cur), fl = flow(), wsI = iso(ws), wk = S.weeks[wsI] || {};
-  const steps = stepsFor(ws), tr = wk.transfers || {}, nDone = steps.filter(x => tr[x.id]).length, ck = sortedChecks().filter(c => inWeek(c.date, ws)).pop();
-  const stepChip = (n, l, ok, part) => `<span class="chip ${ok ? 'ok' : part ? 'warn' : 'idle'}">${ok ? '✓' : n} ${l}</span>`;
-  const head = `<section class="panel"><header><div class="weeknav"><button class="btn small" data-act="wkPrev" aria-label="Previous week">←</button><b>${weekLabel(ws)}</b><button class="btn small" data-act="wkNext" aria-label="Next week"${isCur ? ' disabled' : ''}>→</button>${isCur ? '' : '<button class="linkbtn" data-act="wkNow">This week</button>'}</div></header>
-    <div class="actions">${stepChip(1, `Transfers ${nDone} of ${steps.length}`, steps.length && nDone === steps.length, nDone)}${stepChip(2, 'Money check', !!ck)}${stepChip(3, 'Report to Rory', !!wk.sent)}</div></section>`;
+  const head = `<section class="panel weekbar"><button type="button" class="ios-iconbtn back" data-act="wkPrev" aria-label="Previous week">${ico('chev')}</button><span><b>${weekLabel(ws)}</b>${isCur ? '' : '<button type="button" class="linkbtn" data-act="wkNow">Back to this week</button>'}</span><button type="button" class="ios-iconbtn" data-act="wkNext" aria-label="Next week"${isCur ? ' disabled' : ''}>${ico('chev')}</button></section>`;   // each step's state is on its own line below
   if (!fl.configured) return `<div class="stack">${head}<section class="panel">${emptyBox('Add both incomes and the weekly transfers in Settings first.', 'goSetup', 'Open Settings')}</section></div>`;
   const D = reportData(ws);
   const note = S.canWrite ? `<div class="fld"><label for="f_note_${wsI}">Note for Rory <small>Shown on page 1. Keep it short.</small></label><textarea id="f_note_${wsI}" data-f="note.${wsI}" placeholder="Anything Rory should know this week, in your own words.">${esc(S.f.note[wsI] ?? wk.note ?? '')}</textarea></div><div class="actions"><button class="btn" data-act="wkNote">Save note</button></div>` : (wk.note ? `<p class="prewrap">${esc(wk.note)}</p>` : '');
-  const report = `<section class="panel"><header><h2><span class="stepn">3</span> Report for Rory</h2>${wk.sent ? `<span class="chip ok">✓ Sent ${dshort(pd(wk.sent))}</span>` : S.canWrite ? '<button class="btn small" data-act="wkSent">Mark as sent</button>' : ''}</header>
+  const report = `<section class="panel"><header><h2><span class="stepn">3</span> Report for Rory</h2>${wk.sent ? `<span class="chip ok">✓ Sent ${dshort(pd(wk.sent))}</span>` : `<span class="chip idle">Not sent yet</span>${S.canWrite ? '<button class="btn small" data-act="wkSent">Mark as sent</button>' : ''}`}</header>
     ${note}
     <div class="actions"><button class="btn strong" data-act="pdf"${S.busy ? ' disabled' : ''}>${S.busy ? 'Making the PDF…' : 'Download PDF for Rory'}</button></div>
     <details><summary>See the report as Rory sees it</summary><div class="preview mt10">${reportFull(ws, D)}</div></details>
-    <details><summary>All the detail behind it (for you, not in the PDF)</summary><div class="mt10">${reportBackstage(ws, false, D, true)}</div></details></section>`;
+    <details><summary>All the detail, only for you</summary><div class="nest">${reportBackstage(ws, false, D, true)}</div></details></section>`;
   return `<div class="stack">${head}${transfersPanel(ws)}${checkFormPanel(ws)}${report}</div>`;
 }
 /* ==== Settings: setup, rules, system health, backup, notifications, History ==== */
@@ -7098,11 +7116,12 @@ const ICO = {
 };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ''}</svg>`;
 const IOS_TITLES = {today: 'Today', week: 'This week', pay: 'Pay', money: 'Money', plan: 'Plan', settings: 'Settings'};
+const weekPast = () => !!S.reportWeek && S.reportWeek !== iso(weekStartOf(today()));
+const iosName = () => ((SUBS[S.tab] || []).find(x => x[0] === S.sub[S.tab]) || [])[1] || (S.tab === 'week' && weekPast() ? 'Past week' : IOS_TITLES[S.tab] || '');   // the screen's name, for its title and for the small bar that appears when scrolling
 function iosTitle(){
-  const t = today(), sub = S.tab === 'week' ? weekLabel(S.reportWeek ? pd(S.reportWeek) : weekStartOf(t)) : new Intl.DateTimeFormat('en-IE', {weekday: 'long', day: 'numeric', month: 'long'}).format(t);
-  const sec = (SUBS[S.tab] || []).find(x => x[0] === S.sub[S.tab]);
-  if (sec) return `<button type="button" class="ios-back" data-act="hub" data-to="${S.tab}">${ico('chev')}${IOS_TITLES[S.tab]}</button><div class="ios-title sec"><h1>${sec[1]}</h1></div>`;
-  return `<div class="ios-title"><div><h1>${IOS_TITLES[S.tab] || ''}</h1>${SUBS[S.tab] ? '' : `<p>${esc(sub)}</p>`}</div>${S.tab === 'settings' ? '' : `<button type="button" class="ios-iconbtn" data-act="hub" data-to="settings" aria-label="Settings">${ico('gear')}</button>`}</div>`;
+  const sub = SUBS[S.tab] || S.tab === 'week' ? '' : new Intl.DateTimeFormat('en-IE', {weekday: 'long', day: 'numeric', month: 'long'}).format(today());   // Week shows its dates between the two arrows
+  if (SUBS[S.tab] && S.sub[S.tab]) return `<button type="button" class="ios-back" data-act="hub" data-to="${S.tab}">${ico('chev')}${IOS_TITLES[S.tab]}</button><div class="ios-title sec"><h1>${iosName()}</h1></div>`;
+  return `<div class="ios-title"><div><h1>${iosName()}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${S.tab === 'settings' ? '' : `<button type="button" class="ios-iconbtn" data-act="hub" data-to="settings" aria-label="Settings">${ico('gear')}</button>`}</div>`;
 }
 const capital = s => s.replace(/^./, c => c.toUpperCase());
 function todoParts(txt){   // a To do line in two parts: what to do, and the detail under it
@@ -7207,7 +7226,7 @@ function render(){
   document.documentElement.dataset.look = iosOn ? 'ios' : 'classic';
   keptFresh(); drawing = true;
   { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) { console.error(e); } nb.innerHTML = [['today', 'Today'], ['week', 'Week'], ['pay', 'Pay'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'pay' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); }
-    const nv = document.getElementById('iosnav'); if (nv) nv.textContent = IOS_TITLES[S.tab] || ''; }
+    const nv = document.getElementById('iosnav'); if (nv) nv.textContent = iosName(); }
   try { html += !S.canWrite && !S.noDb ? vRory() : `${iosTitle()}${VIEWS[S.tab]()}${iosSheet()}`; } catch (e) { console.error(e); html += `<div class="banner">Something went wrong drawing this tab: ${esc(e.message)}</div>`; }
   drawing = false;
   $('#view').innerHTML = html;

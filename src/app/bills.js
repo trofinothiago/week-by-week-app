@@ -319,7 +319,7 @@ function payEarlyForm(){
   if (!L.length) return '<p class="mut mt8">There’s no bill still to pay.</p>';
   if (!L.some(x => x.key === f.key)){ f.key = L[0].key; f.amount = ''; }
   const it = L.find(x => x.key === f.key);
-  return `<div class="payform"><div class="form">${field('pe', 'key', 'Which bill', {select: L.map(x => [x.key, `${x.name} · ${money(x.amount)} · due ${dshort(x.d)}`])})}${field('pe', 'date', 'Paid on', {type: 'date'})}${field('pe', 'amount', 'Amount paid (€)', {money: true, ph: num(it.amount).toFixed(2)})}${it.b.account === 'nubank' ? field('pe', 'fee', 'Wise fee (€)', {money: true, ph: '1.20', hint: 'In the amount above'}) : ''}</div>
+  return `<div class="payform"><div class="form">${field('pe', 'key', 'Which bill', {select: L.map(x => [x.key, `${x.name} ${money(x.amount)}, ${dshort(x.d)}`])})}${field('pe', 'date', 'Paid on', {type: 'date'})}${field('pe', 'amount', 'Amount paid (€)', {money: true, ph: num(it.amount).toFixed(2)})}${it.b.account === 'nubank' ? field('pe', 'fee', 'Wise fee (€)', {money: true, ph: '1.20', hint: 'In the amount above'}) : ''}</div>
     ${outAsk('pe', 'out', f.date)}
     <p class="mvnote ok">Its money leaves on the day you paid, once, and Pay won’t ask for it on ${dshort(it.d)}. It still counts as ${esc(fMon.format(it.d))}’s bill, so no month closes wrong. If the direct debit is still on, it should take nothing (check the next bill).</p>
     ${formEnd(S.errAt === 'pe', 'payEarly', 'Log it as paid')}</div>`;

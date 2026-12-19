@@ -131,7 +131,7 @@ function cardPayStep(wsI){
   const p = weekCardPay(wsI), plan = num(st().cardWeekly);
   if (!S.canWrite) return '';
   const f = (S.f.cpay || {})[wsI] ?? '';
-  return `<div class="cardpay"><span class="mut">Paid to the card this week:</span>
+  return `<div class="cardpay"><span class="mut">Paid to the card this week</span>
     ${[20, 50, 100].concat(plan && ![20, 50, 100].includes(plan) ? [plan] : []).map(v => `<button class="btn small${p && num(p.amount) === v ? ' on' : ''}" data-act="cardWk" data-w="${wsI}" data-v="${v}">€${v}</button>`).join('')}
     <input id="f_cpay_${wsI}" data-f="cpay.${wsI}" inputmode="decimal" placeholder="Other" value="${esc(f)}"><button class="btn small" data-act="cardWk" data-w="${wsI}" data-v="">Save</button>
     ${p ? `<button class="linkbtn" data-act="cardWkDel" data-w="${wsI}">Undo</button>` : ''}</div>`;
