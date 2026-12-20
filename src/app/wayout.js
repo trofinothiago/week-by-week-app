@@ -42,7 +42,8 @@ function woTrack(W0){ return once(`woTrack|${W0 ? JSON.stringify(W0) : ''}`, () 
   const W = W0 || woPlan() || woProposal(), live = !W0 && !!woPlan(), cap = woCap(), cur = weekStartOf(today()), weeks = [];
   let k = 1, done = null;
   for (let ws = pd(W.start), i = 0; i < 104; ws = addDays(ws, 7), i++){
-    const card = woCard(W, k), put = live && ws <= cur ? woPut(ws) : 0, w = {ws, k, card, put, limit: woR(cap - card - put), past: live && ws < cur, now: live && iso(ws) === iso(cur)};
+    const card = woCard(W, k), put = live && ws <= cur ? woPut(ws) : 0, jb = woR(accOut('joint', ws, addDays(ws, 6)).reduce((a, x) => a + x.amt, 0));   // bills paid from the Joint that week come first too
+    const w = {ws, k, card, put, jb, limit: woR(cap - card - put - jb), past: live && ws < cur, now: live && iso(ws) === iso(cur)};
     if (live && ws <= cur){ w.real = woWeek(ws); w.slips = woSlips(w, w.real); w.clean = w.past && !w.slips.length; }
     weeks.push(w);
     if (w.past && w.clean && w.k === W.steps){ done = ws; break; }   // a clean week at the last step: the way out is done, the card keeps its agreed payment
@@ -74,7 +75,7 @@ function vWayOut(){
   const fl = flow();
   if (!fl.configured || !essentialsKnown()) return `<div class="stack"><section class="panel"><header><h2>Our way out</h2></header>${emptyBox('It needs both incomes in Settings and two weeks of purchases logged. Then it works out the steps from them.', 'goSetup', 'Open Settings')}</section></div>`;
   const P = woState(), Y = woWhy();
-  return `<div class="stack">${woHeadPanel(P, Y)}${woStepsPanel(P)}${woWherePanel(P, Y)}${woHowPanel(P)}</div>`;
+  return `<div class="stack">${woHeadPanel(P, Y)}${woCoverPanel(P)}${woStepsPanel(P)}${woWherePanel(P, Y)}${woHowPanel(P)}</div>`;
 }
 function woHeadPanel(P, Y){   // where we are: why we're stuck and Rory's yes, or this week's step
   if (P.live && P.done) return `<section class="panel"><header><h2>Our way out</h2><span class="chip ok">✓ Done</span></header><p class="pos"><b>Every step is done.</b> The card gets ${money(P.W.cardTo)} a week until it’s at €0, and nothing more goes on it.</p>${woStopBtn('Close the way out')}</section>`;
@@ -106,7 +107,7 @@ function woAskBox(P){   // the decision, with Rory: ask him, his answer in his w
 const woStopBtn = label => S.canWrite ? `<div class="actions"><button class="linkbtn" data-act="woStop">${label}</button></div>` : '';
 function woStepRow(P, w, i){
   const cls = w.past ? (w.clean ? 'done' : 'slip') : w.now || (!P.live && i === 0) ? 'now' : 'later';
-  const sub = [`${money(w.limit)} to live on`, w.topUp ? `${money(w.topUp)} to the Bills Pocket` : '', w.past && !w.clean ? w.slips.map(s => WO_SLIP[s]).join(', ') : ''].filter(Boolean).join(' · ');
+  const sub = [`${money(w.limit)} to live on`, w.topUp ? `${money(w.topUp)} to the Bills Pocket` : '', w.jb ? `${money(w.jb)} of Joint bills` : '', w.past && !w.clean ? w.slips.map(s => WO_SLIP[s]).join(', ') : ''].filter(Boolean).join(' · ');
   return `<div class="rung ${cls}"><span class="rn">${w.past && w.clean ? '✓' : w.k}</span><div><b>Week of ${dshort(w.ws)}</b><p>${esc(sub)}</p></div><span class="rw">${m0(w.card)} → card</span></div>`;
 }
 function woStepsPanel(P){   // the steps: a bit less to live on each week, the same bit more to the card
@@ -132,6 +133,38 @@ function woHowPanel(P){   // the rules of the way out, and who says yes
     <li class="idle"><span>The last step pays the card ${money(P.W.cardTo)} a week, the amount we agreed, until it’s at €0.</span></li></ol>
     ${P.live ? `<p class="mut fs85">Agreed by both of us on ${dlong(pd(P.W.agreedOn))}.</p>` : '<p class="mut fs85">It starts only when Rory says yes from his own account.</p>'}</section>`;
 }
+/* ---------- every bill covered: its money complete the day before it's due (a Vault's, the day it leaves), the most important ones first ---------- */
+const WO_COVER_WEEKS = 13;
+const prioOf = x => x.id === 'loan' || x.id === 'klarna' ? 3 : billPrio(S.bills.find(b => b.id === x.id) || {name: x.name});
+function woCover(){ return once('woCover', () => {   // every bill in the weeks ahead, from the Bills Pocket (with the top-up the app asks for), the Vault and the Joint
+  const t = today(), z = addDays(t, 7 * WO_COVER_WEEKS), T = pocketTop(), P = pocketSim({days: dayDiff(t, z), topUp: T ? T.amt : 0}), rows = [];
+  if (P) for (const r of P.rows) rows.push({name: r.name, due: r.d, by: addDays(r.d, -1), from: 'Bills Pocket', prio: prioOf(r), amt: r.amt, ok: r.ok, short: r.ok ? 0 : woR(-r.after), top: !!(T && r.d >= T.first.d)});
+  for (const b of vaultBills()){ const v = vaultStatus(b); if (!v.next || v.next > z) continue;
+    rows.push({name: b.name, due: v.next, by: v.out, from: 'Vault', prio: billPrio(b), amt: v.amt, ok: v.atOut >= v.amt - .005, short: woR(Math.max(0, v.amt - v.atOut)), weekly: v.weekly}); }
+  for (const x of accOut('joint', addDays(t, 1), z)) rows.push({name: x.name, due: x.d, by: addDays(x.d, -1), from: 'Joint', prio: prioOf(x), amt: x.amt, ok: true, short: 0});   // taken off that week's money to live on
+  rows.sort((a, b) => a.by - b.by || a.prio - b.prio);
+  return {rows, T, short: rows.filter(r => !r.ok)};
+}); }
+const WO_PAUSE_MIN = 5;   // a few euros under the shop's average is the average's own wobble, not a reason to pause a bill
+function woPause(P){   // a top-up that would leave less than the shop, cigarettes and drinks need: which Bills Pocket bills to pause before the dip, the least important first (5, then 4), never home, essentials or debts
+  const need = P.need, w = need != null ? P.weeks.find(x => !x.past && x.topUp > 0 && x.limit < need - WO_PAUSE_MIN) : null; if (!w) return null;
+  const C = woCover(), gap = woR(Math.min(w.topUp, need - w.limit)), until = C.T ? C.T.first.d : addDays(w.ws, 13), out = [];
+  let left = gap;
+  for (const p of [5, 4]){   // in each priority, the smallest bill that's enough on its own, else the biggest and go on
+    const can = C.rows.filter(r => r.prio === p && r.from === 'Bills Pocket' && r.due <= until && !out.includes(r)).sort((a, b) => a.amt - b.amt);
+    while (left > .005 && can.length){ const one = can.find(r => r.amt >= left - .005) || can[can.length - 1]; out.push(one); can.splice(can.indexOf(one), 1); left = woR(left - one.amt); }
+  }
+  return {w, gap, bills: out, enough: left <= .005};
+}
+function woCoverPanel(P){
+  const C = woCover(), X = woPause(P), first = C.rows.slice(0, 6), rest = C.rows.slice(6);
+  const row = r => `<div class="lrow"><span class="d">by ${dshort(r.by)}</span><span class="n">${esc(r.name)} <small>due ${dshort(r.due)} · ${r.from} · ${r.prio}\u00a0${PRIO[r.prio]}${r.top ? ' · with the top-up' : ''}</small></span><span class="a">${r.ok ? `${money(r.amt)} ✓` : `<b class="neg">${money(r.short)} short</b>`}</span></div>`;
+  return `<section class="panel"><header><h2>Every bill covered</h2>${C.short.length ? `<span class="chip bad">${C.short.length} short</span>` : '<span class="chip ok">✓ All</span>'}</header>
+    <p class="mut fs90">Each bill’s money is complete the day before it’s due (a Vault’s, the day it leaves), for the next ${WO_COVER_WEEKS} weeks. The bills come first; what’s left is the money to live on.${C.T ? ` It counts on putting ${money(C.T.amt)} in the Bills Pocket by ${dshort(C.T.by)}.` : ''}</p>
+    ${X ? `<p class="mvnote ${X.enough ? 'warn' : 'bad'}">The week of ${dshort(X.w.ws)} would leave ${money(X.w.limit)} to live on, less than the ${money(P.need)} the shop, cigarettes and drinks need. ${X.bills.length ? `To keep the shop: pause ${X.bills.map(r => `${r.name} (${money(r.amt)}, ${dshort(r.due)})`).join(', ')} this time, with Rory.` : 'No subscription or health bill is due before then: the shop has to be smaller that week.'}</p>` : ''}
+    <div class="ledger">${first.map(row).join('')}</div>${rest.length ? foldRow('fold:wayout:cover', 'week', 'c-muted', `${rest.length} more bills`, `to ${dshort(rest[rest.length - 1].due)}`, `<div class="ledger">${rest.map(row).join('')}</div>`) : ''}
+    <p class="mut fs85">Priority when money is short: ${Object.entries(PRIO).map(([k, v]) => `${k} ${v}`).join(', ')}. Each bill’s is in its form (Money → Bills).</p></section>`;
+}
 /* ---------- the way out everywhere else: Today, To do, Check a purchase, Rory's report ---------- */
 function woTodayRow(){   // Today: what's left this week, one tap to the steps
   const N = woNow(); if (!N) return '';
@@ -143,6 +176,8 @@ function woTodos(out){   // To do: ask Rory, start it once he said yes, a week g
   if (!flow().configured || !essentialsKnown() || !S.canWrite) return;
   const q = woAsked(), A = woAnswer(q), N = woNow();
   if (N && N.slips.length) out.push({st: 'bad', txt: `Way out: this week repeats its step (${N.slips.map(s => WO_SLIP[s]).join(', ')}). Next week is a new chance.`, to: 'wayout'});
+  { const C = woCover(), X = woPause(woState()); if (C.short.length) out.push({st: 'bad', txt: `${C.short[0].name} wouldn’t have all its money by ${dshort(C.short[0].by)}: ${money(C.short[0].short)} short. See Plan → Way out.`, to: 'wayout'});
+    if (X && X.bills.length) out.push({st: 'warn', txt: `To keep the shop in the week of ${dshort(X.w.ws)}: pause ${X.bills.map(r => r.name).join(', ')} this time, with Rory.`, to: 'wayout'}); }
   if (woPlan()) return;
   if (A && A.answer === 'yes') out.push({st: 'warn', txt: `Rory said yes to the way out: start it. Nothing more on the card from then.`, act: 'woStart', id: '', btn: 'Start it'});
   else if (!q || (A && A.answer === 'no')){ const Y = woWhy(); if (Y && Y.gap > 0) out.push({st: 'warn', txt: `We spend about ${money(Y.gap)} a week more than stays, so the card never comes down. The way out fixes it in ${WO_STEPS} steps: ask Rory.`, to: 'wayout'}); }

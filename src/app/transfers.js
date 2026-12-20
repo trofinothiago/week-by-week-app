@@ -25,10 +25,10 @@ function dueMoves(from, days){
     const abroad = b.account === 'nubank', toCard = b.account === 'card';
     if (!b.vault && !abroad) continue;
     for (const d of occurrences(b, from, addDays(z, 4))){
-      const sendBy = addDays(d, abroad || toCard ? -3 : -1);
+      const sendBy = vaultOutDay(b, d);
       if (sendBy < from || sendBy > z) continue;
       out.push({id: `due-${b.id}-${iso(d)}`, b, due: d, sendBy, abroad, toCard, w: iso(weekStartOf(sendBy)),
-        from: b.vault ? vaultLabel(b) : 'Joint account', to: abroad ? 'Wise → Nubank' : toCard ? 'AIB savings → AIB card' : (b.account === 'joint' ? 'Joint account' : 'Bills Pocket'), amount: occAmount(b, d)});
+        from: b.vault ? vaultLabel(b) : 'Joint account', to: abroad ? 'Wise → Nubank' : toCard ? 'AIB savings → AIB card' : (b.account === 'joint' ? 'Joint account' : 'Bills Pocket'), amount: b.vault ? vaultAmt(b, d) : occAmount(b, d)});
     }
   }
   return out.sort((x, y) => x.sendBy - y.sendBy);

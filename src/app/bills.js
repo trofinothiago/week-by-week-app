@@ -23,6 +23,10 @@ const BILL_CATS = [
   ['Home & security',  /\bring\b|alarm|security|doorbell|appliance|repair|cleaning/i]
 ];
 const BILL_CAT_NAMES = BILL_CATS.map(c => c[0]).concat('Other');
+/* when money is short, the bills are protected in this order (Thiago, 20 Dec 2026): a bill's own priority, else its category's */
+const PRIO = {1: 'Home', 2: 'Essentials', 3: 'Debts', 4: 'Health', 5: 'Subscriptions'};
+const PRIO_CAT = {Housing: 1, Utilities: 2, Insurance: 2, 'Phone & internet': 2, 'Debt & finance': 3, 'Pension & savings': 3, Health: 4};
+const billPrio = b => num(b.prio) >= 1 && num(b.prio) <= 5 ? num(b.prio) : PRIO_CAT[b.cat && b.cat !== 'auto' ? b.cat : autoCat(b.name)] || 5;
 function autoCat(name){ const n = String(name || ''); for (const [c, re] of BILL_CATS) if (re.test(n)) return c; return null; }
 const billCat = b => b.cat || autoCat(b.name) || 'Other';
 function freqText(b){
@@ -141,6 +145,9 @@ const vaultOne = () => (st().vaultMode || 'one') === 'one';
 const vaultLabel = b => vaultOne() ? `Vault · ${VAULT_ONE}` : `Vault · ${b.name}`;
 function vaultShare(b){ const all = vaultBills(), tot = all.reduce((t, x) => t + weeklyEq(x), 0); return tot > 0 ? weeklyEq(b) / tot : 0; }
 function vaultBills(){ return activeBills().filter(b => b.vault); }
+const vaultOutDay = (b, d) => addDays(d, b.account === 'nubank' || b.account === 'card' ? -3 : -1);   // the day a bill's money leaves its Vault: through Wise or to the card 3 days before, to its account the day before
+function vaultPays(ws, out){ let n = 0; for (let w = ws; cardPayday(w) <= out; w = addDays(w, 7)) n++; return n; }   // the weekly transfers that land by then, this week's included
+const vaultAmt = (b, d) => { const a = occAmount(b, d), last = b.account === 'nubank' ? billHist(b).pop() : null; return last ? Math.max(a, num(last.amount)) : a; };   // abroad: what the last transfer really cost (exchange rate and fee), never less than the bill
 function periodWeeks(b){ const m = FREQ[b.freq]?.m; if (m) return m * 52 / 12; if (b.freq === 'weekly') return 1; if (b.freq === 'ndays') return Math.max(1, num(b.everyDays)) / 7; return 52 / 12; }
 function vaultIn(b, afterStamp, beforeDay){   // confirmed money into this bill's part of the Vaults: ticked transfers, at their real amounts
   const until = iso(today()), eachId = 'vault-' + b.id; let t = 0;
@@ -171,7 +178,7 @@ function vaultIn(b, afterStamp, beforeDay){   // confirmed money into this bill'
   return Math.round(t * 100) / 100;
 }
 function vaultStatus(b){
-  const t = today(), ws = weekStartOf(t), steady = weeklyEq(b), next = nextDue(b), amt = occAmount(b, next);   // next: the one still to pay (one paid early is behind us)
+  const t = today(), ws = weekStartOf(t), steady = weeklyEq(b), next = nextDue(b), amt = vaultAmt(b, next);   // next: the one still to pay (one paid early is behind us)
   const created = b.createdAt ? pd(String(b.createdAt).slice(0, 10)) : null, s0 = pd(st().startedOn);
   const prev = occurrences(b, addDays(t, -400), next ? addDays(next, -1) : addDays(t, -1)).pop() || null, paid = prev && histAt(b, prev), prevOn = paid ? pd(paid.date) : prev;   // the last payment, and the day its money left
   const start = [s0, created].filter(Boolean).sort((x, y) => y - x)[0] || null;
@@ -180,15 +187,16 @@ function vaultStatus(b){
   if (prev && (!created || prevOn >= created) && (!baseDay || prevOn > baseDay || (paid && paid.out && paid.out > stamp))){ base = paid && paid.held != null ? Math.max(0, num(paid.held) - num(paid.amount)) : 0; baseDay = prevOn; stamp = (paid && paid.out) || `${iso(prevOn)}T00:00:00`; }
   const cap = v => Math.max(0, Math.min(amt, v));
   const est = cap(base + vaultIn(b, stamp));
-  const estStart = baseDay && baseDay >= ws ? cap(base) : cap(base + vaultIn(b, stamp, iso(ws)));   // what it held when this week began
   const weeksLeft = next ? Math.max(1, dayDiff(t, next) / 7) : null;
-  const wl = next ? Math.max(1, dayDiff(ws, next) / 7) : null;   // from the start of the week, so this week's amount stays the same once it's sent
   const need = Math.max(0, amt - est);
   const normal = Math.ceil(steady - 0.001);
-  const weekly = wl == null ? normal : Math.ceil(Math.max(0, amt - estStart) / wl - 0.001);
+  const out = next ? vaultOutDay(b, next) : null, pays = out ? vaultPays(ws, out) : null;   // the paydays from this week's to the day its money leaves the Vault: all of it is there by then
+  const tr = (S.weeks[iso(ws)] || {}).transfers || {}, left = pays == null ? null : Math.max(0, pays - (tr.vaults || tr['vault-' + b.id] ? 1 : 0));   // the ones still to come (this week's, if it isn't sent yet)
+  const weekly = left == null ? normal : left > 0 ? Math.ceil(Math.max(0, amt - est) / left - 0.001) : 0;   // from what's really in it now: money taken out mid-week is made up too
+  const atOut = left == null ? null : Math.round((est + weekly * left) * 100) / 100;   // what it will hold the day it leaves
   const pw = periodWeeks(b);
   const target = weeksLeft == null ? null : Math.max(0, Math.min(amt, amt * (1 - weeksLeft / pw)));
-  return {est, need, weeksLeft, weekly: Math.max(0, weekly), steady, normal, next, known: true, behind: weekly > normal, target, pct: !amt ? null : Math.min(1, est / amt)};
+  return {est, need, weeksLeft, weekly: Math.max(0, weekly), steady, normal, next, amt, out, pays, atOut, known: true, behind: weekly > normal, target, pct: !amt ? null : Math.min(1, est / amt)};
 }
 function vaultWeekBox(){   // confirm this week's Vault transfer, and the money that has to come out before a bill
   const t = today(), ws = weekStartOf(t), wsI = iso(ws), w = S.weeks[wsI] || {}, tr = w.transfers || {}, am = w.amounts || {};
@@ -434,6 +442,7 @@ function billForm(){
       ${field('bill', 'charge', 'When it’s charged', {select: [['', 'Not sure yet: the app learns it'], ...Object.entries(CHARGE)], hint: 'A card is charged any day; a direct debit waits for a working day. The app learns it in Pay.'})}
       ${b.account === 'nubank' ? field('bill', 'brlAmount', 'Amount in reais (R$)', {money:true, ph:'900', hint:'What the bill costs in Brazil'}) : ''}
       ${field('bill', 'cat', 'Category', {select: [['auto', `Automatic${autoCat(b.name) ? ` (${autoCat(b.name)})` : ''}`], ...BILL_CAT_NAMES.map(c => [c, c])], hint: b.cat && b.cat !== 'auto' ? '' : 'From the name; Other when the name doesn’t say'})}
+      ${field('bill', 'prio', 'Priority when money is short', {select: [['', `From its category (${billPrio({...b, prio: null})} ${PRIO[billPrio({...b, prio: null})]})`], ...Object.entries(PRIO).map(([k, v]) => [k, `${k} ${v}`])], hint: 'The first ones are protected first; the last ones are paused first, with Rory'})}
       ${field('bill', 'note', 'Note', {ph:'Optional'})}
     </div>
     ${isI ? instFormBits(b) : ''}
@@ -517,6 +526,7 @@ function billDiffs(old, out, plan, change){   // what changed, as History says i
   if (!!old.vault !== out.vault) diffs.push(out.vault ? 'now saved in a Vault' : 'no longer in a Vault');
   if (!!old.variable !== out.variable) diffs.push(out.variable ? 'now treated as a bill that changes every time' : 'now a fixed amount');
   if ((old.cat || '') !== out.cat) diffs.push(`category ${out.cat}`);
+  if (num(old.prio) !== num(out.prio)) diffs.push(`priority ${billPrio(out)} ${PRIO[billPrio(out)]}`);
   return diffs;
 }
 async function billSave(){
@@ -526,6 +536,7 @@ async function billSave(){
     account: b.account || 'bills', kind: 'debit', vault: !!b.vault, active: b.active !== false, note: String(b.note || '').trim(), variable: !!b.variable
   };
   if (b.charge === 'hand') out.manual = true; else if (CHARGE[b.charge]) out.charge = b.charge;
+  if (PRIO[b.prio]) out.prio = num(b.prio);
   const plan = out.freq === 'instal' ? billPlan(b, out) : {log: ''};
   if (plan.err) return (S.err = plan.err, render());
   if (b._id){ const old0 = S.bills.find(x => x.id === b._id) || {}; if (old0.history) out.history = old0.history; if (old0.was) out.was = old0.was; if (old0.startsOn) out.startsOn = old0.startsOn; if (old0.endsOn) out.endsOn = old0.endsOn; }

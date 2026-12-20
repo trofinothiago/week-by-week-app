@@ -270,7 +270,7 @@ with sync_playwright() as p:
     check('Money check: a bill charged to the card in the last 7 days (Claude) can be ticked as still pending, and counts in what we really owe', cb.get('listed') and cb.get('shown') and abs(cb.get('owed', 0) - 1022.14) < .005, cb)
     jt = ev(r"""() => { S.tab = 'today'; S.todayOpen = ''; render(); const J = jointShow(weekStartOf(today())), w = jointWait(J), tileT = document.querySelector('#view .ios-hero .hn').innerText;
         const r = {wait: w, tile: tileT.replace(/\s+/g, ' '), now: J.now, still: J.still, v: J.v}, real = J.now != null, free = v => v < -.005 ? money(-v) + ' short' : money(v) + ' free';
-        r.ok = !real ? !tileT.includes('In the Joint now') : tileT.includes('In the Joint now') && tileT.includes(money(J.now)) && (w ? tileT.includes(money(J.after)) && /after payday/.test(tileT) : J.still > .005 ? tileT.includes(free(J.v) + ' after ' + money(J.still) + ' for the shop') : tileT.includes(free(J.v)));
+        r.ok = !real ? !tileT.includes('In the Joint now') : tileT.includes('In the Joint now') && tileT.includes(money(J.now)) && (w ? tileT.includes(money(Math.abs(J.after))) && /after payday/.test(tileT) : J.still > .005 ? tileT.includes(free(J.v) + ' after ' + money(J.still) + ' for the shop') : tileT.includes(free(J.v)));
         S.canWrite = false; S.tab = 'week'; render(); const rv = document.getElementById('view').innerText; r.rory = !real || (/in the joint now/i.test(rv) && rv.includes(m0(J.now)) && (w ? /after payday/i.test(rv) : J.still > .005 ? /for the shop/.test(rv) : true)); S.canWrite = true; render(); return r; }""")
     check('Joint tile: always the money really in the Joint now; before payday what will be free after it, after payday what the shop still needs and what is free (or short), on Today and in Rory’s report', jt['ok'] and jt['rory'], jt)
     check('System (cleaner): the self-check stays; Claude’s check is one line with the detail folded; only ideas waiting show, keeping their number; What’s new folded', sy['one'] and sy['three'] and not sy['built'] and sy['rowHidden'] and sy['newsFolded'] and sy['selfCheck'] and sy['noIdeas'], sy)
@@ -1185,7 +1185,30 @@ with sync_playwright() as p:
         check('Way out: a slip repeats the step, it never starts over', T3['k'] == 2 and T3['card'] == P['cards'][1], T3)
         ev("() => { S.tab = 'plan'; S.sub.plan = 'wayout'; render(); }"); v2 = view(); fit1 = ev(PROBE)
         check('Way out: the running screen draws clean and fits the phone', 'left to live on this week' in v2 and not any(s in v2 for s in BAD) and not fit1, fit1[:3])
-        act('woStop'); Lx = ev("() => S.changelog.filter(x => x.wo && x.step === 'stop').pop() || {}")
+        # every bill covered (20 Dec 2026, asked by Thiago): each bill's money complete the day before it's due (a Vault's, the day it leaves); priorities when money is short
+        V = ev("""() => vaultBills().map(b => { const v = vaultStatus(b); if (!v.next) return null; const out = addDays(v.next, b.account === 'nubank' || b.account === 'card' ? -3 : -1), ws = weekStartOf(today()), tr = (S.weeks[iso(ws)] || {}).transfers || {};
+            let n = 0; for (let w = ws; cardPayday(w) <= out; w = addDays(w, 7)) n++; const left = Math.max(0, n - (tr.vaults ? 1 : 0)), last = (b.history || []).filter(h => num(h.amount) > 0).sort((x, y) => x.date.localeCompare(y.date)).pop();
+            const need = Math.max(num(b.amount), b.account === 'nubank' && last ? num(last.amount) : 0); return {n: b.name, at: Math.round((v.est + v.weekly * left) * 100) / 100, need, left}; }).filter(Boolean)""")
+        check('Every bill covered: each Vault bill has all its money by the day it leaves the Vault (abroad: what the last transfer really cost)', all(x['at'] >= x['need'] - .01 or x['left'] == 0 for x in V), V)
+        Pr = ev("""() => ({home: billPrio({name: 'Mortgage', cat: 'Housing'}), ess: billPrio({name: 'Electricity', cat: 'Utilities'}), health: billPrio({name: 'Psychologist', cat: 'Health'}), sub: billPrio({name: 'Paramount Plus', cat: 'TV & streaming'}),
+            own: billPrio({name: 'TV License', cat: 'TV & streaming', prio: 2}), auto: billPrio({name: 'Sky Broadband', cat: 'auto'})})""")
+        check('Every bill covered: priorities: home 1, essentials 2, health 4, subscriptions 5; a bill’s own priority wins', Pr == {'home': 1, 'ess': 2, 'health': 4, 'sub': 5, 'own': 2, 'auto': 2}, Pr)
+        S0 = ev("""() => { const keep = S.bills, b = vaultBills().find(x => x.account !== 'nubank'); if (!b) return null; const d = addDays(today(), 3); S.bills = S.bills.map(x => x.id === b.id ? {...x, amount: num(x.amount) + 500, freq: 'annual', anchor: iso(d)} : x);
+            const C = woCover(), r = C.rows.find(x => x.name === b.name), todo = todoList().some(x => x.to === 'wayout' && /wouldn’t have all its money/.test(x.txt)); S.bills = keep; return {short: r ? r.short : null, ok: r ? r.ok : null, todo, by: r ? iso(r.by) : null, want: iso(addDays(d, -1))}; }""")
+        check('Every bill covered: a Vault bill that won’t have its money by the day before shows short, with how much, and in To do', S0 is None or (S0['ok'] is False and S0['short'] >= 400 and S0['todo'] and S0['by'] <= S0['want']), S0)
+        Pz = ev("""() => { const P = woState(), w = P.weeks.find(x => !x.past && x.topUp > 0); if (!w) return null; const X0 = woPause({...P, need: w.limit + 40});
+            const C = woCover(), until = C.T ? C.T.first.d : addDays(w.ws, 13), can = C.rows.filter(r => r.prio >= 4 && r.from === 'Bills Pocket' && r.due <= until).length;
+            return X0 && {prios: X0.bills.map(r => r.prio), from: X0.bills.map(r => r.from), enough: X0.enough, gap: X0.gap, sum: X0.bills.reduce((a, r) => a + r.amt, 0), can}; }""")
+        check('Every bill covered: when a top-up would leave less than the shop needs, it suggests pausing Bills Pocket bills, the least important first, never home, essentials or debts', Pz is None or (Pz['can'] == 0 and not Pz['prios']) or (Pz['prios'] and all(p >= 4 for p in Pz['prios']) and Pz['prios'] == sorted(Pz['prios'], reverse=True) and all(f == 'Bills Pocket' for f in Pz['from'])), Pz)
+        bid = ev("() => (S.bills.find(b => b.active !== false && b.freq === 'monthly' && /streaming/.test(b.cat || '')) || {}).id")
+        if bid:
+            act('billEdit', id=bid); ev("() => { S.f.bill.prio = '2'; }"); ev("async () => { await billSave(); }"); w(400)
+            Pb = ev(f"() => ({{prio: (S.bills.find(b => b.id === {json.dumps(bid)}) || {{}}).prio, log: (S.changelog.filter(x => x.kind === 'bill').sort((a, b) => a.at.localeCompare(b.at)).pop() || {{}}).text}})")
+            act('billEdit', id=bid); ev("() => { S.f.bill.prio = ''; }"); ev("async () => { await billSave(); }"); w(400)
+            check('Every bill covered: a bill’s priority is chosen in its form and History says it', Pb['prio'] == 2 and 'priority 2 Essentials' in (Pb['log'] or '') and ev(f"() => !(S.bills.find(b => b.id === {json.dumps(bid)}) || {{}}).prio"), Pb)
+        ev("() => { S.tab = 'plan'; S.sub.plan = 'wayout'; render(); }"); v3 = view()
+        check('Every bill covered: the way out shows the bills with the day each one’s money has to be complete', 'Every bill covered' in v3 and 'by ' in v3, v3[:300])
+        act('woStop'); Lx =ev("() => S.changelog.filter(x => x.wo && x.step === 'stop').pop() || {}")
         check('Way out: stopping it is a way back: the card goes back to the agreed payment, and Rory is told', ev("() => !S.plan.wayOut && flow().tC === num(st().cardWeekly)") and Lx.get('tell') == 'decided', Lx)
         ev("() => { S.spending = S.spending.filter(x => !/^kitwo/.test(x.id)); }")
     step('way out', f_wayout)

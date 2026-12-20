@@ -25,7 +25,7 @@ async function chkSave(){
   const vb = vaultBills(), split = {};
   if (has(f.vaults) && vb.length){
     const est = vb.map(b => ({b, e: Math.max(0, vaultStatus(b).est)})), tot = est.reduce((t, x) => t + x.e, 0), shareTot = vb.reduce((t, b) => t + vaultShare(b), 0);
-    const rows = est.map(x => ({id: x.b.id, w: tot > 0 ? x.e : shareTot > 0 ? vaultShare(x.b) : 1, cap: occAmount(x.b, vaultStatus(x.b).next), v: 0}));
+    const rows = est.map(x => ({id: x.b.id, w: tot > 0 ? x.e : shareTot > 0 ? vaultShare(x.b) : 1, cap: vaultStatus(x.b).amt, v: 0}));
     for (let left = doc.vaults, g = 0; left > .004 && g < 9; g++){   // by what each bill had; what doesn't fit in a full bill goes to the others
       const open = rows.filter(r => r.cap - r.v > .004), use = open.some(r => r.w > 0) ? open.filter(r => r.w > 0) : open, W = use.reduce((a, r) => a + (r.w || 1), 0); if (!use.length){ rows[rows.length - 1].v += left; break; }
       const part = left; use.forEach((r, i) => { const a = Math.min(r.cap - r.v, i === use.length - 1 ? left : Math.round(part * (r.w || 1) / W * 100) / 100, left); r.v = Math.round((r.v + a) * 100) / 100; left = Math.round((left - a) * 100) / 100; });
