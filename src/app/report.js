@@ -186,7 +186,7 @@ function headsUp(ws, D, all){
   const out = [], name = x => String(x.what || 'purchase').slice(0, 22);
   const told = D.slipsW.filter(x => x.told !== 'before');
   if (told.length) out.push({st: 'bad', i: '✕', t: `Rory heard after: ${told.map(x => `${name(x)} ${m0(x.amount)}`).join(', ')}`});
-  out.push(...decisionHeads(ws, D));
+  out.push(...decisionHeads(ws, D), ...woHeads(ws));
   out.push(...prepHeads(ws));   // Ready: an official warning to act on, cash at home used   // decisions: made without Rory, waiting for his answer, decided together
   const r = recIn(D.wsI, D.weI);
   if (r && !r.ok) out.push(r.note ? {st: 'warn', i: '!', t: `Money check off by ${m0(Math.abs(r.gap))} (explained)`} : {st: 'bad', i: '✕', t: `${m0(Math.abs(r.gap))} ${r.gap < 0 ? 'missing' : 'extra'} in the accounts`});
@@ -196,7 +196,7 @@ function headsUp(ws, D, all){
     if (pw.cardMissing) out.push({st: 'warn', i: '!', t: 'Card payment not logged this week'});
     if (pw.over > .5) out.push({st: 'warn', i: '▲', t: `Bills cost ${m0(pw.over)} more than planned`});
     else if (pw.over < -.5) out.push({st: 'ok', i: '▼', t: `Bills cost ${m0(-pw.over)} less than planned`}); }
-  { const cp = weekCardPay(D.wsI), plan = num(st().cardWeekly); if (cp && plan && num(cp.amount) < plan - .005) out.push({st: 'warn', i: '!', t: `Card: ${m0(cp.amount)} paid (plan ${m0(plan)})`}); else if (cp && plan && num(cp.amount) > plan + .005) out.push({st: 'ok', i: '✓', t: `Card: ${m0(cp.amount)} paid, more than the plan`}); }
+  { const cp = weekCardPay(D.wsI), plan = woCardFor(ws); if (cp && plan && num(cp.amount) < plan - .005) out.push({st: 'warn', i: '!', t: `Card: ${m0(cp.amount)} paid (plan ${m0(plan)})`}); else if (cp && plan && num(cp.amount) > plan + .005) out.push({st: 'ok', i: '✓', t: `Card: ${m0(cp.amount)} paid, more than the plan`}); }
   headsMoves(ws, D, out);
   if (D.isCurrent && !out.some(x => /still to put back/.test(x.t))){ const ow = potOwed('bills').owe; if (ow > .005) out.push({st: 'warn', i: '!', t: `${m0(ow)} still to put back in the Bills Pocket (rule 1)`}); }   // money owed back shows every week until it's back, not only the week it was taken
   if (D.isCurrent){ const AD = advisor(); if (AD && AD.mode === 'tighten') out.push({st: 'warn', i: '!', t: 'Tighten week: needs only'}); }
@@ -284,7 +284,7 @@ function weekMoves(ws){   // every money movement planned for the week, and whet
     out.push({n: shortRoute(x.from, x.to), plan: am[x.id] && has(am[x.id].p) ? num(am[x.id].p) : tr[x.id] ? stepSent(wsI, x) : x.amount, real, done: !!tr[x.id]});   // a ticked week with no plan saved: what was sent was the plan
   }
   const cp = weekCardPay(wsI);
-  if (num(st().cardWeekly) > 0 || cp) out.push({n: 'AIB savings → AIB card', plan: num(st().cardWeekly), real: cp ? num(cp.amount) : null, done: !!cp});
+  if (woCardFor(ws) > 0 || cp) out.push({n: 'AIB savings → AIB card', plan: woCardFor(ws), real: cp ? num(cp.amount) : null, done: !!cp});
   for (const m of dueMoves(ws, 6)) out.push({n: `${shortRoute(m.from, m.to)} · ${m.b.name}`, plan: m.amount, real: null, done: moveDone(m), on: m.sendBy});
   for (const m of movesIn(ws, addDays(ws, 6)).filter(m => !m.due)) out.push({n: isAdd(m) ? `${addLabel(m)}${m.note ? ` · ${String(m.note).slice(0, 22)}` : ''}` : `${mvRoute(m)} · ${m.note ? String(m.note).slice(0, 22) : mvBreak(m) ? `rule ${mvBreak(m)}` : 'by hand'}`, plan: num(m.amount), real: num(m.amount), done: true, extra: true, brk: mvBreak(m)});
   return out;
@@ -367,12 +367,12 @@ function reportDetails(ws, forPdf, D){
   const avg = detAverage(A, cur, C);
   const AD = D.isCurrent ? advisor() : null, wl = AD ? wishItems().map(w => ({w, v: wishVerdict(w, AD)})) : [];
   const advCard = detAdvisor(AD, wl);
-  const parts = [advCard, decisionsCard(ws, D, detIcon), prepReport(ws, D, detIcon), moves, bills, now, buys].concat(forPdf ? [] : reportMonthCards(D, false), [avg]).filter(Boolean);
+  const parts = [advCard, woReport(ws, detIcon), decisionsCard(ws, D, detIcon), prepReport(ws, D, detIcon), moves, bills, now, buys].concat(forPdf ? [] : reportMonthCards(D, false), [avg]).filter(Boolean);
   if (!forPdf) return `<div class="board bdetail"><span class="bl">The details · tap a line to open it</span>${parts.map(x => bsec(x, false)).join('')}</div>`;
   const sec = x => bsec(x, true), pair2 = (a, b) => `<div class="bgrid">${sec(a)}${sec(b)}</div>`;
   return `<div class="board bdetail">
     <div class="bhead"><div><span class="bl">Week by Week · the details</span><h2>${weekLabel(ws)}</h2></div></div>
-    ${sec(advCard)}${sec(decisionsCard(ws, D, detIcon))}${sec(prepReport(ws, D, detIcon))}
+    ${sec(advCard)}${sec(woReport(ws, detIcon))}${sec(decisionsCard(ws, D, detIcon))}${sec(prepReport(ws, D, detIcon))}
     ${sec(moves)}
     ${pair2(bills, now)}
     ${pair2(buys, avg)}

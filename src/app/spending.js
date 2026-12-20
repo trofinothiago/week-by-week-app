@@ -200,6 +200,7 @@ function checkVerdict(){
   const left = Math.max(0, jointShow(ws).v), th = num(st().ruleThreshold) || 20, hrs = num(st().coolHours) || 48;
   const days = cw > 0 ? Math.max(1, Math.round(price / cw * 7)) : null;
   const cost = c.paidFrom === 'card' && days ? ` On the card this adds about <b>${days} day${days > 1 ? 's' : ''}</b> before it’s paid off.` : '';
+  { const W = woCheck(c, price); if (W && (W.cls === 'bad' || c.told !== 'no')) return W; }   // the way out: the card is frozen, the week has a limit
   if (c.told === 'no') return {cls:'bad', h:'Stop. Tell Rory first.', p:`If you can’t say it out loud to Rory right now, don’t buy it.${cost}`, act:'wish'};
   if (c.need === 'yes') return {cls:'ok', h:'OK. It’s a need and Rory knows.', p:`Log it so the report stays true.${cost}`, act:'log'};
   { const AD = advisor(); if (AD && AD.mode === 'tighten') return {cls:'bad', h:'Not this week. It’s a tighten week.', p:`Needs only until the money is steady: ${AD.red.join('; ')}. Put it on the wishlist: the advisor says when it’s time.`, act:'wish'};

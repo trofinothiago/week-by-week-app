@@ -22,7 +22,7 @@ function vTodayIOS(){   // how much there is, the one thing to do, and the rest 
   const items = billsInRange(t, we), fD = new Intl.DateTimeFormat('en-IE', {weekday: 'short'}), left = items.filter(it => !itemPaid(it)), still = left.reduce((a, it) => a + itemAmt(it), 0);
   const outRow = it => { const paid = itemPaid(it), acc = it.b ? ACC[it.b.account]?.short || '' : it.kl ? 'Klarna' : it.ln ? 'Finance' : it.due ? 'AIB card' : 'Card'; return `<div class="ios-row${paid ? ' done' : ''}"><span class="ios-day"><small>${esc(fD.format(it.d))}</small><b>${it.d.getDate()}</b></span><span class="txt">${esc(String(itemName(it)))}<small>${esc(acc)}${paid ? ' · paid' : ''}</small></span><span class="end">${paid ? ico('check') : ''}${it.due ? 'Pay' : `${it.b && it.b.variable && !paid ? '≈ ' : ''}${money(itemAmt(it))}`}</span></div>`; };
   const wish = wishPanel(AD, {compact: true}), bad = rest.filter(x => x.st === 'bad').length, open = S.wishlist.filter(w => w.status === 'waiting').length;
-  return `<div class="stack">${hero}${nx.html}<div class="ios-list folds">${adv}
+  return `<div class="stack">${hero}${nx.html}<div class="ios-list folds">${woTodayRow()}${adv}
     ${rest.length ? foldRow('today:todo', 'check', 'c-joint', 'To do', bad ? `${bad} need${bad === 1 ? 's' : ''} attention` : 'When you have a minute', `${shown.map(todoRow).join('')}${rest.length > 4 ? `<button class="ios-more" data-act="todoAll">${S.todoAll ? 'Show less' : `Show all ${rest.length}`}</button>` : ''}`, rest.length) : ''}
     ${foldRow('today:out', 'week', 'c-bills', 'Going out this week', left[0] ? `Next: ${esc(String(itemName(left[0])))}, ${fD.format(left[0].d)} ${left[0].d.getDate()}` : 'Nothing else goes out', items.map(outRow).join('') || '<p class="mut">Nothing else goes out this week.</p>', money(still))}
     ${foldRow('today:more', 'leaf', 'c-pocket', 'Wishlist and reminder', open ? `${open} waiting` : 'Nothing waiting', `${wish}<p class="ios-quote">“${esc(todaysShield())}”</p>`)}</div></div>`;
@@ -36,6 +36,7 @@ function todoList(){   // Today's To do list: everything that needs us, worst fi
   for (const v of energyTodos()) add(v.st, v.txt, 'energy', 'Electricity');
   for (const v of reviewTodos()) out.push({id: '', ...v});
   for (const v of cmpTodos()) out.push(v);
+  woTodos(out);
   for (const v of prepTodos()){ if (v.top) out.unshift(v); else out.push(v); }   // Ready: an official warning goes first
   todoRecords(C, out); todoBills(C, add); todoPots(C, add); todoIncome(C, add); todoWeek(C, add, out);
   const rank = {bad: 0, warn: 1, idle: 2, ok: 3};

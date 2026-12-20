@@ -138,13 +138,15 @@ function cmpDecideBox(c, E){   // the steps, so a decision is never taken alone 
 function roryWaiting(){   // every question waiting for Rory's answer: a plan in Compare, a want over the limit on the wishlist
   const cmp = S.compare.filter(c => !c.applied).map(c => { const E = cmpEval(cmpSaved(c)), D = cmpDecision(c, E); return D.waiting && D.row ? {kind: 'compare', ref: c.id, q: D.R, at: D.R.asked, title: `${c.name} · ${D.row.p.name}`, c, E, D} : null; }).filter(Boolean);
   const wish = wishItems().map(w => { const q = wishAsk(w); return q && !q.answer ? {kind: 'wish', ref: w.id, q, at: q.asked, title: `${w.what || 'Item'}, ${money(w.price)}`, w} : null; }).filter(Boolean);
-  return cmp.concat(wish).sort((x, y) => x.at.localeCompare(y.at));
+  const q = woAsked(), wo = q && !woPlan() && !woAnswer(q) ? [{kind: 'plan', ref: q.ref, q, at: q.asked, title: `Our way out, ${q.title}`}] : [];
+  return cmp.concat(wish, wo).sort((x, y) => x.at.localeCompare(y.at));
 }
 function roryAskCard(){   // Rory's view, live: what Thiago is asking him, and (from his own account) his answer
   const list = roryWaiting();
   if (!list.length) return '';
-  const box = x => !S.canAnswer ? '' : `<div class="cmpans">${field('ans', x.ref, 'Your answer, in your words', {ph: x.kind === 'compare' ? 'OK, but only the Family plan' : 'Yes, it can wait a week'})}${errLine(S.errAt === 'ans' + x.ref)}<div class="actions"><button class="btn strong" data-act="roryAnswer" data-k="${x.kind}" data-id="${esc(x.ref)}" data-v="yes">Yes</button><button class="btn" data-act="roryAnswer" data-k="${x.kind}" data-id="${esc(x.ref)}" data-v="no">No</button></div></div>`;
-  const row = x => { if (x.kind === 'wish'){ const vd = wishVerdict(x.w); return `<div class="brow"><span class="bi warn">?</span><span><b>${esc(x.title)}</b><small>${esc(WHO[x.w.who] || '')} · a want on the wishlist · ${esc(vd.v)}${x.w.note ? ` · ${esc(x.w.note)}` : ''}</small></span><i>${m0(x.w.price)}</i></div>${box(x)}`; }
+  const box = x => !S.canAnswer ? '' : `<div class="cmpans">${field('ans', x.ref, 'Your answer, in your words', {ph: x.kind === 'compare' ? 'OK, but only the Family plan' : x.kind === 'plan' ? 'Yes, let’s try it' : 'Yes, it can wait a week'})}${errLine(S.errAt === 'ans' + x.ref)}<div class="actions"><button class="btn strong" data-act="roryAnswer" data-k="${x.kind}" data-id="${esc(x.ref)}" data-v="yes">Yes</button><button class="btn" data-act="roryAnswer" data-k="${x.kind}" data-id="${esc(x.ref)}" data-v="no">No</button></div></div>`;
+  const row = x => { if (x.kind === 'plan'){ const f = woState(x.q).weeks, a = f[0], z = f[f.length - 1]; return `<div class="brow"><span class="bi warn">?</span><span><b>${esc(x.title)}</b><small>Nothing more on the AIB card. First week ${m0(a.limit)} to live on and ${m0(a.card)} to the card; each clean week a bit less to live on and a bit more to the card, to ${m0(z.card)} a week. A slip repeats the step.</small></span><i></i></div>${box(x)}`; }
+    if (x.kind === 'wish'){ const vd = wishVerdict(x.w); return `<div class="brow"><span class="bi warn">?</span><span><b>${esc(x.title)}</b><small>${esc(WHO[x.w.who] || '')} · a want on the wishlist · ${esc(vd.v)}${x.w.note ? ` · ${esc(x.w.note)}` : ''}</small></span><i>${m0(x.w.price)}</i></div>${box(x)}`; }
     const r = x.D.row, use = cmpUseLine(x.E, r);
     return `<div class="brow"><span class="bi warn">?</span><span><b>${esc(x.title)}</b><small>${money(r.k.monthly)} a month · ${r.diff < -.005 ? `${money(-r.diff)} less than now` : r.diff > .005 ? `${money(r.diff)} more than now` : 'same as now'}${use ? ` · ${esc(use)}` : ''} · the page says: ${CMP_LABEL[r.st]}</small></span><i>${m0(r.k.monthly)}</i></div>${box(x)}`; };
   return `<div class="board"><section class="bcard wide bask"><h3>Thiago is asking you <span class="bh">yes or no?</span></h3><div class="blist">${list.map(row).join('')}</div>
@@ -154,7 +156,7 @@ function roryAskCard(){   // Rory's view, live: what Thiago is asking him, and (
 const DEC_RORY = {yes: 'decided with Rory', no: 'Rory not asked yet', na: 'not a choice'};
 function weekDecisions(ws){
   const a = iso(ws), z = iso(addDays(ws, 6));
-  return S.changelog.filter(x => x.date >= a && x.date <= z && ((x.kind === 'decision' && (x.cmp || x.wish)) || ((x.kind === 'bill' || x.kind === 'ready') && x.rory))).sort((x, y) => (x.at || '').localeCompare(y.at || ''));
+  return S.changelog.filter(x => x.date >= a && x.date <= z && ((x.kind === 'decision' && (x.cmp || x.wish || x.wo)) || ((x.kind === 'bill' || x.kind === 'ready') && x.rory))).sort((x, y) => (x.at || '').localeCompare(y.at || ''));
 }
 function decisionsCard(ws, D, icon){
   const L = weekDecisions(ws), waiting = D.isCurrent ? roryWaiting() : [];

@@ -18,7 +18,7 @@ function commitAt(m0, opt = {}){
   if (s.holdBills && !rm.has('reserve')){ const f0 = flow(); g.reserve = Math.max(0, f0.tB - f0.needBills) * 52 / 12; }   // the Bills Pocket reserve for bills not in the system yet is money already promised
   for (const l of S.loans){ if (rm.has('l:' + l.id)) continue; const ks = loanInst(l); if (ks.length && ks[0].d <= m1 && ks[ks.length - 1].d >= m0) g.debts += instMonthly(num(l.instalment), l.every); }
   for (const p of S.klarna.filter(x => x.paidFrom === 'joint')){ const ks = klarnaInst(p); if (ks.length && ks[0].d <= m1 && ks[ks.length - 1].d >= m0) g.debts += instMonthly(num(p.total) / ks.length, p.every === '2w' ? '2w' : 'month'); }
-  const cw = num(s.cardWeekly); if (cw > 0 && !rm.has('card') && !(opt.payoff && opt.payoff < m0)) g.card = mo(cw);
+  const cw = woCardFor(weekStartOf(m0 > today() ? m0 : today())); if (cw > 0 && !rm.has('card') && !(opt.payoff && opt.payoff < m0)) g.card = mo(cw);
   const x = opt.extra;
   if (x && x.monthly > 0 && x.start){ const end = addMonthsClamp(x.start, Math.max(1, x.months || 1) - 1); if (m0 >= monthStart(x.start) && m0 <= end) g.whatif = x.monthly; }
   const committed = g.bills + g.reserve + g.vaults + essSum(g) + g.debts + g.card + g.whatif;

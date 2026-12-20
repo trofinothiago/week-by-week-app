@@ -112,19 +112,21 @@
       if (m !== 'POST') return res(405, {message: 'answers are never changed or deleted'});
       if (role !== 'viewer') return denied();
       const d = body.data || {}, said = String(d.said || '').trim(), ts = now();
-      if (!['compare', 'wish'].includes(d.kind) || !['yes', 'no'].includes(d.answer) || !d.ref || said.length < 2) return res(400, {code: '23514', message: 'check constraint'});
-      const c = (store[d.kind === 'compare' ? 'compare' : 'wishlist'] || {})[d.ref], qd = c && c.data;
-      const open = d.kind === 'compare' ? qd && qd.rory && qd.status !== 'applied' && qd.rory.asked === d.asked && qd.rory.plan === d.plan
+      if (!['compare', 'wish', 'plan'].includes(d.kind) || !['yes', 'no'].includes(d.answer) || !d.ref || said.length < 2) return res(400, {code: '23514', message: 'check constraint'});
+      const pl = d.kind === 'plan' ? ((store.config || {}).plan || {}).data || {} : null;   // the way out (supabase/007_way_out.sql): the question is config/plan.wayAsk
+      const c = pl ? {data: pl.wayAsk} : (store[d.kind === 'compare' ? 'compare' : 'wishlist'] || {})[d.ref], qd = c && c.data;
+      const open = d.kind === 'plan' ? qd && qd.ref === d.ref && qd.asked === d.asked && !(pl.wayOut && pl.wayOut.ref === d.ref)
+        : d.kind === 'compare' ? qd && qd.rory && qd.status !== 'applied' && qd.rory.asked === d.asked && qd.rory.plan === d.plan
         : qd && !['bought', 'dropped'].includes(qd.status || 'waiting') && (qd.asked || qd.addedAt) === d.asked;
       if (!open) return res(400, {code: '22023', message: 'That question isn\'t open'});
       if (Object.values(A).some(a => a.data.kind === d.kind && a.data.ref === d.ref && a.data.asked === d.asked)) return res(409, {code: '23505', message: 'Already answered'});
       const data = {...d, at: ts, said};
       A[body.id] = {data, at: ts}; window.__writes.push(['answer', body.id]);
       const eur = n => '€' + Number(n || 0).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-      const title = d.kind === 'compare' ? `Compare, ${qd.name || ''} · ${qd.rory.planName || ''}` : `wishlist, ${qd.what || ''} ${eur(qd.price)}`;
-      const short = d.kind === 'compare' ? `Rory said ${d.answer} to ${qd.name || ''} · ${qd.rory.planName || ''}: “${said}”` : `Rory said ${d.answer} to ${qd.what || ''}: “${said}”`;
+      const title = d.kind === 'plan' ? `the way out, ${qd.title || ''}` : d.kind === 'compare' ? `Compare, ${qd.name || ''} · ${qd.rory.planName || ''}` : `wishlist, ${qd.what || ''} ${eur(qd.price)}`;
+      const short = d.kind === 'plan' ? `Rory said ${d.answer} to the way out: “${said}”` : d.kind === 'compare' ? `Rory said ${d.answer} to ${qd.name || ''} · ${qd.rory.planName || ''}: “${said}”` : `Rory said ${d.answer} to ${qd.what || ''}: “${said}”`;
       const day = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Dublin'}).format(new Date(ts));
-      (store.changelog ||= {})['ans' + body.id] = {data: {at: ts, date: day, kind: 'decision', text: `Rory’s answer, from his own account (${title}): ${d.answer}, “${said}”.`, [d.kind === 'compare' ? 'cmp' : 'wish']: d.ref, step: 'answer', rory: d.answer, short, tell: 'answers'}, at: ts};
+      (store.changelog ||= {})['ans' + body.id] = {data: {at: ts, date: day, kind: 'decision', text: `Rory’s answer, from his own account (${title}): ${d.answer}, “${said}”.`, [{compare: 'cmp', plan: 'wo'}[d.kind] || 'wish']: d.ref, step: 'answer', rory: d.answer, short, tell: 'answers'}, at: ts};
       return res(201, [pick({id: body.id, data, at: ts}, q.get('select'))]);
     }
     if (u.pathname === '/rest/v1/rpc/doc_merge'){

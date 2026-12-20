@@ -90,7 +90,7 @@ function iosScroll(){ const n = document.getElementById('iosnav'); if (!n) retur
 /* ---------- navigation: 5 places ---------- */
 const NAV = [['today', 'Today'], ['week', 'Week'], ['pay', 'Pay'], ['money', 'Money'], ['plan', 'Plan'], ['settings', 'Settings']];
 const SUBS = {money: [['balance', 'Balance'], ['bills', 'Bills'], ['energy', 'Electricity'], ['debts', 'Debts'], ['spending', 'Spending'], ['transfers', 'Transfers'], ['year', 'Year']], plan: [['wayout', 'Way out'], ['plan', 'Plan'], ['advisor', 'Advisor'], ['budget', 'Budget'], ['compare', 'Compare'], ['ready', 'Ready']], settings: [['setup', 'Setup'], ['rules', 'Rules'], ['health', 'System'], ['history', 'History']]};
-const ROUTE = {year: ['money', 'year'], tax: ['money', 'year'], compare: ['plan', 'compare'], ready: ['plan', 'ready'], prep: ['plan', 'ready'], advisor: ['plan', 'advisor'], wishlist: ['plan', 'advisor'], payments: ['pay'], payment: ['pay'], balance: ['money', 'balance'], overview: ['today'], shield: ['today'], report: ['week'], transfers: ['money', 'transfers'], wise: ['money', 'transfers'], budget: ['plan', 'budget'], bills: ['money', 'bills'], review: ['plan', 'budget'], energy: ['money', 'energy'], electricity: ['money', 'energy'], card: ['money', 'debts'], debts: ['money', 'debts'], spending: ['money', 'spending'], history: ['settings', 'history'], setup: ['settings', 'setup'], rules: ['settings', 'rules'], system: ['settings', 'health'], health: ['settings', 'health']};
+const ROUTE = {wayout: ['plan', 'wayout'], year: ['money', 'year'], tax: ['money', 'year'], compare: ['plan', 'compare'], ready: ['plan', 'ready'], prep: ['plan', 'ready'], advisor: ['plan', 'advisor'], wishlist: ['plan', 'advisor'], payments: ['pay'], payment: ['pay'], balance: ['money', 'balance'], overview: ['today'], shield: ['today'], report: ['week'], transfers: ['money', 'transfers'], wise: ['money', 'transfers'], budget: ['plan', 'budget'], bills: ['money', 'bills'], review: ['plan', 'budget'], energy: ['money', 'energy'], electricity: ['money', 'energy'], card: ['money', 'debts'], debts: ['money', 'debts'], spending: ['money', 'spending'], history: ['settings', 'history'], setup: ['settings', 'setup'], rules: ['settings', 'rules'], system: ['settings', 'health'], health: ['settings', 'health']};
 function normTab(){ const r = ROUTE[S.tab]; if (r){ S.tab = r[0]; if (r[1]) S.sub[r[0]] = r[1]; } if (!NAV.some(n => n[0] === S.tab)) S.tab = 'today'; }
 function go(t){ if (t === 'plan'){ S.tab = 'plan'; S.sub.plan = 'plan'; } else { S.tab = t; normTab(); } S.err = ''; render(); window.scrollTo({top: 0}); }
 const HUB = {   // each section's one number and one line, for its tile on the overview (the same numbers the section itself shows)
@@ -278,7 +278,8 @@ document.addEventListener('click', async e => {
     case 'amtSave': { if (!needDb()) break; const wsI = b.dataset.w;
       { const kA = `${wsI}.aib`; if (S.f.amt && kA in S.f.amt){   // a different amount to AIB savings is a different card payment
           const raw = String(S.f.amt[kA]).trim(), p0 = weekCardPay(wsI); delete S.f.amt[kA];
-          if (raw){ await cardWkSave(wsI, raw); S.cardAmtDone = true; } else if (p0 && Math.abs(num(p0.amount) - num(st().cardWeekly)) >= .005 && num(st().cardWeekly) > 0){ await cardWkSave(wsI, num(st().cardWeekly)); S.cardAmtDone = true; } } }
+          const cw = woCardFor(pd(wsI));   // the week's card payment: the way out's step while it runs
+          if (raw){ await cardWkSave(wsI, raw); S.cardAmtDone = true; } else if (p0 && Math.abs(num(p0.amount) - cw) >= .005 && cw > 0){ await cardWkSave(wsI, cw); S.cardAmtDone = true; } } }
       const cur = S.weeks[wsI] || {}, am = {...(cur.amounts || {})}, tr = {...(cur.transfers || {})}, logs = [];
       for (const x of transferSteps().filter(y => y.amount != null && y.id !== 'aib')){
         const key = `${wsI}.${x.id}`; if (!(S.f.amt && key in S.f.amt)) continue;
@@ -344,6 +345,7 @@ document.addEventListener('click', async e => {
     case 'asDel': { if (!needDb()) break; const x = S.assets.find(y => y.id === b.dataset.id); if (!x) break; if (S.confirmAs !== x.id){ S.confirmAs = x.id; toast('Click Delete again to remove it.'); break; } S.confirmAs = null; try { await S.db.doc('assets/' + x.id).delete(); await logChange('balance', `Removed ${x.name} (${money(x.value)}) from the balance`); toast('Removed'); } catch (er) { writeErr(er); } break; }
     case 'planSave': planSave(); break;
     case 'planCancel': S.f.plan = null; S.err = ''; render(); break;
+    case 'woAsk': case 'woStart': case 'woStop': await woAction(a); break;
     case 'planTog': case 'planRule': case 'planInvest': case 'planExtra': case 'planEfToCard': case 'planCardToEf': await planAction(a, b); break;
     case 'setSave': setSave(); break;
     case 'ntfOn': ntfDo(n => n.on(S.canWrite ? 'Thiago’s phone' : 'Rory’s phone'), st => { S.ntf.state = st; return st === 'on' ? 'Notifications on for this phone' : ''; }); break;

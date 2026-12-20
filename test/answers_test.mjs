@@ -77,6 +77,28 @@ await as('authenticated', T, `select doc_merge('wishlist', 'w1', '{"status":"dro
 r = await as('authenticated', R, ...ans('w1b', {kind: 'wish', ref: 'w1', asked: '2026-11-16T10:00:00.000Z', answer: 'yes', said: 'OK now'}));
 ok('a dropped want can’t be answered', r.err === '22023', r.err);
 
+// the way out (supabase/007_way_out.sql): Thiago asks in config/plan.wayAsk, Rory answers from his own account
+if (process.argv.some(f => f.endsWith('007_way_out.sql'))){
+  const WA = {ref: 'wo-2026-12-21', asked: '2026-12-20T23:00:00.000Z', start: '2026-12-21', steps: 12, cardTo: 100, title: '12 steps from 21 Dec'};
+  r = await as('authenticated', R, ...ans('p0', {kind: 'plan', ref: WA.ref, asked: WA.asked, answer: 'yes', said: 'Let’s do it'}));
+  ok('the way out: nothing asked yet, nothing to answer', r.err === '22023', r.err);
+  await as('authenticated', T, `insert into docs (coll, id, data) values ('config', 'plan', $1::jsonb)`, [JSON.stringify({efWeekly: 25, wayAsk: WA})]);
+  r = await as('authenticated', T, ...ans('p0', {kind: 'plan', ref: WA.ref, asked: WA.asked, answer: 'yes', said: 'Let’s do it'}));
+  ok('the way out: Thiago cannot answer for Rory', r.err === '42501', r.err);
+  r = await as('authenticated', R, ...ans('p0', {kind: 'plan', ref: WA.ref, asked: '2026-12-01T10:00:00.000Z', answer: 'yes', said: 'Let’s do it'}));
+  ok('the way out: an old question is refused', r.err === '22023', r.err);
+  r = await as('authenticated', R, ...ans('p1', {kind: 'plan', ref: WA.ref, asked: WA.asked, answer: 'yes', said: 'Let’s do it'}));
+  ok('the way out: Rory says yes from his own account', !r.err, r.msg);
+  r = await as('authenticated', T, `select data from docs where coll = 'changelog' and id = 'ansp1'`);
+  ok('… and its History line names the way out and tells Thiago', r.rows && r.rows[0] && r.rows[0].data.wo === WA.ref && r.rows[0].data.tell === 'answers' && /the way out, 12 steps from 21 Dec\): yes, “Let’s do it”/.test(r.rows[0].data.text), r.rows && JSON.stringify(r.rows[0]));
+  r = await as('authenticated', R, ...ans('p2', {kind: 'plan', ref: WA.ref, asked: WA.asked, answer: 'no', said: 'Changed my mind'}));
+  ok('the way out: answered once only', r.err === '23505', r.err);
+  await as('authenticated', T, `select doc_merge('config', 'plan', $1::jsonb)`, [JSON.stringify({wayAsk: {...WA, ref: 'wo-2026-12-28', asked: '2026-12-27T10:00:00.000Z'}, wayOut: {...WA, ref: 'wo-2026-12-28'}})]);
+  r = await as('authenticated', R, ...ans('p3', {kind: 'plan', ref: 'wo-2026-12-28', asked: '2026-12-27T10:00:00.000Z', answer: 'yes', said: 'Yes again'}));
+  ok('the way out: once it has started, its question is closed', r.err === '22023', r.err);
+  await as('authenticated', T, `delete from docs where coll = 'config' and id = 'plan'`);
+}
+
 // the import brings answers back into their own table, as they were, with no new History line
 r = await as('authenticated', T, `select doc_import($1::jsonb) n`, [JSON.stringify([
   {coll: 'compare', id: 'c1', data: {name: 'Apple One', status: 'open', rory: {plan: 'p2', planName: 'Family', asked: ASK}}},

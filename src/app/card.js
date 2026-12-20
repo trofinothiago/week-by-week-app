@@ -129,7 +129,7 @@ function cardPaidWeeks(n){ // the last n weeks that have a weekly payment logged
 }
 function cardPaidAvg(){ const ws = cardPaidWeeks(8).filter(x => x.p); return ws.length >= 2 ? ws.reduce((t, x) => t + num(x.p.amount), 0) / ws.length : null; }
 function cardPayStep(wsI){
-  const p = weekCardPay(wsI), plan = num(st().cardWeekly);
+  const p = weekCardPay(wsI), plan = woCardFor(pd(wsI));
   if (!S.canWrite) return '';
   const f = (S.f.cpay || {})[wsI] ?? '';
   return `<div class="cardpay"><span class="mut">Paid to the card this week</span>
@@ -139,14 +139,14 @@ function cardPayStep(wsI){
 }
 function cardWkDefault(wsI){   // what a plain tick means: the real amount typed for AIB savings, or the plan
   const am = ((S.weeks[wsI] || {}).amounts || {}).aib;
-  return am && has(am.a) ? num(am.a) : num(st().cardWeekly);
+  return am && has(am.a) ? num(am.a) : woCardFor(pd(wsI));
 }
 async function cardWkSave(wsI, v){
   if (!needDb()) return;
   const raw = v === null ? cardWkDefault(wsI) : has(v) ? v : (S.f.cpay || {})[wsI], amt = Math.round(num(raw) * 100) / 100;
   if (!(amt > 0)){ toast('Choose or type the amount paid.'); return; }
   const ws = pd(wsI), payday = cardPayday(ws);          // the card is paid once both paydays are in
-  const date = iso(payday <= today() ? payday : today()), plan = num(st().cardWeekly), old = weekCardPay(wsI);
+  const date = iso(payday <= today() ? payday : today()), plan = woCardFor(ws), old = weekCardPay(wsI), wo = woPlan() ? woTrack().weeks.find(x => iso(x.ws) === wsI) : null;
   const doc = {type: 'payment', date, amount: amt, note: 'Weekly card payment', weekly: wsI, at: new Date().toISOString()};
   try {
     if (old) await S.db.doc('cardlog/' + old.id).set(doc); else await S.db.collection('cardlog').add(doc);
@@ -154,7 +154,7 @@ async function cardWkSave(wsI, v){
     if (Math.abs(amt - plan) >= .005) am.aib = {a: amt, p: am.aib ? num(am.aib.p) : plan, n: 'AIB savings'}; else delete am.aib;
     const body = {...cur, amounts: am, transfers: tr, updatedAt: new Date().toISOString()}; delete body.id; stampTicks(cur, body);
     await weekSet(wsI, body);
-    await logChange('card', `Card payment for the week of ${weekLabel(ws)}: ${money(amt)}${plan ? ` (plan ${money(plan)})` : ''}${old ? `, was ${money(old.amount)}` : ''}`);
+    await logChange('card', `Card payment for the week of ${weekLabel(ws)}: ${money(amt)}${plan ? ` (plan ${money(plan)}${wo ? `, the way out’s step ${wo.k} of ${woPlan().steps}` : ''})` : ''}${old ? `, was ${money(old.amount)}` : ''}`);
     if (S.f.cpay) delete S.f.cpay[wsI];
     toast(`${money(amt)} paid to the card`); render();
   } catch (e) { writeErr(e); }
@@ -174,14 +174,14 @@ async function cardWkDel(wsI){   // one undo: the payment, both ticks (AIB savin
 }
 const weeksTxt = d => { const n = Math.round(d / 7); return `${n} week${n === 1 ? '' : 's'}`; };
 function cardPayPanel(){
-  const plan = num(st().cardWeekly), weeks = cardPaidWeeks(8), avg = cardPaidAvg(), cs = cardState();
+  const plan = woCardFor(weekStartOf(today())), weeks = cardPaidWeeks(8), avg = cardPaidAvg(), cs = cardState();
   if (!cs || cs.bal <= 0) return '';
   const pr0 = project(0), prA = avg != null ? project(0, avg) : null;
-  const rows = weeks.map(x => ({label: `${dshort(pd(x.w))}${x.cur ? ' (this week)' : ''}`, v: x.p ? num(x.p.amount) : 0, c: x.p && num(x.p.amount) >= plan ? 'var(--ok)' : 'var(--warn)', sub: x.p ? '' : 'nothing logged'}));
-  return `<section class="panel"><header><h2>Weekly card payments</h2><span class="mono">Plan: ${money(plan)} a week</span></header>
+  const rows = weeks.map(x => ({label: `${dshort(pd(x.w))}${x.cur ? ' (this week)' : ''}`, v: x.p ? num(x.p.amount) : 0, c: x.p && num(x.p.amount) >= woCardFor(pd(x.w)) - .005 ? 'var(--ok)' : 'var(--warn)', sub: x.p ? '' : 'nothing logged'}));
+  return `<section class="panel"><header><h2>Weekly card payments</h2><span class="mono">Plan: ${money(plan)} ${woPlan() ? 'this week' : 'a week'}</span></header>
     ${hbarsHTML(rows)}
     <div class="kv"><span>Average paid<small>weeks with a payment</small></span><span>${avg != null ? money(avg) : 'needs 2 weeks'}</span>
-      <span>Card at €0, at the plan<small>${money(plan)} a week</small></span><span>${pr0 && pr0.payoff ? dlong(pr0.payoff) : 'not at this rate'}</span>
+      <span>Card at €0, at the plan<small>${woPlan() ? 'the way out’s steps' : `${money(plan)} a week`}</small></span><span>${pr0 && pr0.payoff ? dlong(pr0.payoff) : 'not at this rate'}</span>
       ${prA ? `<span>Card at €0, at what we really pay<small>${money(avg)} a week</small></span><span>${prA.payoff ? dlong(prA.payoff) : 'not at this rate'}</span>` : ''}</div>
     ${prA && pr0 && pr0.payoff && prA.payoff && Math.abs(dayDiff(pr0.payoff, prA.payoff)) > 6 ? `<p class="${prA.payoff > pr0.payoff ? 'neg' : 'pos'}">${prA.payoff > pr0.payoff ? `Paying less than the plan pushes the card’s €0 date back by about ${weeksTxt(dayDiff(pr0.payoff, prA.payoff))}.` : `Paying more than the plan brings the card’s €0 date forward by about ${weeksTxt(dayDiff(prA.payoff, pr0.payoff))}.`}</p>` : ''}
     <p class="mut fs85">Log each week’s payment in Pay or Week → Transfers (€20, €50, €100 or any amount). The card balance drops straight away; the money check on Sunday confirms it.</p></section>`;
@@ -320,7 +320,7 @@ function cardNowPanel(cs, pr, s){
   return cs ? `<section class="panel"><header><h2>Where the card stands</h2><span class="mut fs85">Balance logged ${dshort(pd(cs.last.date))}: ${money(cs.last.amount)}</span></header>
     <div class="cardbig"><b>${money(cs.bal)}</b><span class="mut">owed now${cs.bal !== num(cs.last.amount) ? ', including what was logged since' : ''}</span></div>${utilBar()}${progressBar(cs)}
     <div class="gtiles three">
-      <div class="gt"><span class="label">Paid off by</span><b>${pr && pr.payoff ? dlong(pr.payoff) : '—'}</b><small>${pr && pr.payoff ? `${pr.weeks} weeks at ${money(s.cardWeekly)}/week to AIB` : num(s.cardWeekly) ? 'Not within 5 years' : 'Set the weekly transfer to AIB savings in Settings'}</small></div>
+      <div class="gt"><span class="label">Paid off by</span><b>${pr && pr.payoff ? dlong(pr.payoff) : '—'}</b><small>${pr && pr.payoff ? `${pr.weeks} weeks ${woPlan() ? 'with the way out’s steps' : `at ${money(s.cardWeekly)}/week to AIB`}` : num(s.cardWeekly) ? 'Not within 5 years' : 'Set the weekly transfer to AIB savings in Settings'}</small></div>
       <div class="gt"><span class="label">Highest point ahead</span><b>${pr ? money(pr.peak) : '—'}</b><small>${cs.future.length ? 'After the scheduled charges' : 'No scheduled charges'}</small></div>
       <div class="gt"><span class="label">Interest until €0 (estimate)</span><b>${pr ? money(pr.interest) : '—'}</b><small>${cardRateFromStmt() ? `At about ${(cardRateY() * 100).toFixed(1)}% a year, from the last statement` : num(s.cardApr) ? `At ${num(s.cardApr)}% APR` : 'Add the APR in Settings'}</small></div>
     </div>

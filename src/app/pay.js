@@ -75,8 +75,8 @@ function payNow(){   // every payment whose day has come (from the system start,
     out.push({key: `x:${w}:${k}`, kind: 'stmt', c, w, k, on: c.D, name: 'AIB card statement', amount: null, paid, logged: ((S.weeks[w] || {}).transfers || {})[k] || null, late: c.D < t});
   }
   for (const wsX of [ws, addDays(ws, 7)]){ const cpX = cardPayday(wsX);
-    if (num(st().cardWeekly) > 0 && (!cs || cs.bal > 0 || weekCardPay(iso(wsX))) && cpX <= t && addDays(wsX, 6) >= from)
-      out.push({key: 'card:' + iso(wsX), kind: 'card', ws: wsX, on: cpX, name: 'AIB credit card', amount: num(st().cardWeekly), logged: weekCardPay(iso(wsX)), late: cpX < t}); }
+    if (woCardFor(wsX) > 0 && (!cs || cs.bal > 0 || weekCardPay(iso(wsX))) && cpX <= t && addDays(wsX, 6) >= from)
+      out.push({key: 'card:' + iso(wsX), kind: 'card', ws: wsX, on: cpX, name: 'AIB credit card', amount: woCardFor(wsX), logged: weekCardPay(iso(wsX)), late: cpX < t}); }
   const ord = {step: 0, move: 1, card: 2, stmt: 3, bill: 4};
   return out.sort((a, b) => a.on - b.on || ord[a.kind] - ord[b.kind]);
 }
@@ -241,7 +241,7 @@ function vPay(){
     <div class="gtiles three">
       <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s1}"></i>Purchases</span><b>${money(A.spend).replace('.00', '')}</b><small>a week · this week ${money(cur.spend).replace('.00', '')} ${vs(cur.spend, A.spend)}</small></div>
       <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s2}"></i>Bills and debts</span><b>${money(A.bills).replace('.00', '')}</b><small>a week · this week ${money(cur.bills).replace('.00', '')}</small></div>
-      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s3}"></i>Card payments</span><b>${money(A.card).replace('.00', '')}</b><small>a week · plan ${money(num(st().cardWeekly)).replace('.00', '')}</small></div></div>
+      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s3}"></i>Card payments</span><b>${money(A.card).replace('.00', '')}</b><small>a week · plan ${money(woCardFor(weekStartOf(today()))).replace('.00', '')}</small></div></div>
     ${A.hist.length >= 2 ? `<div class="chartwrap">${weekColsSVG(A.hist, C)}</div>
     <div class="ckey"><span><i class="sw" style="background:${C.s1}"></i>Purchases</span><span><i class="sw" style="background:${C.s2}"></i>Bills and debts</span><span><i class="sw" style="background:${C.s3}"></i>Card payments</span><span class="mut">Faded: this week so far</span></div>` : ''}
     <h3>Purchases per week, by category</h3>${hbarsHTML(Object.entries(A.cats).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => ({label: k, v, c: C.s1})), {empty: 'No purchases yet.'})}</section>`;

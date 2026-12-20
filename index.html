@@ -1774,25 +1774,26 @@ function debtsTable(dz){
   if (!dz.rows.length) return '<p class="mut">No debts recorded.</p>';
   return `<div class="ledger">${dz.rows.map(r => `<div class="lrow"><span class="d">${r.kind === 'card' ? 'Card' : r.kind === 'klarna' ? 'Klarna' : 'Loan'}</span><span class="n">${esc(r.name)} <small>${r.end ? `ends ${dlong(r.end)}` : 'no end date yet'}${r.note ? ` · ${esc(r.note)}` : ''}</small></span><span class="a">${money(r.left)}</span></div>`).join('')}</div>`;
 }
-function flow(){ return once('flow', () => {
+function flowIn(){ return once('flowIn', () => {   // what comes in each week, and what the Bills Pocket, the Vault and the emergency fund take before the card
   const s = st();
   const income = incWeekly('thiago') + incWeekly('rory');   // everything here is per week; a monthly or 2-weekly pay counts as its weekly share
   const keep = keepWeekly('thiago') + keepWeekly('rory');
   const toJointRory = toJointWeekly('rory');
   const toJointThiago = toJointWeekly('thiago');
   const jointIn = toJointRory + toJointThiago;
-  const tB = num(s.transferBills), tC = num(s.cardWeekly);
+  const tB = num(s.transferBills);
   const vaults = vaultBills().map(b => { const vs = vaultStatus(b); return {b, vs, weekly: vs.weekly}; });
   const tV = vaults.reduce((a, v) => a + v.weekly, 0);
   const needBills = accountNeed('bills');
   const needJoint = accountNeed('joint') + (essentialsLearned().amount || 0);   // the shop, cigarettes and drinks: what they really cost each week
   const needRory = accountNeed('rory'), needThiago = accountNeed('thiago');
   const tE = Math.max(0, num((S.plan || {}).efWeekly));
-  const jointDay = jointIn - tB - tV - tE - tC;
-  return {income, keep, toJointRory, toJointThiago, jointIn, tB, tV, tE, vaults, tC, jointDay, tJ: jointDay,
-    needBills, needJoint, needRory, needThiago,
-    bufBills: tB - needBills, free: jointDay - needJoint,
-    configured: income > 0};
+  return {income, keep, toJointRory, toJointThiago, jointIn, tB, tV, tE, vaults, cap: jointIn - tB - tV - tE,
+    needBills, needJoint, needRory, needThiago, bufBills: tB - needBills, configured: income > 0};
+}); }
+function flow(){ return once('flow', () => {   // the week: this week's card payment (the way out's step while it runs) and what stays in the Joint after it
+  const f = flowIn(), tC = woCardFor(weekStartOf(today())), jointDay = f.cap - tC;
+  return {...f, tC, jointDay, tJ: jointDay, free: jointDay - f.needJoint};
 }); }
 /* ---------- Klarna plans ---------- */
 function klarnaInst(p){
@@ -2019,7 +2020,7 @@ function cardPaidWeeks(n){ // the last n weeks that have a weekly payment logged
 }
 function cardPaidAvg(){ const ws = cardPaidWeeks(8).filter(x => x.p); return ws.length >= 2 ? ws.reduce((t, x) => t + num(x.p.amount), 0) / ws.length : null; }
 function cardPayStep(wsI){
-  const p = weekCardPay(wsI), plan = num(st().cardWeekly);
+  const p = weekCardPay(wsI), plan = woCardFor(pd(wsI));
   if (!S.canWrite) return '';
   const f = (S.f.cpay || {})[wsI] ?? '';
   return `<div class="cardpay"><span class="mut">Paid to the card this week</span>
@@ -2029,14 +2030,14 @@ function cardPayStep(wsI){
 }
 function cardWkDefault(wsI){   // what a plain tick means: the real amount typed for AIB savings, or the plan
   const am = ((S.weeks[wsI] || {}).amounts || {}).aib;
-  return am && has(am.a) ? num(am.a) : num(st().cardWeekly);
+  return am && has(am.a) ? num(am.a) : woCardFor(pd(wsI));
 }
 async function cardWkSave(wsI, v){
   if (!needDb()) return;
   const raw = v === null ? cardWkDefault(wsI) : has(v) ? v : (S.f.cpay || {})[wsI], amt = Math.round(num(raw) * 100) / 100;
   if (!(amt > 0)){ toast('Choose or type the amount paid.'); return; }
   const ws = pd(wsI), payday = cardPayday(ws);          // the card is paid once both paydays are in
-  const date = iso(payday <= today() ? payday : today()), plan = num(st().cardWeekly), old = weekCardPay(wsI);
+  const date = iso(payday <= today() ? payday : today()), plan = woCardFor(ws), old = weekCardPay(wsI), wo = woPlan() ? woTrack().weeks.find(x => iso(x.ws) === wsI) : null;
   const doc = {type: 'payment', date, amount: amt, note: 'Weekly card payment', weekly: wsI, at: new Date().toISOString()};
   try {
     if (old) await S.db.doc('cardlog/' + old.id).set(doc); else await S.db.collection('cardlog').add(doc);
@@ -2044,7 +2045,7 @@ async function cardWkSave(wsI, v){
     if (Math.abs(amt - plan) >= .005) am.aib = {a: amt, p: am.aib ? num(am.aib.p) : plan, n: 'AIB savings'}; else delete am.aib;
     const body = {...cur, amounts: am, transfers: tr, updatedAt: new Date().toISOString()}; delete body.id; stampTicks(cur, body);
     await weekSet(wsI, body);
-    await logChange('card', `Card payment for the week of ${weekLabel(ws)}: ${money(amt)}${plan ? ` (plan ${money(plan)})` : ''}${old ? `, was ${money(old.amount)}` : ''}`);
+    await logChange('card', `Card payment for the week of ${weekLabel(ws)}: ${money(amt)}${plan ? ` (plan ${money(plan)}${wo ? `, the way out’s step ${wo.k} of ${woPlan().steps}` : ''})` : ''}${old ? `, was ${money(old.amount)}` : ''}`);
     if (S.f.cpay) delete S.f.cpay[wsI];
     toast(`${money(amt)} paid to the card`); render();
   } catch (e) { writeErr(e); }
@@ -2064,14 +2065,14 @@ async function cardWkDel(wsI){   // one undo: the payment, both ticks (AIB savin
 }
 const weeksTxt = d => { const n = Math.round(d / 7); return `${n} week${n === 1 ? '' : 's'}`; };
 function cardPayPanel(){
-  const plan = num(st().cardWeekly), weeks = cardPaidWeeks(8), avg = cardPaidAvg(), cs = cardState();
+  const plan = woCardFor(weekStartOf(today())), weeks = cardPaidWeeks(8), avg = cardPaidAvg(), cs = cardState();
   if (!cs || cs.bal <= 0) return '';
   const pr0 = project(0), prA = avg != null ? project(0, avg) : null;
-  const rows = weeks.map(x => ({label: `${dshort(pd(x.w))}${x.cur ? ' (this week)' : ''}`, v: x.p ? num(x.p.amount) : 0, c: x.p && num(x.p.amount) >= plan ? 'var(--ok)' : 'var(--warn)', sub: x.p ? '' : 'nothing logged'}));
-  return `<section class="panel"><header><h2>Weekly card payments</h2><span class="mono">Plan: ${money(plan)} a week</span></header>
+  const rows = weeks.map(x => ({label: `${dshort(pd(x.w))}${x.cur ? ' (this week)' : ''}`, v: x.p ? num(x.p.amount) : 0, c: x.p && num(x.p.amount) >= woCardFor(pd(x.w)) - .005 ? 'var(--ok)' : 'var(--warn)', sub: x.p ? '' : 'nothing logged'}));
+  return `<section class="panel"><header><h2>Weekly card payments</h2><span class="mono">Plan: ${money(plan)} ${woPlan() ? 'this week' : 'a week'}</span></header>
     ${hbarsHTML(rows)}
     <div class="kv"><span>Average paid<small>weeks with a payment</small></span><span>${avg != null ? money(avg) : 'needs 2 weeks'}</span>
-      <span>Card at €0, at the plan<small>${money(plan)} a week</small></span><span>${pr0 && pr0.payoff ? dlong(pr0.payoff) : 'not at this rate'}</span>
+      <span>Card at €0, at the plan<small>${woPlan() ? 'the way out’s steps' : `${money(plan)} a week`}</small></span><span>${pr0 && pr0.payoff ? dlong(pr0.payoff) : 'not at this rate'}</span>
       ${prA ? `<span>Card at €0, at what we really pay<small>${money(avg)} a week</small></span><span>${prA.payoff ? dlong(prA.payoff) : 'not at this rate'}</span>` : ''}</div>
     ${prA && pr0 && pr0.payoff && prA.payoff && Math.abs(dayDiff(pr0.payoff, prA.payoff)) > 6 ? `<p class="${prA.payoff > pr0.payoff ? 'neg' : 'pos'}">${prA.payoff > pr0.payoff ? `Paying less than the plan pushes the card’s €0 date back by about ${weeksTxt(dayDiff(pr0.payoff, prA.payoff))}.` : `Paying more than the plan brings the card’s €0 date forward by about ${weeksTxt(dayDiff(prA.payoff, pr0.payoff))}.`}</p>` : ''}
     <p class="mut fs85">Log each week’s payment in Pay or Week → Transfers (€20, €50, €100 or any amount). The card balance drops straight away; the money check on Sunday confirms it.</p></section>`;
@@ -2210,7 +2211,7 @@ function cardNowPanel(cs, pr, s){
   return cs ? `<section class="panel"><header><h2>Where the card stands</h2><span class="mut fs85">Balance logged ${dshort(pd(cs.last.date))}: ${money(cs.last.amount)}</span></header>
     <div class="cardbig"><b>${money(cs.bal)}</b><span class="mut">owed now${cs.bal !== num(cs.last.amount) ? ', including what was logged since' : ''}</span></div>${utilBar()}${progressBar(cs)}
     <div class="gtiles three">
-      <div class="gt"><span class="label">Paid off by</span><b>${pr && pr.payoff ? dlong(pr.payoff) : '—'}</b><small>${pr && pr.payoff ? `${pr.weeks} weeks at ${money(s.cardWeekly)}/week to AIB` : num(s.cardWeekly) ? 'Not within 5 years' : 'Set the weekly transfer to AIB savings in Settings'}</small></div>
+      <div class="gt"><span class="label">Paid off by</span><b>${pr && pr.payoff ? dlong(pr.payoff) : '—'}</b><small>${pr && pr.payoff ? `${pr.weeks} weeks ${woPlan() ? 'with the way out’s steps' : `at ${money(s.cardWeekly)}/week to AIB`}` : num(s.cardWeekly) ? 'Not within 5 years' : 'Set the weekly transfer to AIB savings in Settings'}</small></div>
       <div class="gt"><span class="label">Highest point ahead</span><b>${pr ? money(pr.peak) : '—'}</b><small>${cs.future.length ? 'After the scheduled charges' : 'No scheduled charges'}</small></div>
       <div class="gt"><span class="label">Interest until €0 (estimate)</span><b>${pr ? money(pr.interest) : '—'}</b><small>${cardRateFromStmt() ? `At about ${(cardRateY() * 100).toFixed(1)}% a year, from the last statement` : num(s.cardApr) ? `At ${num(s.cardApr)}% APR` : 'Add the APR in Settings'}</small></div>
     </div>
@@ -2484,6 +2485,7 @@ function checkVerdict(){
   const left = Math.max(0, jointShow(ws).v), th = num(st().ruleThreshold) || 20, hrs = num(st().coolHours) || 48;
   const days = cw > 0 ? Math.max(1, Math.round(price / cw * 7)) : null;
   const cost = c.paidFrom === 'card' && days ? ` On the card this adds about <b>${days} day${days > 1 ? 's' : ''}</b> before it’s paid off.` : '';
+  { const W = woCheck(c, price); if (W && (W.cls === 'bad' || c.told !== 'no')) return W; }   // the way out: the card is frozen, the week has a limit
   if (c.told === 'no') return {cls:'bad', h:'Stop. Tell Rory first.', p:`If you can’t say it out loud to Rory right now, don’t buy it.${cost}`, act:'wish'};
   if (c.need === 'yes') return {cls:'ok', h:'OK. It’s a need and Rory knows.', p:`Log it so the report stays true.${cost}`, act:'log'};
   { const AD = advisor(); if (AD && AD.mode === 'tighten') return {cls:'bad', h:'Not this week. It’s a tighten week.', p:`Needs only until the money is steady: ${AD.red.join('; ')}. Put it on the wishlist: the advisor says when it’s time.`, act:'wish'};
@@ -2833,7 +2835,7 @@ function commitAt(m0, opt = {}){
   if (s.holdBills && !rm.has('reserve')){ const f0 = flow(); g.reserve = Math.max(0, f0.tB - f0.needBills) * 52 / 12; }   // the Bills Pocket reserve for bills not in the system yet is money already promised
   for (const l of S.loans){ if (rm.has('l:' + l.id)) continue; const ks = loanInst(l); if (ks.length && ks[0].d <= m1 && ks[ks.length - 1].d >= m0) g.debts += instMonthly(num(l.instalment), l.every); }
   for (const p of S.klarna.filter(x => x.paidFrom === 'joint')){ const ks = klarnaInst(p); if (ks.length && ks[0].d <= m1 && ks[ks.length - 1].d >= m0) g.debts += instMonthly(num(p.total) / ks.length, p.every === '2w' ? '2w' : 'month'); }
-  const cw = num(s.cardWeekly); if (cw > 0 && !rm.has('card') && !(opt.payoff && opt.payoff < m0)) g.card = mo(cw);
+  const cw = woCardFor(weekStartOf(m0 > today() ? m0 : today())); if (cw > 0 && !rm.has('card') && !(opt.payoff && opt.payoff < m0)) g.card = mo(cw);
   const x = opt.extra;
   if (x && x.monthly > 0 && x.start){ const end = addMonthsClamp(x.start, Math.max(1, x.months || 1) - 1); if (m0 >= monthStart(x.start) && m0 <= end) g.whatif = x.monthly; }
   const committed = g.bills + g.reserve + g.vaults + essSum(g) + g.debts + g.card + g.whatif;
@@ -3145,7 +3147,7 @@ function transfersPanel(ws){
   const fl = flow(), steps = stepsFor(ws), wsI = iso(ws), tr = (S.weeks[wsI] || {}).transfers || {}, am = weekAmounts(wsI), done = steps.filter(x => tr[x.id]).length;
   const list = `<ol class="xsteps">${steps.map(x => `<li class="xstep${tr[x.id] ? ' done' : ''}">
       ${xRoute(x.from, x.to, x.tc)}
-      <div class="amt">${(() => { const r = am[x.id], cp = x.id === 'card' ? weekCardPay(wsI) : null; return x.id === 'card' ? (cp ? `${money(cp.amount)}${Math.abs(num(cp.amount) - num(st().cardWeekly)) >= .005 ? `<small class="planned">plan ${money(st().cardWeekly)}</small>` : ''}` : '<span class="mut fs90">Not logged</span>') : x.amount == null ? 'Balance' : r && has(r.a) && Math.abs(num(r.a) - num(r.p)) >= .005 ? `${money(r.a)}<small class="planned">plan ${money(r.p)}</small>` : x.amount > 0 ? money(x.amount) : '<span class="mut fs90">Not set</span>'; })()}</div>
+      <div class="amt">${(() => { const r = am[x.id], cp = x.id === 'card' ? weekCardPay(wsI) : null; return x.id === 'card' ? (cp ? `${money(cp.amount)}${Math.abs(num(cp.amount) - woCardFor(ws)) >= .005 ? `<small class="planned">plan ${money(woCardFor(ws))}</small>` : ''}` : '<span class="mut fs90">Not logged</span>') : x.amount == null ? 'Balance' : r && has(r.a) && Math.abs(num(r.a) - num(r.p)) >= .005 ? `${money(r.a)}<small class="planned">plan ${money(r.p)}</small>` : x.amount > 0 ? money(x.amount) : '<span class="mut fs90">Not set</span>'; })()}</div>
       <div class="when">${esc(x.when)}</div>
       <div class="xdone"><label class="chk"><input type="checkbox" data-act="wkToggle" data-w="${wsI}" data-k="${esc(x.id)}"${tr[x.id] ? ' checked' : ''}${S.canWrite ? '' : ' disabled'}> Done</label>${x.amount != null && S.canWrite ? `<label class="realamt">Sent <input id="f_amt_${wsI}_${esc(x.id)}" data-f="amt.${wsI}.${esc(x.id)}" inputmode="decimal" placeholder="${esc(String(x.amount.toFixed(2)))}" value="${esc((S.f.amt || {})[`${wsI}.${x.id}`] ?? (am[x.id] && has(am[x.id].a) ? String(am[x.id].a) : ''))}"></label>` : ''}</div>
       ${x.id === 'card' ? cardPayStep(wsI) : ''}
@@ -3461,8 +3463,8 @@ function payNow(){   // every payment whose day has come (from the system start,
     out.push({key: `x:${w}:${k}`, kind: 'stmt', c, w, k, on: c.D, name: 'AIB card statement', amount: null, paid, logged: ((S.weeks[w] || {}).transfers || {})[k] || null, late: c.D < t});
   }
   for (const wsX of [ws, addDays(ws, 7)]){ const cpX = cardPayday(wsX);
-    if (num(st().cardWeekly) > 0 && (!cs || cs.bal > 0 || weekCardPay(iso(wsX))) && cpX <= t && addDays(wsX, 6) >= from)
-      out.push({key: 'card:' + iso(wsX), kind: 'card', ws: wsX, on: cpX, name: 'AIB credit card', amount: num(st().cardWeekly), logged: weekCardPay(iso(wsX)), late: cpX < t}); }
+    if (woCardFor(wsX) > 0 && (!cs || cs.bal > 0 || weekCardPay(iso(wsX))) && cpX <= t && addDays(wsX, 6) >= from)
+      out.push({key: 'card:' + iso(wsX), kind: 'card', ws: wsX, on: cpX, name: 'AIB credit card', amount: woCardFor(wsX), logged: weekCardPay(iso(wsX)), late: cpX < t}); }
   const ord = {step: 0, move: 1, card: 2, stmt: 3, bill: 4};
   return out.sort((a, b) => a.on - b.on || ord[a.kind] - ord[b.kind]);
 }
@@ -3627,7 +3629,7 @@ function vPay(){
     <div class="gtiles three">
       <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s1}"></i>Purchases</span><b>${money(A.spend).replace('.00', '')}</b><small>a week · this week ${money(cur.spend).replace('.00', '')} ${vs(cur.spend, A.spend)}</small></div>
       <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s2}"></i>Bills and debts</span><b>${money(A.bills).replace('.00', '')}</b><small>a week · this week ${money(cur.bills).replace('.00', '')}</small></div>
-      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s3}"></i>Card payments</span><b>${money(A.card).replace('.00', '')}</b><small>a week · plan ${money(num(st().cardWeekly)).replace('.00', '')}</small></div></div>
+      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s3}"></i>Card payments</span><b>${money(A.card).replace('.00', '')}</b><small>a week · plan ${money(woCardFor(weekStartOf(today()))).replace('.00', '')}</small></div></div>
     ${A.hist.length >= 2 ? `<div class="chartwrap">${weekColsSVG(A.hist, C)}</div>
     <div class="ckey"><span><i class="sw" style="background:${C.s1}"></i>Purchases</span><span><i class="sw" style="background:${C.s2}"></i>Bills and debts</span><span><i class="sw" style="background:${C.s3}"></i>Card payments</span><span class="mut">Faded: this week so far</span></div>` : ''}
     <h3>Purchases per week, by category</h3>${hbarsHTML(Object.entries(A.cats).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => ({label: k, v, c: C.s1})), {empty: 'No purchases yet.'})}</section>`;
@@ -4057,7 +4059,7 @@ function planDebtPanel(P, fl, cs, s){   // debts, in the order to clear them, an
   rows.sort((a, b) => a.o - b.o || b.left - a.left);
   const pr0 = sim.owes ? project(0) : null;
   const opts = [10, 20, 30, 50].map(xx => ({xx, pr: sim.owes ? project(xx) : null}));
-  const extraTable = sim.owes && pr0 ? `<h3>Pay a bit more each week</h3><div class="tablewrap"><table><thead><tr><th>Extra a week</th><th>Card at €0</th><th class="r">Interest</th><th class="r">Sooner by</th><th class="r">Free money left</th><th></th></tr></thead><tbody>
+  const extraTable = woPlan() ? '<p class="mut fs85">The way out sets the card payment week by week (Plan → Way out), so the dates here follow its steps.</p>' : sim.owes && pr0 ? `<h3>Pay a bit more each week</h3><div class="tablewrap"><table><thead><tr><th>Extra a week</th><th>Card at €0</th><th class="r">Interest</th><th class="r">Sooner by</th><th class="r">Free money left</th><th></th></tr></thead><tbody>
       <tr><td>As now (${money(cw)})</td><td>${pr0.payoff ? dlong(pr0.payoff) : 'not at this rate'}</td><td class="r num">${money(pr0.interest)}</td><td class="r num">—</td><td class="r num">${money(fl.free)}</td><td></td></tr>
       ${opts.map(({xx, pr}) => { const fits = fl.free - xx >= 0, tight = fl.free - xx < 20; return `<tr><td>+${money(xx)}</td><td>${pr && pr.payoff ? dlong(pr.payoff) : '—'}</td><td class="r num">${pr ? money(pr.interest) : '—'}</td><td class="r num">${pr && pr.payoff && pr0.payoff ? `${dayDiff(pr.payoff, pr0.payoff)} days` : '—'}</td><td class="r num ${fits ? '' : 'neg'}">${money(fl.free - xx)}</td><td>${!fits ? '<span class="chip bad">Doesn’t fit</span>' : S.canWrite ? `<button class="btn small" data-act="planExtra" data-x="${xx}">Use this</button>${tight ? ' <span class="chip warn">Tight</span>' : ''}` : ''}</td></tr>`; }).join('')}
     </tbody></table></div><p class="mut fs85">“Use this” raises the weekly transfer to AIB savings in Settings and records it in History. Leave room to breathe: a plan that’s too tight is when impulse buying comes back.</p>` : '';
@@ -4325,87 +4327,111 @@ function vMillion(){
   return `<div class="stack">${head}${when}${levers}${road}${profile}${how}</div>`;
 }
 /* ==== the way out: from what we really spend down to what really stays, one step a week, with the card frozen ==== */
-/* the rule (asked by Thiago, 20 Dec 2026): nothing more goes on the AIB card. Each week has a limit for everything we buy, from any account.
+/* the rule (asked by Thiago, agreed with Rory from his own account): nothing more goes on the AIB card. Each week has a limit for everything we buy from shared money.
    A clean week (inside the limit, nothing on the card, no pot opened by hand) moves one step: a bit less to live on, the same bit more to the card.
    A slip repeats the step, it never starts over. The last step is the plan's own card payment, with what really stays in the Joint to live on. */
 const WO_STEPS = 12;
 const WO_LOOK = 8;   // weeks looked back at to show why we're stuck
-const woPlan = () => (S.plan || {}).wayOut || null;   // {start, steps, cardTo, agreedOn, at} once both of us said yes
+const WO_FROM = ['joint', 'card', 'bills'];   // shared money: what each of us keeps for himself isn't counted
+const WO_SLIP = {over: 'over the limit', card: 'something went on the card', pots: 'a pot was opened by hand'};
+const woPlan = () => (S.plan || {}).wayOut || null;   // {ref, start, steps, cardTo, title, agreedOn, at}: running since both of us said yes
+const woAsked = () => (S.plan || {}).wayAsk || null;   // the question to Rory: {ref, asked, start, steps, cardTo, title}
+const woR = v => Math.round(v * 100) / 100;
 function woProposal(){   // the plan as it would start: the next week whose card payment isn't out yet, the agreed weekly card payment at the end
-  const ws = weekStartOf(today()), started = !!weekCardPay(iso(ws)) || cardPayday(ws) < today();
-  return {start: iso(started ? addDays(ws, 7) : ws), steps: WO_STEPS, cardTo: num(st().cardWeekly) || 100};
+  const ws = weekStartOf(today()), started = !!weekCardPay(iso(ws)) || cardPayday(ws) < today(), start = iso(started ? addDays(ws, 7) : ws);
+  return {start, steps: WO_STEPS, cardTo: num(st().cardWeekly) || 100, title: `${WO_STEPS} steps from ${dshort(pd(start))}`};
 }
-const woCap = () => { const fl = flow(); return fl.jointDay + fl.tC; };   // what stays in the Joint each week after the Bills Pocket, the Vault and the emergency fund
+const woCap = () => flowIn().cap;   // what stays in the Joint each week after the Bills Pocket, the Vault and the emergency fund
 const woCard = (W, k) => Math.round(W.cardTo * k / W.steps);   // the card payment at step k
 function woTopUp(ws){   // a one-off top-up the app asks for this week (a dip in the Bills Pocket ahead): it comes out of the week's money
   const T = pocketTop(); if (!T) return 0;
   const days = T.days.length > 1 ? T.days : [T.by];
   return days.some(d => inWeek(iso(d), ws)) ? (T.days.length > 1 ? T.each : T.amt) : 0;
 }
-function woWeek(ws){   // one week as it really went: everything bought from any account, what went on the card, the pots opened by hand
-  const buys = weekSpending(ws), raids = S.moves.filter(m => inWeek(m.date || '', ws) && mvBreak(m));
-  const sum = a => Math.round(a.reduce((t, x) => t + num(x.amount), 0) * 100) / 100;
+const woPut = ws => woR(S.moves.filter(m => m.from === 'joint' && ['bills', 'vaults', 'ef'].includes(m.to) && inWeek(m.date || '', ws)).reduce((t, m) => t + num(m.amount), 0));   // money put back in a pot by hand that week
+function woWeek(ws){   // one week as it really went: everything bought with shared money, what went on the card, the pots opened by hand
+  const buys = weekSpending(ws).filter(x => WO_FROM.includes(x.paidFrom || 'joint')), raids = S.moves.filter(m => inWeek(m.date || '', ws) && mvBreak(m));
+  const sum = a => woR(a.reduce((t, x) => t + num(x.amount), 0));
   return {ws, spent: sum(buys), card: sum(buys.filter(x => x.paidFrom === 'card')), raids: sum(raids), nRaids: raids.length};
 }
+const woSlips = (w, r) => [r.spent > w.limit + .005 ? 'over' : '', r.card > .005 ? 'card' : '', r.nRaids ? 'pots' : ''].filter(Boolean);
 function woWhy(){ return once('woWhy', () => {   // why we're stuck: the last full weeks, everything bought against what stays, and the card in and out
   const cur = weekStartOf(today()), s0 = pd(st().startedOn), from0 = s0 ? weekStartOf(s0) : addDays(cur, -7 * WO_LOOK);
   const from = from0 > addDays(cur, -7 * WO_LOOK) ? from0 : addDays(cur, -7 * WO_LOOK), n = Math.round(dayDiff(from, cur) / 7);
   if (n < 2) return null;
   const weeks = Array.from({length: n}, (_, i) => woWeek(addDays(from, 7 * i))), a = iso(from), z = iso(addDays(cur, -1));
-  const inR = e => (e.date || '') >= a && (e.date || '') <= z, r2 = v => Math.round(v * 100) / 100;
-  const paid = r2(S.cardlog.filter(e => e.type === 'payment' && inR(e)).reduce((t, e) => t + num(e.amount), 0));
-  const interest = r2(S.cardlog.filter(e => e.type === 'interest' && inR(e)).reduce((t, e) => t + num(e.amount), 0));
-  const onCard = r2(weeks.reduce((t, w) => t + w.card, 0)), spent = r2(weeks.reduce((t, w) => t + w.spent, 0) / n);
-  const fl = flow(), stays = fl.jointDay;
-  return {n, from, weeks, spent, stays, gap: r2(spent - stays), paid, onCard, interest, moved: r2(onCard + interest - paid), raids: r2(weeks.reduce((t, w) => t + w.raids, 0))};
+  const inR = e => (e.date || '') >= a && (e.date || '') <= z;
+  const paid = woR(S.cardlog.filter(e => e.type === 'payment' && inR(e)).reduce((t, e) => t + num(e.amount), 0));
+  const interest = woR(S.cardlog.filter(e => e.type === 'interest' && inR(e)).reduce((t, e) => t + num(e.amount), 0));
+  const onCard = woR(weeks.reduce((t, w) => t + w.card, 0)), spent = woR(weeks.reduce((t, w) => t + w.spent, 0) / n), stays = woCap() - num(st().cardWeekly);
+  return {n, from, weeks, spent, stays, gap: woR(spent - stays), paid, onCard, interest, moved: woR(onCard + interest - paid), raids: woR(weeks.reduce((t, w) => t + w.raids, 0))};
 }); }
-function woState(W0){ return once(`woState|${W0 ? JSON.stringify(W0) : ''}`, () => {   // every week of the plan: its step, its limit and, once it's over, whether it was clean
-  const W = W0 || woPlan() || woProposal(), live = !W0 && !!woPlan(), cap = woCap(), t = today(), cur = weekStartOf(t);
-  const need = essentialsLearned().amount, weeks = [];
+function woTrack(W0){ return once(`woTrack|${W0 ? JSON.stringify(W0) : ''}`, () => {   // every week of the plan: its step, its card payment, its limit and, once it's over, whether it was clean
+  const W = W0 || woPlan() || woProposal(), live = !W0 && !!woPlan(), cap = woCap(), cur = weekStartOf(today()), weeks = [];
   let k = 1, done = null;
-  for (let ws = pd(W.start), i = 0; !done && i < 104; ws = addDays(ws, 7), i++){
-    const card = woCard(W, k), topUp = ws >= cur ? woTopUp(ws) : 0, limit = Math.round((cap - card - topUp) * 100) / 100;
-    const w = {ws, k, card, topUp, limit, past: live && ws < cur, now: live && iso(ws) === iso(cur), real: live && ws <= cur ? woWeek(ws) : null};
-    if (w.past){ const r = w.real; w.slips = [r.spent > limit + .005 ? 'over' : '', r.card > .005 ? 'card' : '', r.nRaids ? 'pots' : ''].filter(Boolean); w.clean = !w.slips.length; }
+  for (let ws = pd(W.start), i = 0; i < 104; ws = addDays(ws, 7), i++){
+    const card = woCard(W, k), put = live && ws <= cur ? woPut(ws) : 0, w = {ws, k, card, put, limit: woR(cap - card - put), past: live && ws < cur, now: live && iso(ws) === iso(cur)};
+    if (live && ws <= cur){ w.real = woWeek(ws); w.slips = woSlips(w, w.real); w.clean = w.past && !w.slips.length; }
     weeks.push(w);
-    if (w.past && w.clean && w.k === W.steps) done = ws;   // a clean week at the last step: the way out is done, the card keeps its agreed payment
+    if (w.past && w.clean && w.k === W.steps){ done = ws; break; }   // a clean week at the last step: the way out is done, the card keeps its agreed payment
     if (!w.past && w.k >= W.steps) break;   // the weeks ahead: one per step left, each one assumed clean
     if (!w.past || w.clean) k = Math.min(W.steps, k + 1);
   }
-  const at = live ? weeks.find(w => w.now) || weeks[weeks.length - 1] : weeks[0];
-  return {W, live, cap, need, weeks, at, done, cleanN: weeks.filter(w => w.clean).length, slipN: weeks.filter(w => w.past && !w.clean).length,
-    needFrom: need != null ? (weeks.find(w => cap - w.card < need - .005) || null) : null};   // a one-off top-up isn't a reason: only the step itself
+  return {W, live, cap, weeks, done};
 }); }
 function woCardFor(ws, W){   // the card payment a week asks for: the way out's step while it runs, the plan's weekly amount otherwise
-  const P = W ? woState(W) : woPlan() ? woState() : null, wsI = iso(ws);
-  if (!P || wsI < P.W.start) return num(st().cardWeekly);
-  const w = P.weeks.find(x => iso(x.ws) === wsI);
+  const T = W ? woTrack(W) : woPlan() ? woTrack() : null, w = T && iso(ws) >= T.W.start ? T.weeks.find(x => iso(x.ws) === iso(ws)) : null;
   return w ? w.card : num(st().cardWeekly);
 }
+function woState(W0){ return once(`woState|${W0 ? JSON.stringify(W0) : ''}`, () => {   // the track, with the top-ups still to make this week and ahead, ready to show
+  const T = woTrack(W0), cur = weekStartOf(today()), need = essentialsLearned().amount;
+  const weeks = T.weeks.map(w => { if (w.past) return w; const topUp = Math.max(0, woR(woTopUp(w.ws) - w.put)); return topUp ? {...w, topUp, limit: woR(w.limit - topUp)} : w; });
+  const at = T.live ? weeks.find(w => w.now) || (T.done ? weeks[weeks.length - 1] : weeks[0]) : weeks[0];
+  return {...T, weeks, need, at, starts: T.live && pd(T.W.start) > cur, cleanN: weeks.filter(w => w.clean).length, slipN: weeks.filter(w => w.past && !w.clean).length,
+    needFrom: need != null ? (weeks.find(w => T.cap - w.card < need - .005) || null) : null};   // a one-off top-up isn't a reason: only the step itself
+}); }
+function woNow(){   // this week of a running way out: its limit, what's bought, what's left
+  const P = woPlan() ? woState() : null; if (!P || !P.at.now) return null;
+  const w = P.at, r = w.real, left = woR(w.limit - r.spent);
+  return {P, w, r, left, slips: woSlips(w, r)};
+}
+const woAnswer = q => q ? roryAns('plan', q.ref, q.asked) : null;
 const woYears = w => w < 52 ? `${Math.ceil(w)} weeks` : `${(w / 52).toFixed(1).replace('.0', '')} years`;   // how long at a pace, in words
 /* ---------- Plan → Way out ---------- */
-const WO_SLIP = {over: 'over the limit', card: 'something went on the card', pots: 'a pot was opened by hand'};
 function vWayOut(){
   const fl = flow();
   if (!fl.configured || !essentialsKnown()) return `<div class="stack"><section class="panel"><header><h2>Our way out</h2></header>${emptyBox('It needs both incomes in Settings and two weeks of purchases logged. Then it works out the steps from them.', 'goSetup', 'Open Settings')}</section></div>`;
   const P = woState(), Y = woWhy();
   return `<div class="stack">${woHeadPanel(P, Y)}${woStepsPanel(P)}${woWherePanel(P, Y)}${woHowPanel(P)}</div>`;
 }
-function woHeadPanel(P, Y){   // where we are: why we're stuck, or this week's step
+function woHeadPanel(P, Y){   // where we are: why we're stuck and Rory's yes, or this week's step
+  if (P.live && P.done) return `<section class="panel"><header><h2>Our way out</h2><span class="chip ok">✓ Done</span></header><p class="pos"><b>Every step is done.</b> The card gets ${money(P.W.cardTo)} a week until it’s at €0, and nothing more goes on it.</p>${woStopBtn('Close the way out')}</section>`;
+  if (P.live && P.starts) return `<section class="panel"><header><h2>Our way out</h2><span class="mut fs85">Starts ${dshort(pd(P.W.start))}</span></header>
+    <div class="bighead"><b>${money(P.at.limit)}</b><span>to live on in the first week</span></div><p class="mut fs90">From Monday ${dlong(pd(P.W.start))}: nothing more on the card, ${money(P.at.card)} to it that week.</p>${woStopBtn('Stop it')}</section>`;
   if (P.live){
-    const w = P.at, r = w.real || woWeek(w.ws), left = Math.round((w.limit - r.spent) * 100) / 100;
+    const N = woNow(), w = N.w;
     return `<section class="panel"><header><h2>Our way out</h2><span class="mut fs85">Step ${w.k} of ${P.W.steps}</span></header>
-      <div class="bighead"><b class="${left < 0 ? 'neg' : ''}">${money(left)}</b><span>left to live on this week</span></div>
-      <div class="ledger">${noteRow('This week’s limit', money(w.limit), `everything we buy, from any account${w.topUp ? ` · ${money(w.topUp)} of the week goes to the Bills Pocket` : ''}`)}
-      ${noteRow('Bought so far', money(r.spent), r.card > .005 ? `<span class="neg">${money(r.card)} on the card</span>` : '')}${noteRow('To the card this week', money(w.card), w.k < P.W.steps ? `next step: ${money(woCard(P.W, w.k + 1))}` : 'the last step')}</div></section>`;
+      <div class="bighead"><b class="${N.left < 0 ? 'neg' : ''}">${money(N.left)}</b><span>left to live on this week</span></div>
+      ${N.slips.length ? `<p class="mvnote bad">This week repeats its step: ${N.slips.map(s => WO_SLIP[s]).join(', ')}.</p>` : ''}
+      <div class="ledger">${noteRow('This week’s limit', money(w.limit), `everything we buy from shared money${w.topUp ? ` · ${money(w.topUp)} of the week goes to the Bills Pocket` : ''}`)}
+      ${noteRow('Bought so far', money(N.r.spent), N.r.card > .005 ? `<span class="neg">${money(N.r.card)} on the card</span>` : '')}${noteRow('To the card this week', money(w.card), w.k < P.W.steps ? `next step: ${money(woCard(P.W, w.k + 1))}` : 'the last step')}</div>${woStopBtn('Stop the way out')}</section>`;
   }
   if (!Y) return '';
   return `<section class="panel"><header><h2>Why we’re stuck</h2><span class="mut fs85">The last ${Y.n} weeks</span></header>
     <p class="advice"><span class="label">${Y.moved > -Y.n * 20 ? 'The card hardly moves' : 'The card is coming down'}</span><span class="fw6">We paid ${money(Y.paid)} into it, and ${money(Y.onCard + Y.interest)} went back on it (purchases and interest).</span></p>
-    <div class="ledger">${noteRow('We spend', `${money(Y.spent)} a week`, 'everything logged, from every account')}
-    ${noteRow('What stays after the transfers', `${money(Y.stays)} a week`, `after the Bills Pocket ${m0(flow().tB)}, the Vault ${m0(flow().tV)}, the emergency fund ${m0(flow().tE)} and the card ${m0(flow().tC)}`)}
-    ${noteRow('<b>The gap</b>', `<b class="neg">${money(Y.gap)} a week</b>`, `it came from the card${Y.raids > .005 ? `, the Vault and the Bills Pocket (${money(Y.raids)} taken by hand)` : ''}, so nothing gets paid off`)}</div></section>`;
+    <div class="ledger">${noteRow('We spend', `${money(Y.spent)} a week`, 'everything logged from the Joint, the card and the pots')}
+    ${noteRow('What stays after the transfers', `${money(Y.stays)} a week`, `after the Bills Pocket ${m0(flow().tB)}, the Vault ${m0(flow().tV)}, the emergency fund ${m0(flow().tE)} and the card ${m0(num(st().cardWeekly))}`)}
+    ${noteRow('<b>The gap</b>', `<b class="neg">${money(Y.gap)} a week</b>`, `it came from the card${Y.raids > .005 ? `, the Vault and the Bills Pocket (${money(Y.raids)} taken by hand)` : ''}, so nothing gets paid off`)}</div>
+    ${woAskBox(P)}</section>`;
 }
+function woAskBox(P){   // the decision, with Rory: ask him, his answer in his words, then start it
+  const q = woAsked(), A = woAnswer(q), stale = !!(q && q.start < woProposal().start && !(A && A.answer === 'yes'));   // a question about a week that's gone: ask again
+  if (!S.canWrite) return '';
+  if (!q || stale || (A && A.answer === 'no')) return `${A && A.answer === 'no' ? `<p class="mvnote warn">Rory said no: “${esc(A.said)}”. Talk it through together first.</p>` : ''}<div class="actions"><button class="btn strong" data-act="woAsk">Ask Rory to start it</button></div>`;
+  if (!A) return `<p class="mvnote ok">Asked Rory ${esc(cmpWhen(new Date(q.asked)))}. It’s at the top of his report: he answers from his own account.</p><div class="actions"><button class="linkbtn" data-act="woStop">Take the question back</button></div>`;
+  return `<p class="mvnote ok">Rory said yes: “${esc(A.said)}”.</p><div class="actions"><button class="btn strong" data-act="woStart">Start the way out</button></div>`;
+}
+const woStopBtn = label => S.canWrite ? `<div class="actions"><button class="linkbtn" data-act="woStop">${label}</button></div>` : '';
 function woStepRow(P, w, i){
   const cls = w.past ? (w.clean ? 'done' : 'slip') : w.now || (!P.live && i === 0) ? 'now' : 'later';
   const sub = [`${money(w.limit)} to live on`, w.topUp ? `${money(w.topUp)} to the Bills Pocket` : '', w.past && !w.clean ? w.slips.map(s => WO_SLIP[s]).join(', ') : ''].filter(Boolean).join(' · ');
@@ -4418,21 +4444,79 @@ function woStepsPanel(P){   // the steps: a bit less to live on each week, the s
     <p class="mut fs90">Nothing more goes on the AIB card. Each clean week moves one step: about ${m0(woCard(P.W, 1))} less to live on, the same more to the card. A slip repeats the step; it never starts over.</p>
     ${fold('before', before, `${before.length} week${before.length > 1 ? 's' : ''} done`)}<div class="ladder">${head.map(w => woStepRow(P, w, ws.indexOf(w))).join('')}</div>${fold('after', after, `${after.length} more step${after.length > 1 ? 's' : ''}`)}</section>`;
 }
-function woWherePanel(P, Y){   // where it takes us: the card's €0 date with the steps, against the way we are now
-  const pr = project(0, null, P.W), cs = cardState(), need = P.need;
+function woWherePanel(P, Y){   // where it takes us: the card's €0 date with the steps, against the way we were
+  const pr = project(0, null, P.live ? undefined : P.W), cs = cardState(), need = P.need;
   return `<section class="panel"><header><h2>Where it takes us</h2><span class="mono">${pr && pr.payoff ? `card €0 · ${esc(fMYL.format(pr.payoff))}` : ''}</span></header>
     <div class="chartwrap">${chartSVG(pr)}</div>
     <div class="ledger">${noteRow('AIB card at €0', pr && pr.payoff ? dlong(pr.payoff) : '—', pr ? `from ${money(cs ? cs.bal : 0)} today, about ${money(pr.interest)} interest on the way` : '')}
-    ${Y && cs ? noteRow('The way we are now', Y.moved > -5 ? 'not going down' : `about ${woYears(cs.bal / (-Y.moved / Y.n))}`, `the card ${Y.moved > 0 ? 'went up' : 'went down'} ${money(Math.abs(Y.moved))} in the last ${Y.n} weeks`) : ''}
+    ${Y && cs && !P.live ? noteRow('The way we are now', Y.moved > -5 ? 'not going down' : `about ${woYears(cs.bal / (-Y.moved / Y.n))}`, `the card ${Y.moved > 0 ? 'went up' : 'went down'} ${money(Math.abs(Y.moved))} in the last ${Y.n} weeks`) : ''}
     ${need != null ? noteRow('The shop, cigarettes and drinks', `${money(need)} a week`, P.needFrom ? `from the week of ${dshort(P.needFrom.ws)} the money to live on is less than this: they have to cost less by then (drinks and takeaways first)` : 'every step leaves room for them') : ''}</div></section>`;
 }
 function woHowPanel(P){   // the rules of the way out, and who says yes
   return `<section class="panel"><header><h2>How it works</h2></header>
-    <ol class="moves"><li class="idle"><span>The limit counts everything we buy, from the Joint, the card or a pot. The bills, the Vault and the emergency fund are paid first, as now.</span></li>
+    <ol class="moves"><li class="idle"><span>The limit counts everything we buy with shared money: the Joint, the card or a pot. What each of us keeps for himself isn’t counted. The bills, the Vault and the emergency fund are paid first, as now.</span></li>
     <li class="idle"><span>A week is clean when it stays inside its limit, nothing goes on the card and no pot is opened by hand. Then the next week moves one step.</span></li>
     <li class="idle"><span>A slip only repeats the step. A real emergency is paid from the emergency fund (rule 8), never the card.</span></li>
     <li class="idle"><span>The last step pays the card ${money(P.W.cardTo)} a week, the amount we agreed, until it’s at €0.</span></li></ol>
     ${P.live ? `<p class="mut fs85">Agreed by both of us on ${dlong(pd(P.W.agreedOn))}.</p>` : '<p class="mut fs85">It starts only when Rory says yes from his own account.</p>'}</section>`;
+}
+/* ---------- the way out everywhere else: Today, To do, Check a purchase, Rory's report ---------- */
+function woTodayRow(){   // Today: what's left this week, one tap to the steps
+  const N = woNow(); if (!N) return '';
+  const body = `<div class="ledger">${noteRow('This week’s limit', money(N.w.limit), '')}${noteRow('Bought so far', money(N.r.spent), '')}${noteRow('To the card this week', money(N.w.card), '')}</div>
+    ${N.slips.length ? `<p class="mvnote bad">This week repeats its step: ${N.slips.map(s => WO_SLIP[s]).join(', ')}.</p>` : ''}<button class="btn" data-act="tab" data-to="wayout">Open the way out</button>`;
+  return foldRow('today:wayout', 'steps', 'c-card', `Way out · step ${N.w.k} of ${N.P.W.steps}`, N.left < 0 ? `over this week’s ${money(N.w.limit)}` : `left of this week’s ${money(N.w.limit)}`, body, `<b class="${N.left < 0 ? 'neg' : ''}">${money(N.left)}</b>`);
+}
+function woTodos(out){   // To do: ask Rory, start it once he said yes, a week going over
+  if (!flow().configured || !essentialsKnown() || !S.canWrite) return;
+  const q = woAsked(), A = woAnswer(q), N = woNow();
+  if (N && N.slips.length) out.push({st: 'bad', txt: `Way out: this week repeats its step (${N.slips.map(s => WO_SLIP[s]).join(', ')}). Next week is a new chance.`, to: 'wayout'});
+  if (woPlan()) return;
+  if (A && A.answer === 'yes') out.push({st: 'warn', txt: `Rory said yes to the way out: start it. Nothing more on the card from then.`, act: 'woStart', id: '', btn: 'Start it'});
+  else if (!q || (A && A.answer === 'no')){ const Y = woWhy(); if (Y && Y.gap > 0) out.push({st: 'warn', txt: `We spend about ${money(Y.gap)} a week more than stays, so the card never comes down. The way out fixes it in ${WO_STEPS} steps: ask Rory.`, to: 'wayout'}); }
+}
+function woCheck(c, price){   // Check a purchase: the card is frozen, and the week has a limit
+  const N = woNow(); if (!N) return null;
+  if (c.paidFrom === 'card') return {cls: 'bad', h: 'Stop. The card is frozen: our way out.', p: `Nothing goes on the AIB card any more. Pay it from the Joint inside this week’s limit (${money(Math.max(0, N.left))} left). A real emergency comes from the emergency fund.`, act: 'wish'};
+  if (price > N.left + .005) return {cls: c.need === 'yes' ? 'warn' : 'bad', h: c.need === 'yes' ? 'It’s a need, but it goes over this week’s limit.' : 'Stop. It goes over this week’s limit.', p: `${money(Math.max(0, N.left))} is left to live on this week (step ${N.w.k} of ${N.P.W.steps}). Going over repeats the step. ${c.need === 'yes' ? 'If it can wait until Monday, wait.' : 'Put it on the wishlist.'}`, act: c.need === 'yes' ? 'log' : 'wish'};
+  return null;
+}
+function woHeads(ws){   // Rory's report, the heads-up: the way out's week, in one line
+  const P = woPlan() ? woState() : null, w = P && P.weeks.find(x => iso(x.ws) === iso(ws)); if (!w || !(w.past || w.now)) return [];
+  if (w.past) return [w.clean ? {st: 'ok', i: '✓', t: `Way out: a clean week, step ${w.k} of ${P.W.steps}`} : {st: 'warn', i: '!', t: `Way out: step ${w.k} repeats (${w.slips.map(s => WO_SLIP[s]).join(', ')})`}];
+  const left = woR(w.limit - w.real.spent);
+  return [w.slips.length ? {st: 'warn', i: '!', t: `Way out: step ${w.k} repeats (${w.slips.map(s => WO_SLIP[s]).join(', ')})`} : {st: 'ok', i: '•', t: `Way out, step ${w.k} of ${P.W.steps}: ${m0(left)} left this week`}];
+}
+function woReport(ws, icon){   // Rory's report, the details: the way out's week, a tap away
+  const P = woPlan() ? woState() : null, w = P && P.weeks.find(x => iso(x.ws) === iso(ws)); if (!w || !(w.past || w.now)) return null;
+  const r = w.real, nx = P.weeks[P.weeks.indexOf(w) + 1];
+  return {k: 'wayout', t: 'Our way out', s: `step ${w.k} of ${P.W.steps}`, bad: !!w.slips.length, body: `<div class="blist">
+    <div class="brow">${icon(r.spent > w.limit + .005 ? 'bad' : 'ok')}<span><b>Bought ${m0(r.spent)} of the ${m0(w.limit)} limit</b><small>everything from shared money</small></span><i></i></div>
+    <div class="brow">${icon(r.card > .005 ? 'bad' : 'ok')}<span><b>${r.card > .005 ? `${m0(r.card)} went on the card` : 'Nothing on the card'}</b><small>the card is frozen</small></span><i></i></div>
+    <div class="brow">${icon(r.nRaids ? 'bad' : 'ok')}<span><b>${r.nRaids ? 'A pot was opened by hand' : 'No pot opened by hand'}</b><small>the Bills Pocket and the Vault</small></span><i></i></div>
+    <div class="brow">${icon('idle')}<span><b>${m0(w.card)} to the card this week</b><small>${nx ? `next: ${m0(nx.card)} to the card, ${m0(nx.limit)} to live on` : 'the last step'}</small></span><i></i></div></div>`};
+}
+/* ---------- the decision: ask Rory, start, stop ---------- */
+async function woAction(a){
+  if (!needDb()) return;
+  const q = woAsked(), A = woAnswer(q), W = woPlan(), at = new Date().toISOString();
+  if (a === 'woAsk'){
+    const p = woProposal(), Q = {...p, ref: `wo-${p.start}`, asked: at}, f = woState(p).weeks[0];
+    if (await planWrite({wayAsk: Q}, [])) await logChange('decision', `Asked Rory (the way out, ${Q.title}): nothing more on the AIB card; the first week ${money(f.limit)} to live on and ${money(f.card)} to the card, one step a week to ${money(Q.cardTo)} a week to the card.`, {wo: Q.ref, step: 'ask', short: `Thiago asks: the way out, ${Q.title}`});
+    toast('Rory sees it at the top of his report'); render(); return;
+  }
+  if (a === 'woStart'){
+    if (W || !q || !A || A.answer !== 'yes'){ toast('Only after Rory’s yes.'); return; }
+    const p = woProposal(), start = q.start < p.start ? p.start : q.start, N = {ref: q.ref, start, steps: q.steps, cardTo: q.cardTo, title: q.title, agreedOn: iso(today()), at}, f = woState(N).weeks[0];
+    if (await planWrite({wayOut: N}, [])) await logChange('decision', `Agreed by Thiago and Rory: the way out starts on ${dlong(pd(start))}. Nothing more goes on the AIB card. The first week has ${money(f.limit)} to live on and ${money(f.card)} to the card; each clean week moves one step, to ${money(N.cardTo)} a week to the card.`, {wo: N.ref, step: 'apply', rory: 'yes', short: `the way out, ${N.title}`});
+    toast('The way out has started'); render(); return;
+  }
+  if (a === 'woStop'){
+    const w = W ? woState().at : null;
+    const P = W ? woState() : null, txt = !W ? '' : P.done ? `Closed the way out: every step is done. The card keeps ${money(num(st().cardWeekly))} a week until it’s at €0.` : `Stopped the way out at step ${w.k} of ${W.steps}. The card payment goes back to ${money(num(st().cardWeekly))} a week.`;
+    if (await planWrite({wayOut: null, wayAsk: null}, [])) await logChange('decision', W ? txt : 'Undid: the question to Rory about the way out was taken back.', W ? {wo: W.ref, step: 'stop', tell: 'decided', short: 'The way out was stopped'} : {wo: q ? q.ref : ''});
+    toast(W ? 'Stopped' : 'Taken back'); render();
+  }
 }
 /* ==== electricity: the tariff, the readings, the next bill before it comes ==== */
 /* ---------- electricity: the smart tariff, the weekly readings from the Energia app, and the next bill before it comes ---------- */
@@ -4911,13 +4995,15 @@ function cmpDecideBox(c, E){   // the steps, so a decision is never taken alone 
 function roryWaiting(){   // every question waiting for Rory's answer: a plan in Compare, a want over the limit on the wishlist
   const cmp = S.compare.filter(c => !c.applied).map(c => { const E = cmpEval(cmpSaved(c)), D = cmpDecision(c, E); return D.waiting && D.row ? {kind: 'compare', ref: c.id, q: D.R, at: D.R.asked, title: `${c.name} · ${D.row.p.name}`, c, E, D} : null; }).filter(Boolean);
   const wish = wishItems().map(w => { const q = wishAsk(w); return q && !q.answer ? {kind: 'wish', ref: w.id, q, at: q.asked, title: `${w.what || 'Item'}, ${money(w.price)}`, w} : null; }).filter(Boolean);
-  return cmp.concat(wish).sort((x, y) => x.at.localeCompare(y.at));
+  const q = woAsked(), wo = q && !woPlan() && !woAnswer(q) ? [{kind: 'plan', ref: q.ref, q, at: q.asked, title: `Our way out, ${q.title}`}] : [];
+  return cmp.concat(wish, wo).sort((x, y) => x.at.localeCompare(y.at));
 }
 function roryAskCard(){   // Rory's view, live: what Thiago is asking him, and (from his own account) his answer
   const list = roryWaiting();
   if (!list.length) return '';
-  const box = x => !S.canAnswer ? '' : `<div class="cmpans">${field('ans', x.ref, 'Your answer, in your words', {ph: x.kind === 'compare' ? 'OK, but only the Family plan' : 'Yes, it can wait a week'})}${errLine(S.errAt === 'ans' + x.ref)}<div class="actions"><button class="btn strong" data-act="roryAnswer" data-k="${x.kind}" data-id="${esc(x.ref)}" data-v="yes">Yes</button><button class="btn" data-act="roryAnswer" data-k="${x.kind}" data-id="${esc(x.ref)}" data-v="no">No</button></div></div>`;
-  const row = x => { if (x.kind === 'wish'){ const vd = wishVerdict(x.w); return `<div class="brow"><span class="bi warn">?</span><span><b>${esc(x.title)}</b><small>${esc(WHO[x.w.who] || '')} · a want on the wishlist · ${esc(vd.v)}${x.w.note ? ` · ${esc(x.w.note)}` : ''}</small></span><i>${m0(x.w.price)}</i></div>${box(x)}`; }
+  const box = x => !S.canAnswer ? '' : `<div class="cmpans">${field('ans', x.ref, 'Your answer, in your words', {ph: x.kind === 'compare' ? 'OK, but only the Family plan' : x.kind === 'plan' ? 'Yes, let’s try it' : 'Yes, it can wait a week'})}${errLine(S.errAt === 'ans' + x.ref)}<div class="actions"><button class="btn strong" data-act="roryAnswer" data-k="${x.kind}" data-id="${esc(x.ref)}" data-v="yes">Yes</button><button class="btn" data-act="roryAnswer" data-k="${x.kind}" data-id="${esc(x.ref)}" data-v="no">No</button></div></div>`;
+  const row = x => { if (x.kind === 'plan'){ const f = woState(x.q).weeks, a = f[0], z = f[f.length - 1]; return `<div class="brow"><span class="bi warn">?</span><span><b>${esc(x.title)}</b><small>Nothing more on the AIB card. First week ${m0(a.limit)} to live on and ${m0(a.card)} to the card; each clean week a bit less to live on and a bit more to the card, to ${m0(z.card)} a week. A slip repeats the step.</small></span><i></i></div>${box(x)}`; }
+    if (x.kind === 'wish'){ const vd = wishVerdict(x.w); return `<div class="brow"><span class="bi warn">?</span><span><b>${esc(x.title)}</b><small>${esc(WHO[x.w.who] || '')} · a want on the wishlist · ${esc(vd.v)}${x.w.note ? ` · ${esc(x.w.note)}` : ''}</small></span><i>${m0(x.w.price)}</i></div>${box(x)}`; }
     const r = x.D.row, use = cmpUseLine(x.E, r);
     return `<div class="brow"><span class="bi warn">?</span><span><b>${esc(x.title)}</b><small>${money(r.k.monthly)} a month · ${r.diff < -.005 ? `${money(-r.diff)} less than now` : r.diff > .005 ? `${money(r.diff)} more than now` : 'same as now'}${use ? ` · ${esc(use)}` : ''} · the page says: ${CMP_LABEL[r.st]}</small></span><i>${m0(r.k.monthly)}</i></div>${box(x)}`; };
   return `<div class="board"><section class="bcard wide bask"><h3>Thiago is asking you <span class="bh">yes or no?</span></h3><div class="blist">${list.map(row).join('')}</div>
@@ -4927,7 +5013,7 @@ function roryAskCard(){   // Rory's view, live: what Thiago is asking him, and (
 const DEC_RORY = {yes: 'decided with Rory', no: 'Rory not asked yet', na: 'not a choice'};
 function weekDecisions(ws){
   const a = iso(ws), z = iso(addDays(ws, 6));
-  return S.changelog.filter(x => x.date >= a && x.date <= z && ((x.kind === 'decision' && (x.cmp || x.wish)) || ((x.kind === 'bill' || x.kind === 'ready') && x.rory))).sort((x, y) => (x.at || '').localeCompare(y.at || ''));
+  return S.changelog.filter(x => x.date >= a && x.date <= z && ((x.kind === 'decision' && (x.cmp || x.wish || x.wo)) || ((x.kind === 'bill' || x.kind === 'ready') && x.rory))).sort((x, y) => (x.at || '').localeCompare(y.at || ''));
 }
 function decisionsCard(ws, D, icon){
   const L = weekDecisions(ws), waiting = D.isCurrent ? roryWaiting() : [];
@@ -5986,7 +6072,7 @@ function advisorOrder(A, P, R, cpThis, ws, t, bal, intMonth, pr, ends){
   return [
     {t: 'Every bill finds its money (the mortgage first)', ok: !(A && A.base.first) && !(A && A.joint && A.joint.first), sub: A && A.base.first ? `Bills Pocket short ${money(A.base.first.short)} on ${dshort(A.base.first.d)}: top it up ${money(A.topUp)} from the Joint account` : `Lowest point in 13 weeks: ${A ? money(A.base.min.v) : '—'}`},
     {t: 'No new debt: nothing new on the card, no new payment plans', ok: !P.cardWants, sub: P.cardWants ? `${P.cardWants} want${P.cardWants > 1 ? 's' : ''} on the card in 4 weeks` : R ? R.head : ''},
-    {t: 'The card payment, every week', ok: !!cpThis || cardPayday(ws) > t || !(num(st().cardWeekly) > 0), sub: num(st().cardWeekly) > 0 ? `${money(st().cardWeekly)} a week${cpThis ? `, ${money(cpThis.amount)} paid this week` : ''}` : 'Set the weekly card payment in Settings'},
+    {t: 'The card payment, every week', ok: !!cpThis || cardPayday(ws) > t || !(woCardFor(ws) > 0), sub: woCardFor(ws) > 0 ? `${money(woCardFor(ws))} ${woPlan() ? 'this week (the way out)' : 'a week'}${cpThis ? `, ${money(cpThis.amount)} paid this week` : ''}` : 'Set the weekly card payment in Settings'},
     {t: `Starter emergency fund, ${money(P.T.starter)}`, ok: P.done.starter, sub: `${money(P.ef)} now${P.sim.starterAt && !P.done.starter ? `, ready around ${dlong(P.sim.starterAt)}` : ''}`},
     {t: 'AIB card to €0 (it charges interest)', ok: !(bal > 0), sub: bal > 0 ? `${money(bal)} owed, about ${money(intMonth)} interest a month${pr && pr.payoff ? `, clear by ${dlong(pr.payoff)}` : ''}` : 'Clear'},
     ...ends.filter(e => !e.onCard).map(e => ({t: `${e.name} runs to its end`, ok: false, sub: `last payment ${dlong(e.d)}; then its ${money(e.w)} a week goes to the next goal`, plain: true})),
@@ -6343,7 +6429,7 @@ function headsUp(ws, D, all){
   const out = [], name = x => String(x.what || 'purchase').slice(0, 22);
   const told = D.slipsW.filter(x => x.told !== 'before');
   if (told.length) out.push({st: 'bad', i: '✕', t: `Rory heard after: ${told.map(x => `${name(x)} ${m0(x.amount)}`).join(', ')}`});
-  out.push(...decisionHeads(ws, D));
+  out.push(...decisionHeads(ws, D), ...woHeads(ws));
   out.push(...prepHeads(ws));   // Ready: an official warning to act on, cash at home used   // decisions: made without Rory, waiting for his answer, decided together
   const r = recIn(D.wsI, D.weI);
   if (r && !r.ok) out.push(r.note ? {st: 'warn', i: '!', t: `Money check off by ${m0(Math.abs(r.gap))} (explained)`} : {st: 'bad', i: '✕', t: `${m0(Math.abs(r.gap))} ${r.gap < 0 ? 'missing' : 'extra'} in the accounts`});
@@ -6353,7 +6439,7 @@ function headsUp(ws, D, all){
     if (pw.cardMissing) out.push({st: 'warn', i: '!', t: 'Card payment not logged this week'});
     if (pw.over > .5) out.push({st: 'warn', i: '▲', t: `Bills cost ${m0(pw.over)} more than planned`});
     else if (pw.over < -.5) out.push({st: 'ok', i: '▼', t: `Bills cost ${m0(-pw.over)} less than planned`}); }
-  { const cp = weekCardPay(D.wsI), plan = num(st().cardWeekly); if (cp && plan && num(cp.amount) < plan - .005) out.push({st: 'warn', i: '!', t: `Card: ${m0(cp.amount)} paid (plan ${m0(plan)})`}); else if (cp && plan && num(cp.amount) > plan + .005) out.push({st: 'ok', i: '✓', t: `Card: ${m0(cp.amount)} paid, more than the plan`}); }
+  { const cp = weekCardPay(D.wsI), plan = woCardFor(ws); if (cp && plan && num(cp.amount) < plan - .005) out.push({st: 'warn', i: '!', t: `Card: ${m0(cp.amount)} paid (plan ${m0(plan)})`}); else if (cp && plan && num(cp.amount) > plan + .005) out.push({st: 'ok', i: '✓', t: `Card: ${m0(cp.amount)} paid, more than the plan`}); }
   headsMoves(ws, D, out);
   if (D.isCurrent && !out.some(x => /still to put back/.test(x.t))){ const ow = potOwed('bills').owe; if (ow > .005) out.push({st: 'warn', i: '!', t: `${m0(ow)} still to put back in the Bills Pocket (rule 1)`}); }   // money owed back shows every week until it's back, not only the week it was taken
   if (D.isCurrent){ const AD = advisor(); if (AD && AD.mode === 'tighten') out.push({st: 'warn', i: '!', t: 'Tighten week: needs only'}); }
@@ -6441,7 +6527,7 @@ function weekMoves(ws){   // every money movement planned for the week, and whet
     out.push({n: shortRoute(x.from, x.to), plan: am[x.id] && has(am[x.id].p) ? num(am[x.id].p) : tr[x.id] ? stepSent(wsI, x) : x.amount, real, done: !!tr[x.id]});   // a ticked week with no plan saved: what was sent was the plan
   }
   const cp = weekCardPay(wsI);
-  if (num(st().cardWeekly) > 0 || cp) out.push({n: 'AIB savings → AIB card', plan: num(st().cardWeekly), real: cp ? num(cp.amount) : null, done: !!cp});
+  if (woCardFor(ws) > 0 || cp) out.push({n: 'AIB savings → AIB card', plan: woCardFor(ws), real: cp ? num(cp.amount) : null, done: !!cp});
   for (const m of dueMoves(ws, 6)) out.push({n: `${shortRoute(m.from, m.to)} · ${m.b.name}`, plan: m.amount, real: null, done: moveDone(m), on: m.sendBy});
   for (const m of movesIn(ws, addDays(ws, 6)).filter(m => !m.due)) out.push({n: isAdd(m) ? `${addLabel(m)}${m.note ? ` · ${String(m.note).slice(0, 22)}` : ''}` : `${mvRoute(m)} · ${m.note ? String(m.note).slice(0, 22) : mvBreak(m) ? `rule ${mvBreak(m)}` : 'by hand'}`, plan: num(m.amount), real: num(m.amount), done: true, extra: true, brk: mvBreak(m)});
   return out;
@@ -6524,12 +6610,12 @@ function reportDetails(ws, forPdf, D){
   const avg = detAverage(A, cur, C);
   const AD = D.isCurrent ? advisor() : null, wl = AD ? wishItems().map(w => ({w, v: wishVerdict(w, AD)})) : [];
   const advCard = detAdvisor(AD, wl);
-  const parts = [advCard, decisionsCard(ws, D, detIcon), prepReport(ws, D, detIcon), moves, bills, now, buys].concat(forPdf ? [] : reportMonthCards(D, false), [avg]).filter(Boolean);
+  const parts = [advCard, woReport(ws, detIcon), decisionsCard(ws, D, detIcon), prepReport(ws, D, detIcon), moves, bills, now, buys].concat(forPdf ? [] : reportMonthCards(D, false), [avg]).filter(Boolean);
   if (!forPdf) return `<div class="board bdetail"><span class="bl">The details · tap a line to open it</span>${parts.map(x => bsec(x, false)).join('')}</div>`;
   const sec = x => bsec(x, true), pair2 = (a, b) => `<div class="bgrid">${sec(a)}${sec(b)}</div>`;
   return `<div class="board bdetail">
     <div class="bhead"><div><span class="bl">Week by Week · the details</span><h2>${weekLabel(ws)}</h2></div></div>
-    ${sec(advCard)}${sec(decisionsCard(ws, D, detIcon))}${sec(prepReport(ws, D, detIcon))}
+    ${sec(advCard)}${sec(woReport(ws, detIcon))}${sec(decisionsCard(ws, D, detIcon))}${sec(prepReport(ws, D, detIcon))}
     ${sec(moves)}
     ${pair2(bills, now)}
     ${pair2(buys, avg)}
@@ -6781,7 +6867,7 @@ function vTodayIOS(){   // how much there is, the one thing to do, and the rest 
   const items = billsInRange(t, we), fD = new Intl.DateTimeFormat('en-IE', {weekday: 'short'}), left = items.filter(it => !itemPaid(it)), still = left.reduce((a, it) => a + itemAmt(it), 0);
   const outRow = it => { const paid = itemPaid(it), acc = it.b ? ACC[it.b.account]?.short || '' : it.kl ? 'Klarna' : it.ln ? 'Finance' : it.due ? 'AIB card' : 'Card'; return `<div class="ios-row${paid ? ' done' : ''}"><span class="ios-day"><small>${esc(fD.format(it.d))}</small><b>${it.d.getDate()}</b></span><span class="txt">${esc(String(itemName(it)))}<small>${esc(acc)}${paid ? ' · paid' : ''}</small></span><span class="end">${paid ? ico('check') : ''}${it.due ? 'Pay' : `${it.b && it.b.variable && !paid ? '≈ ' : ''}${money(itemAmt(it))}`}</span></div>`; };
   const wish = wishPanel(AD, {compact: true}), bad = rest.filter(x => x.st === 'bad').length, open = S.wishlist.filter(w => w.status === 'waiting').length;
-  return `<div class="stack">${hero}${nx.html}<div class="ios-list folds">${adv}
+  return `<div class="stack">${hero}${nx.html}<div class="ios-list folds">${woTodayRow()}${adv}
     ${rest.length ? foldRow('today:todo', 'check', 'c-joint', 'To do', bad ? `${bad} need${bad === 1 ? 's' : ''} attention` : 'When you have a minute', `${shown.map(todoRow).join('')}${rest.length > 4 ? `<button class="ios-more" data-act="todoAll">${S.todoAll ? 'Show less' : `Show all ${rest.length}`}</button>` : ''}`, rest.length) : ''}
     ${foldRow('today:out', 'week', 'c-bills', 'Going out this week', left[0] ? `Next: ${esc(String(itemName(left[0])))}, ${fD.format(left[0].d)} ${left[0].d.getDate()}` : 'Nothing else goes out', items.map(outRow).join('') || '<p class="mut">Nothing else goes out this week.</p>', money(still))}
     ${foldRow('today:more', 'leaf', 'c-pocket', 'Wishlist and reminder', open ? `${open} waiting` : 'Nothing waiting', `${wish}<p class="ios-quote">“${esc(todaysShield())}”</p>`)}</div></div>`;
@@ -6795,6 +6881,7 @@ function todoList(){   // Today's To do list: everything that needs us, worst fi
   for (const v of energyTodos()) add(v.st, v.txt, 'energy', 'Electricity');
   for (const v of reviewTodos()) out.push({id: '', ...v});
   for (const v of cmpTodos()) out.push(v);
+  woTodos(out);
   for (const v of prepTodos()){ if (v.top) out.unshift(v); else out.push(v); }   // Ready: an official warning goes first
   todoRecords(C, out); todoBills(C, add); todoPots(C, add); todoIncome(C, add); todoWeek(C, add, out);
   const rank = {bad: 0, warn: 1, idle: 2, ok: 3};
@@ -7000,7 +7087,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.19-4';
+const APP_VERSION = '2026.12.20';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);
@@ -7304,7 +7391,7 @@ function iosScroll(){ const n = document.getElementById('iosnav'); if (!n) retur
 /* ---------- navigation: 5 places ---------- */
 const NAV = [['today', 'Today'], ['week', 'Week'], ['pay', 'Pay'], ['money', 'Money'], ['plan', 'Plan'], ['settings', 'Settings']];
 const SUBS = {money: [['balance', 'Balance'], ['bills', 'Bills'], ['energy', 'Electricity'], ['debts', 'Debts'], ['spending', 'Spending'], ['transfers', 'Transfers'], ['year', 'Year']], plan: [['wayout', 'Way out'], ['plan', 'Plan'], ['advisor', 'Advisor'], ['budget', 'Budget'], ['compare', 'Compare'], ['ready', 'Ready']], settings: [['setup', 'Setup'], ['rules', 'Rules'], ['health', 'System'], ['history', 'History']]};
-const ROUTE = {year: ['money', 'year'], tax: ['money', 'year'], compare: ['plan', 'compare'], ready: ['plan', 'ready'], prep: ['plan', 'ready'], advisor: ['plan', 'advisor'], wishlist: ['plan', 'advisor'], payments: ['pay'], payment: ['pay'], balance: ['money', 'balance'], overview: ['today'], shield: ['today'], report: ['week'], transfers: ['money', 'transfers'], wise: ['money', 'transfers'], budget: ['plan', 'budget'], bills: ['money', 'bills'], review: ['plan', 'budget'], energy: ['money', 'energy'], electricity: ['money', 'energy'], card: ['money', 'debts'], debts: ['money', 'debts'], spending: ['money', 'spending'], history: ['settings', 'history'], setup: ['settings', 'setup'], rules: ['settings', 'rules'], system: ['settings', 'health'], health: ['settings', 'health']};
+const ROUTE = {wayout: ['plan', 'wayout'], year: ['money', 'year'], tax: ['money', 'year'], compare: ['plan', 'compare'], ready: ['plan', 'ready'], prep: ['plan', 'ready'], advisor: ['plan', 'advisor'], wishlist: ['plan', 'advisor'], payments: ['pay'], payment: ['pay'], balance: ['money', 'balance'], overview: ['today'], shield: ['today'], report: ['week'], transfers: ['money', 'transfers'], wise: ['money', 'transfers'], budget: ['plan', 'budget'], bills: ['money', 'bills'], review: ['plan', 'budget'], energy: ['money', 'energy'], electricity: ['money', 'energy'], card: ['money', 'debts'], debts: ['money', 'debts'], spending: ['money', 'spending'], history: ['settings', 'history'], setup: ['settings', 'setup'], rules: ['settings', 'rules'], system: ['settings', 'health'], health: ['settings', 'health']};
 function normTab(){ const r = ROUTE[S.tab]; if (r){ S.tab = r[0]; if (r[1]) S.sub[r[0]] = r[1]; } if (!NAV.some(n => n[0] === S.tab)) S.tab = 'today'; }
 function go(t){ if (t === 'plan'){ S.tab = 'plan'; S.sub.plan = 'plan'; } else { S.tab = t; normTab(); } S.err = ''; render(); window.scrollTo({top: 0}); }
 const HUB = {   // each section's one number and one line, for its tile on the overview (the same numbers the section itself shows)
@@ -7492,7 +7579,8 @@ document.addEventListener('click', async e => {
     case 'amtSave': { if (!needDb()) break; const wsI = b.dataset.w;
       { const kA = `${wsI}.aib`; if (S.f.amt && kA in S.f.amt){   // a different amount to AIB savings is a different card payment
           const raw = String(S.f.amt[kA]).trim(), p0 = weekCardPay(wsI); delete S.f.amt[kA];
-          if (raw){ await cardWkSave(wsI, raw); S.cardAmtDone = true; } else if (p0 && Math.abs(num(p0.amount) - num(st().cardWeekly)) >= .005 && num(st().cardWeekly) > 0){ await cardWkSave(wsI, num(st().cardWeekly)); S.cardAmtDone = true; } } }
+          const cw = woCardFor(pd(wsI));   // the week's card payment: the way out's step while it runs
+          if (raw){ await cardWkSave(wsI, raw); S.cardAmtDone = true; } else if (p0 && Math.abs(num(p0.amount) - cw) >= .005 && cw > 0){ await cardWkSave(wsI, cw); S.cardAmtDone = true; } } }
       const cur = S.weeks[wsI] || {}, am = {...(cur.amounts || {})}, tr = {...(cur.transfers || {})}, logs = [];
       for (const x of transferSteps().filter(y => y.amount != null && y.id !== 'aib')){
         const key = `${wsI}.${x.id}`; if (!(S.f.amt && key in S.f.amt)) continue;
@@ -7558,6 +7646,7 @@ document.addEventListener('click', async e => {
     case 'asDel': { if (!needDb()) break; const x = S.assets.find(y => y.id === b.dataset.id); if (!x) break; if (S.confirmAs !== x.id){ S.confirmAs = x.id; toast('Click Delete again to remove it.'); break; } S.confirmAs = null; try { await S.db.doc('assets/' + x.id).delete(); await logChange('balance', `Removed ${x.name} (${money(x.value)}) from the balance`); toast('Removed'); } catch (er) { writeErr(er); } break; }
     case 'planSave': planSave(); break;
     case 'planCancel': S.f.plan = null; S.err = ''; render(); break;
+    case 'woAsk': case 'woStart': case 'woStop': await woAction(a); break;
     case 'planTog': case 'planRule': case 'planInvest': case 'planExtra': case 'planEfToCard': case 'planCardToEf': await planAction(a, b); break;
     case 'setSave': setSave(); break;
     case 'ntfOn': ntfDo(n => n.on(S.canWrite ? 'Thiago’s phone' : 'Rory’s phone'), st => { S.ntf.state = st; return st === 'on' ? 'Notifications on for this phone' : ''; }); break;

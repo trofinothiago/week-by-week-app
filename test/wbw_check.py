@@ -1138,6 +1138,58 @@ with sync_playwright() as p:
             check('Bills Pocket rule: “Log the move” opens Transfers filled in, and saving it fills the dip', m['tab'] == 'transfers' and m['amt'] == m['T'] and m['to'] == 'bills' and abs(num("pocketStart().v") - p0 - m['amt']) < .01 and ev("() => !pocketTop()") and not fitT, [m, fitT[:3], ev("() => S.err")])
     step('pocket rule', f_pocket_rule)
 
+    # ---- 9d. the way out (20 Dec 2026, asked by Thiago, with Rory's yes from his own account): the card frozen, a limit a week, one step a week ----
+    def f_wayout():
+        load(NOW)
+        if not ev("() => flow().configured && essentialsKnown() && !!cardState()"): check('Way out: needs incomes, two weeks of purchases and the card', False, 'kit data'); return
+        P = ev("""() => { const P = woState(woProposal()), fl = flow(); return {n: P.weeks.length, cards: P.weeks.map(w => w.card), base: P.weeks.map(w => Math.round((w.limit + (w.topUp || 0)) * 100) / 100),
+            cap: Math.round((fl.jointIn - fl.tB - fl.tV - fl.tE) * 100) / 100, to: num(st().cardWeekly), start: P.W.start, ws: iso(weekStartOf(today())), paid: !!weekCardPay(iso(weekStartOf(today()))) || cardPayday(weekStartOf(today())) < today()}; }""")
+        want = [round(P['to'] * k / 12) for k in range(1, 13)]
+        check('Way out: 12 steps, the card payment rises by a twelfth of the agreed payment each step, to the agreed payment', P['n'] == 12 and P['cards'] == want, P)
+        check('Way out: each week’s money to live on is what stays after the Bills Pocket, the Vault and the emergency fund, less that week’s card payment', all(abs(b - (P['cap'] - c)) < .01 for b, c in zip(P['base'], P['cards'])), P)
+        check('Way out: it starts with the first week whose card payment isn’t out yet', P['start'] == ((datetime.date.fromisoformat(P['ws']) + datetime.timedelta(days=7)).isoformat() if P['paid'] else P['ws']), P)
+        ev("() => { S.tab = 'plan'; S.sub.plan = 'wayout'; render(); }")
+        v = view(); fit0 = ev(PROBE)
+        check('Way out: before it starts, the screen says why we’re stuck and asks Rory first', 'Why we’re stuck' in v and 'Ask Rory to start it' in v and not fit0, fit0[:3])
+        act('woAsk'); q = ev("() => S.plan.wayAsk || null"); L = ev("() => S.changelog.filter(x => x.wo).sort((a, b) => a.at.localeCompare(b.at)).pop() || {}")
+        check('Way out: asking Rory saves the question and tells him (asks)', q and q['ref'] and L.get('step') == 'ask' and L.get('tell') == 'asks' and L.get('wo') == q['ref'], [q, L])
+        act('woStart')
+        check('Way out: it can’t start before Rory’s yes', ev("() => !S.plan.wayOut"))
+        rv = ev("() => { window.__as = 'viewer'; S.canWrite = false; S.canAnswer = true; render(); const t = document.getElementById('view').innerText; window.__as = null; S.canWrite = true; S.canAnswer = false; render(); return t; }")
+        check('Way out: Rory sees the question at the top of his report, with the first week in numbers', 'Our way out' in rv and 'Nothing more on the AIB card' in rv, rv[:300])
+        r0 = rory_answer('plan', q['ref'], 'yes', 'Let’s try it')
+        A = ev(f"() => roryAns('plan', {json.dumps(q['ref'])}, {json.dumps(q['asked'])})")
+        La = ev(f"() => S.changelog.find(x => x.wo === {json.dumps(q['ref'])} && x.step === 'answer') || {{}}")
+        check('Way out: Rory answers from his own account; the History line tells Thiago', A and A['answer'] == 'yes' and La.get('tell') == 'answers', [A, La, r0['err']])
+        act('woStart'); W = ev("() => S.plan.wayOut || null"); Ls = ev("() => S.changelog.filter(x => x.wo && x.step === 'apply').pop() || {}")
+        check('Way out: after his yes, Thiago starts it; History says it was decided together and tells Rory', W and W['ref'] == q['ref'] and Ls.get('tell') == 'decided' and Ls.get('rory') == 'yes', [W, Ls])
+        S1 = datetime.datetime.fromisoformat(W['start'] + 'T10:00:00')
+        at(S1 + datetime.timedelta(days=1))
+        T1 = ev("""() => { const ws = weekStartOf(today()), w = woTrack().weeks.find(x => iso(x.ws) === iso(ws));
+            const pay = payNow().find(x => x.kind === 'card' && iso(x.ws) === iso(ws)); return {k: w.k, card: w.card, tC: flow().tC, cardFor: woCardFor(ws), step: stepsFor(ws).find(x => x.id === 'aib').amount, pay: pay ? pay.amount : w.card}; }""")
+        check('Way out: in its first week every part of the app asks for step 1’s card payment (flow, the transfers, Pay)', T1['k'] == 1 and T1['tC'] == T1['card'] == T1['cardFor'] == T1['step'] == T1['pay'] == P['cards'][0], T1)
+        ev("() => { S.tab = 'today'; render(); }"); tv = view()
+        check('Way out: Today shows the step and what’s left this week', 'Way out · step 1 of 12' in tv, tv[:400])
+        ev("() => { S.spending = S.spending.concat([{id: 'kitwo1', date: iso(today()), what: 'Kit way out shop', amount: 10, cat: 'Groceries', paidFrom: 'joint', who: 'both', kind: 'need', told: 'before', at: new Date().toISOString()}]); render(); }")
+        ev("() => { S.f.check = {price: '5', paidFrom: 'card', who: 'both', need: 'yes', told: 'yes'}; }"); cv = ev("() => checkVerdict()")
+        check('Way out: Check a purchase stops anything on the card, a need too', cv and cv['cls'] == 'bad' and 'frozen' in cv['h'], cv)
+        ev("() => { S.f.check = {}; }")
+        at(S1 + datetime.timedelta(days=8))
+        T2 = ev("() => { const ws = weekStartOf(today()), w = woTrack().weeks.find(x => iso(x.ws) === iso(ws)), prev = woTrack().weeks.find(x => iso(x.ws) === iso(addDays(ws, -7))); return {k: w.k, card: w.card, clean: prev.clean, tC: flow().tC}; }")
+        check('Way out: a clean week moves one step: a bit less to live on, the same more to the card', T2['clean'] and T2['k'] == 2 and T2['card'] == T2['tC'] == P['cards'][1], T2)
+        ev("() => { S.spending = S.spending.concat([{id: 'kitwo2', date: iso(today()), what: 'Kit way out takeaway', amount: 12, cat: 'Takeaway', paidFrom: 'card', who: 'both', kind: 'planned', told: 'before', at: new Date().toISOString()}]); render(); }")
+        hv = ev("() => headsUp(weekStartOf(today()), reportData(weekStartOf(today())), true).map(x => x.t)")
+        check('Way out: Rory’s report says this week repeats its step, and why', any('Way out: step 2 repeats' in x and 'card' in x for x in hv), hv)
+        at(S1 + datetime.timedelta(days=15))
+        T3 = ev("() => { const ws = weekStartOf(today()), w = woTrack().weeks.find(x => iso(x.ws) === iso(ws)); return {k: w.k, card: w.card}; }")
+        check('Way out: a slip repeats the step, it never starts over', T3['k'] == 2 and T3['card'] == P['cards'][1], T3)
+        ev("() => { S.tab = 'plan'; S.sub.plan = 'wayout'; render(); }"); v2 = view(); fit1 = ev(PROBE)
+        check('Way out: the running screen draws clean and fits the phone', 'left to live on this week' in v2 and not any(s in v2 for s in BAD) and not fit1, fit1[:3])
+        act('woStop'); Lx = ev("() => S.changelog.filter(x => x.wo && x.step === 'stop').pop() || {}")
+        check('Way out: stopping it is a way back: the card goes back to the agreed payment, and Rory is told', ev("() => !S.plan.wayOut && flow().tC === num(st().cardWeekly)") and Lx.get('tell') == 'decided', Lx)
+        ev("() => { S.spending = S.spending.filter(x => !/^kitwo/.test(x.id)); }")
+    step('way out', f_wayout)
+
     # ---- 9e. when a bill is charged (14 Nov 2026, asked by Thiago): App Store and card charges go on their day, direct debits only on working days, some by hand; the app learns it from Pay ----
     def f_charge():
         load(NOW)

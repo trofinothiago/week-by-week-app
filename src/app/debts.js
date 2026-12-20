@@ -38,25 +38,26 @@ function debtsTable(dz){
   if (!dz.rows.length) return '<p class="mut">No debts recorded.</p>';
   return `<div class="ledger">${dz.rows.map(r => `<div class="lrow"><span class="d">${r.kind === 'card' ? 'Card' : r.kind === 'klarna' ? 'Klarna' : 'Loan'}</span><span class="n">${esc(r.name)} <small>${r.end ? `ends ${dlong(r.end)}` : 'no end date yet'}${r.note ? ` · ${esc(r.note)}` : ''}</small></span><span class="a">${money(r.left)}</span></div>`).join('')}</div>`;
 }
-function flow(){ return once('flow', () => {
+function flowIn(){ return once('flowIn', () => {   // what comes in each week, and what the Bills Pocket, the Vault and the emergency fund take before the card
   const s = st();
   const income = incWeekly('thiago') + incWeekly('rory');   // everything here is per week; a monthly or 2-weekly pay counts as its weekly share
   const keep = keepWeekly('thiago') + keepWeekly('rory');
   const toJointRory = toJointWeekly('rory');
   const toJointThiago = toJointWeekly('thiago');
   const jointIn = toJointRory + toJointThiago;
-  const tB = num(s.transferBills), tC = num(s.cardWeekly);
+  const tB = num(s.transferBills);
   const vaults = vaultBills().map(b => { const vs = vaultStatus(b); return {b, vs, weekly: vs.weekly}; });
   const tV = vaults.reduce((a, v) => a + v.weekly, 0);
   const needBills = accountNeed('bills');
   const needJoint = accountNeed('joint') + (essentialsLearned().amount || 0);   // the shop, cigarettes and drinks: what they really cost each week
   const needRory = accountNeed('rory'), needThiago = accountNeed('thiago');
   const tE = Math.max(0, num((S.plan || {}).efWeekly));
-  const jointDay = jointIn - tB - tV - tE - tC;
-  return {income, keep, toJointRory, toJointThiago, jointIn, tB, tV, tE, vaults, tC, jointDay, tJ: jointDay,
-    needBills, needJoint, needRory, needThiago,
-    bufBills: tB - needBills, free: jointDay - needJoint,
-    configured: income > 0};
+  return {income, keep, toJointRory, toJointThiago, jointIn, tB, tV, tE, vaults, cap: jointIn - tB - tV - tE,
+    needBills, needJoint, needRory, needThiago, bufBills: tB - needBills, configured: income > 0};
+}); }
+function flow(){ return once('flow', () => {   // the week: this week's card payment (the way out's step while it runs) and what stays in the Joint after it
+  const f = flowIn(), tC = woCardFor(weekStartOf(today())), jointDay = f.cap - tC;
+  return {...f, tC, jointDay, tJ: jointDay, free: jointDay - f.needJoint};
 }); }
 /* ---------- Klarna plans ---------- */
 function klarnaInst(p){
