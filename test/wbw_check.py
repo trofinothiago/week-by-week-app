@@ -37,7 +37,7 @@ def check(name, ok, info=''):
     results.append({'name': name, 'ok': bool(ok), 'info': str(info)[:400]}); print(('PASS ' if ok else 'FAIL ') + name + (f'  [{str(info)[:200]}]' if info != '' else ''), flush=True)
 
 TABS = [('today', None), ('week', None), ('pay', None)] + [('money', x) for x in ['', 'balance', 'bills', 'energy', 'debts', 'spending', 'transfers', 'year']] + \
-       [('plan', x) for x in ['', 'plan', 'advisor', 'budget', 'compare', 'ready']] + [('settings', x) for x in ['', 'setup', 'rules', 'health', 'history']]
+       [('plan', x) for x in ['', 'wayout', 'plan', 'advisor', 'budget', 'compare', 'ready']] + [('settings', x) for x in ['', 'setup', 'rules', 'health', 'history']]
 # phone fit: nothing past the edge, squeezed into a narrow column, or drawn on top of other text
 PROBE = r"""() => {
   const W = document.documentElement.clientWidth, out = [];

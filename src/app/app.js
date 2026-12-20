@@ -19,6 +19,7 @@ const ICO = {
   leaf: '<path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14zM5 19l7-7"/>',
   wallet: '<rect x="3" y="6" width="18" height="14" rx="3.5"/><path d="M16 11.5h5v4h-5a2 2 0 0 1 0-4z"/>',
   bolt: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/>',
+  steps: '<path d="M3.5 20h5v-5h5v-5h5V5h2"/>',
   addin: '<rect x="3" y="7" width="18" height="13" rx="3.5"/><path d="M12 3v8M8.5 7.5 12 11l3.5-3.5"/>'
 };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ''}</svg>`;
@@ -88,7 +89,7 @@ function iosFolds(){   // in Week, Pay and every section: the first card stays o
 function iosScroll(){ const n = document.getElementById('iosnav'); if (!n) return; n.classList.toggle('on', window.scrollY > 56); }
 /* ---------- navigation: 5 places ---------- */
 const NAV = [['today', 'Today'], ['week', 'Week'], ['pay', 'Pay'], ['money', 'Money'], ['plan', 'Plan'], ['settings', 'Settings']];
-const SUBS = {money: [['balance', 'Balance'], ['bills', 'Bills'], ['energy', 'Electricity'], ['debts', 'Debts'], ['spending', 'Spending'], ['transfers', 'Transfers'], ['year', 'Year']], plan: [['plan', 'Plan'], ['advisor', 'Advisor'], ['budget', 'Budget'], ['compare', 'Compare'], ['ready', 'Ready']], settings: [['setup', 'Setup'], ['rules', 'Rules'], ['health', 'System'], ['history', 'History']]};
+const SUBS = {money: [['balance', 'Balance'], ['bills', 'Bills'], ['energy', 'Electricity'], ['debts', 'Debts'], ['spending', 'Spending'], ['transfers', 'Transfers'], ['year', 'Year']], plan: [['wayout', 'Way out'], ['plan', 'Plan'], ['advisor', 'Advisor'], ['budget', 'Budget'], ['compare', 'Compare'], ['ready', 'Ready']], settings: [['setup', 'Setup'], ['rules', 'Rules'], ['health', 'System'], ['history', 'History']]};
 const ROUTE = {year: ['money', 'year'], tax: ['money', 'year'], compare: ['plan', 'compare'], ready: ['plan', 'ready'], prep: ['plan', 'ready'], advisor: ['plan', 'advisor'], wishlist: ['plan', 'advisor'], payments: ['pay'], payment: ['pay'], balance: ['money', 'balance'], overview: ['today'], shield: ['today'], report: ['week'], transfers: ['money', 'transfers'], wise: ['money', 'transfers'], budget: ['plan', 'budget'], bills: ['money', 'bills'], review: ['plan', 'budget'], energy: ['money', 'energy'], electricity: ['money', 'energy'], card: ['money', 'debts'], debts: ['money', 'debts'], spending: ['money', 'spending'], history: ['settings', 'history'], setup: ['settings', 'setup'], rules: ['settings', 'rules'], system: ['settings', 'health'], health: ['settings', 'health']};
 function normTab(){ const r = ROUTE[S.tab]; if (r){ S.tab = r[0]; if (r[1]) S.sub[r[0]] = r[1]; } if (!NAV.some(n => n[0] === S.tab)) S.tab = 'today'; }
 function go(t){ if (t === 'plan'){ S.tab = 'plan'; S.sub.plan = 'plan'; } else { S.tab = t; normTab(); } S.err = ''; render(); window.scrollTo({top: 0}); }
@@ -100,6 +101,7 @@ const HUB = {   // each section's one number and one line, for its tile on the o
   spending: () => { const m = monthResult(today()); return ['euro', 'c-joint', m ? m0(Math.abs(m.spendSum)) : '—', 'bought this month']; },
   transfers: () => { const ws = weekStartOf(today()), st2 = stepsFor(ws), tr = (S.weeks[iso(ws)] || {}).transfers || {}; return ['addin', 'c-bills', `${st2.filter(x => tr[x.id]).length} of ${st2.length}`, 'sent this week']; },
   year: () => { const Y = yearData(today().getFullYear()); return ['week', 'c-pocket', `${Y.net >= 0 ? '+' : '−'}${m0(Math.abs(Y.net))}`, `${today().getFullYear()} so far`]; },
+  wayout: () => { const P = woState(), Y = woWhy(); if (P.live){ const w = P.at, r = w.real || woWeek(w.ws); return ['steps', 'c-card', `Step ${w.k} of ${P.W.steps}`, `${m0(w.limit - r.spent)} left this week`]; } return ['steps', 'c-card', Y ? `${m0(Y.gap)} a week` : '—', 'the gap to close']; },
   plan: () => { const P = planState(); return ['plan', 'c-joint', `${P.cur + 1} of 6`, STAGES[P.cur].t]; },
   advisor: () => { const A = advisor(); return ['shield', 'c-pocket', A ? MODE[A.mode].label : '—', A ? `${m0(A.allowance)} for wants` : '']; },
   budget: () => { const R = billRoom(); return ['wallet', 'c-bills', R && R.c ? `${Math.round(R.c.pct * 100)}%` : '—', 'of income promised']; },
@@ -117,7 +119,7 @@ function hubView(k){   // Money and Plan as tiles, Settings as a list: a tap ope
 }
 /* ---------- Money, Plan, Settings ---------- */
 function vMoney(){ const k = S.sub.money; return `${!k ? hubView('money') : k === 'debts' ? vCard() : k === 'spending' ? vSpending() : k === 'bills' ? vBills() : k === 'energy' ? vEnergy() : k === 'transfers' ? vTransfersPage() : k === 'year' ? vYear() : vBalance()}`; }
-function vPlanTab(){ const k = S.sub.plan; return `${!k ? hubView('plan') : k === 'advisor' ? vAdvisor() : k === 'budget' ? vBudget() : k === 'compare' ? vCompare() : k === 'ready' ? vReady() : vPlan()}`; }
+function vPlanTab(){ const k = S.sub.plan; return `${!k ? hubView('plan') : k === 'wayout' ? vWayOut() : k === 'advisor' ? vAdvisor() : k === 'budget' ? vBudget() : k === 'compare' ? vCompare() : k === 'ready' ? vReady() : vPlan()}`; }
 function vSettings(){ const k = S.sub.settings; return `${!k ? hubView('settings') : k === 'history' ? vHistory() : k === 'rules' ? vRules() : k === 'health' ? vHealth() : `<div class="stack">${vSetup()}${planSettingsPanel()}${S.canWrite ? backupPanel() : ''}${ntfPanel()}</div>`}`; }
 const VIEWS = {today:vTodayIOS, week:vWeek, pay:vPay, money:vMoney, plan:vPlanTab, settings:vSettings};
 let rq = 0;

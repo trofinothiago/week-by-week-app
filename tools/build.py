@@ -14,7 +14,7 @@ import hashlib, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 STYLES = 'base report iphone helpers'.split()   # a later file wins over an earlier one
-SCRIPTS = ('base facts bills debts card spending pocket budget transfers pay check plan energy compare ready balance advisor '
+SCRIPTS = ('base facts bills debts card spending pocket budget transfers pay check plan wayout energy compare ready balance advisor '
            'report year today week settings app').split()   # what a file works out while it loads only uses the files before it; app.js starts everything
 
 def read(f): return open(os.path.join(ROOT, f), encoding='utf-8').read()

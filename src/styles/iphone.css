@@ -15,6 +15,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .rung.done .rn{background:var(--ok);border-color:var(--ok);color:var(--sheet)}
 .rung.now .rn{background:var(--ink);border-color:var(--ink);color:var(--sheet)}
 .rung.later b{font-weight:500}
+.rung.slip .rn{border-color:var(--warn);color:var(--warn)}
 .rung p{grid-column:2/-1;font-size:.9rem;color:var(--muted)}
 .rung .rw{text-align:right;font:600 .86rem var(--f-mono);white-space:nowrap}
 .moves{margin:0;padding-left:24px;display:grid;gap:10px;max-width:80ch}

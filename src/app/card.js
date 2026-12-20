@@ -72,9 +72,9 @@ function balanceAt(dateIso){ // latest recorded balance on or before a date
   const snaps = sortedCardlog().filter(e => e.type === 'balance' && e.date <= dateIso);
   return snaps.length ? snaps[snaps.length - 1] : null;
 }
-function project(extra, payOverride){ return once(`project|${extra || 0}|${payOverride ?? ''}`, () => {
+function project(extra, payOverride, W){ return once(`project|${extra || 0}|${payOverride ?? ''}|${W ? JSON.stringify(W) : ''}`, () => {   // W: a way out to test
   const cs = cardState(); if (!cs) return null;
-  const pay = (payOverride != null ? payOverride : num(st().cardWeekly)) + (extra || 0);
+  const payFor = wk => (payOverride != null ? payOverride : woCardFor(addDays(wk, -7), W)) + (extra || 0);   // each week's payment: the way out's step while it runs
   const apr = cardRateY();
   let bal = cs.bal, d = today(), peak = bal, interest = 0;
   const pts = [{d, bal: Math.max(bal, 0)}];
@@ -85,7 +85,7 @@ function project(extra, payOverride){ return once(`project|${extra || 0}|${payOv
     for (const f of fut) if (f.d > d && f.d <= wk) bal += f.a;
     peak = Math.max(peak, bal);
     const int = bal > 0 ? bal * apr / 52 : 0; interest += int; bal += int;
-    bal -= pay; d = wk; pts.push({d, bal: Math.max(bal, 0)});
+    const pay = payFor(wk); bal -= pay; d = wk; pts.push({d, bal: Math.max(bal, 0)});
     if (bal <= 0 && !fut.some(f => f.d > d && !f.rec)) return {pts, payoff: d, peak, interest, weeks: i + 1, bal0: cs.bal};
     if (pay <= 0) break;
     wk = addDays(wk, 7);
