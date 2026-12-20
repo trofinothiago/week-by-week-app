@@ -1183,6 +1183,22 @@ with sync_playwright() as p:
         at(S1 + datetime.timedelta(days=15))
         T3 = ev("() => { const ws = weekStartOf(today()), w = woTrack().weeks.find(x => iso(x.ws) === iso(ws)); return {k: w.k, card: w.card}; }")
         check('Way out: a slip repeats the step, it never starts over', T3['k'] == 2 and T3['card'] == P['cards'][1], T3)
+        # emergencies, refunds and extra money (20 Dec 2026, asked by Thiago): everything talks, nothing goes missing
+        E = ev("""() => { const keepS = S.spending, keepM = S.moves, d = iso(today()), base = woWeek(weekStartOf(today()));
+            S.spending = keepS.concat([{id: 'kitem', date: d, what: 'Kit treatment', amount: 50, cat: 'Health', paidFrom: 'card', who: 'rory', kind: 'need', told: 'before', emergency: true, at: new Date().toISOString()}]);
+            const e1 = woWeek(weekStartOf(today()));
+            S.moves = keepM.concat([{id: 'kitref', date: d, at: new Date().toISOString(), from: 'outside', to: 'joint', amount: 4, added: {who: 'both', how: 'refund'}}]); const e2 = woWeek(weekStartOf(today()));
+            S.moves = keepM.concat([{id: 'kitgift', date: d, at: new Date().toISOString(), from: 'outside', to: 'joint', amount: 100, note: 'Kit gift', added: {who: 'both', how: 'gift'}}]); const X = woExtra();
+            const todo = todoList().some(x => /extra came in/.test(x.txt)); S.spending = keepS; S.moves = keepM;
+            return {base, e1, e2, X: X && {left: X.left, plan: X.plan.map(p => [p.name, p.amt])}, todo}; }""")
+        check('Way out: a real emergency on the card isn’t a slip and isn’t in the limit; it shows apart', E['e1']['card'] == E['base']['card'] and E['e1']['spent'] == E['base']['spent'] and E['e1']['emerg'] == 50 and E['e1']['emergCard'] == 50, E)
+        check('Way out: a refund takes its purchase back', abs(E['e2']['spent'] - max(0, E['base']['spent'] - 4)) < .01, E['e2'])
+        order = ['the emergency fund', 'the Bills Pocket', 'the Vault', 'the AIB card']
+        check('Extra money: never money to live on; it goes to the emergency fund it refills, then what’s owed to the Bills Pocket and the Vault, then the card', E['X'] and E['X']['left'] == 100 and abs(sum(p[1] for p in E['X']['plan']) - 100) < .01 and [p[0] for p in E['X']['plan']] == [n for n in order if n in [p[0] for p in E['X']['plan']]] and E['todo'], E['X'])
+        ev("() => { S.f.spend = {date: iso(today()), what: 'Kit urgent dentist', amount: '30', cat: 'Health', paidFrom: 'joint', who: 'rory', kind: 'need', told: 'before', emergency: 'yes'}; }"); ev("async () => { await spendSave(); }"); w(400)
+        Em = ev("() => ({doc: !!S.spending.find(x => x.what === 'Kit urgent dentist' && x.emergency === true), log: (S.changelog.filter(x => /Kit urgent dentist/.test(x.text || '')).pop() || {}).text || ''})")
+        check('Log a purchase: “a real emergency” is saved with it and History says so', Em['doc'] and 'real emergency' in Em['log'], Em)
+        ev("() => { S.spending = S.spending.filter(x => x.what !== 'Kit urgent dentist'); }")
         ev("() => { S.tab = 'plan'; S.sub.plan = 'wayout'; render(); }"); v2 = view(); fit1 = ev(PROBE)
         check('Way out: the running screen draws clean and fits the phone', 'left to live on this week' in v2 and not any(s in v2 for s in BAD) and not fit1, fit1[:3])
         # every bill covered (20 Dec 2026, asked by Thiago): each bill's money complete the day before it's due (a Vault's, the day it leaves); priorities when money is short

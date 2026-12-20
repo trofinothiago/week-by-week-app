@@ -138,6 +138,7 @@ function spendFormPanel(){
     ${f.split ? splitBox(f) : ''}
     <div class="fld"><span class="label">Who bought it?</span>${seg('spend', 'who', Object.entries(WHO))}</div>
     ${f.split ? '' : `<div class="fld"><span class="label">What kind of purchase</span>${seg('spend', 'kind', Object.entries(KIND))}</div>`}
+    ${!f.split && (f.kind || 'need') === 'need' ? `<div class="fld"><span class="label">A real emergency? <small>Rule 8: urgent health, an urgent repair, lost income</small></span>${seg('spend', 'emergency', [['', 'No'], ['yes', 'Yes, a real emergency']])}</div>` : ''}
     <div class="fld"><span class="label">Did Rory know?</span>${seg('spend', 'told', Object.entries(TOLD))}</div>
     ${f.kind === 'impulse' || f.told !== 'before' ? `<div class="form">${field('spend', 'note', 'What was going on when you bought it?', {area:true, wide:true, ph:'Tired after a long day, scrolling the eShop…'})}</div>` : ''}
     ${errLine()}
@@ -157,12 +158,13 @@ async function spendSave(prefill){
   if (!needDb()) return;
   S.err = '';
   const doc = {date: f.date, what: String(f.what).trim(), amount, who: f.who, cat: f.cat || 'Other', paidFrom: f.paidFrom || 'joint', kind: f.kind || 'need', told: f.told || 'before', note: String(f.note || '').trim(), at: f.at || new Date().toISOString()};
+  if (doc.kind === 'need' && f.emergency === 'yes') doc.emergency = true;   // the way out doesn't count it in the week's limit; the card's €0 date shows what it costs
   if (doc.cat === 'Unexplained' || doc.kind === 'unknown'){ doc.cat = 'Unexplained'; doc.kind = 'unknown'; doc.told = 'before'; }   // money nobody can explain is never a need or a want
   const ch = f.sched ? S.cardlog.find(e => e.id === f.sched && e.type === 'scheduled') : null;
   if (ch){ doc.sched = ch.id; doc.chargeOn = ch.date; doc.paidFrom = 'card'; }   // a pre-order: the card charge is already counted on its date
   try {
     await S.db.collection('spending').add(doc);
-    await logChange('spending', `Purchase: ${doc.what} ${money(amount)} · ${WHO[doc.who]} · ${KIND[doc.kind] || doc.kind} · from ${ACC[doc.paidFrom] ? ACC[doc.paidFrom].short : doc.paidFrom}${doc.paidFrom === 'bills' ? ' (rule 1: to be put back)' : ''}${doc.kind === 'unknown' ? '' : ` · Rory knew: ${TOLD[doc.told] ? TOLD[doc.told].toLowerCase() : doc.told}`}${ch ? ` · charged to the card on ${dshort(pd(ch.date))}` : ''}`, spendTell([[doc.cat, amount]], doc.paidFrom));
+    await logChange('spending', `Purchase: ${doc.what} ${money(amount)} · ${WHO[doc.who]} · ${KIND[doc.kind] || doc.kind} · from ${ACC[doc.paidFrom] ? ACC[doc.paidFrom].short : doc.paidFrom}${doc.paidFrom === 'bills' ? ' (rule 1: to be put back)' : ''}${doc.emergency ? ' · a real emergency (rule 8)' : ''}${doc.kind === 'unknown' ? '' : ` · Rory knew: ${TOLD[doc.told] ? TOLD[doc.told].toLowerCase() : doc.told}`}${ch ? ` · charged to the card on ${dshort(pd(ch.date))}` : ''}`, spendTell([[doc.cat, amount]], doc.paidFrom));
     if (!prefill) S.f.spend = {date: iso(today()), what: '', amount: '', cat: '', paidFrom: (f.paidFrom === 'card' && f.sched) || f.paidFrom === 'bills' ? 'joint' : f.paidFrom, who: '', kind: 'need', told: 'before', note: ''};
     toast('Purchase logged'); S.todayOpen = ''; render();
   } catch (e) { writeErr(e); }

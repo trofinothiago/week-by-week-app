@@ -52,6 +52,7 @@ function efSeries(){ return once('efSeries', () => {
   return {amount: r2(bal), known: true, date: last.day, at: last.at, src: last.src, added: r2(added), interest: r2(interest), byDay, outs, pending: r2(credit)};
 }); }
 function efEstimate(){ const v = efSeries(), c = cashHomeAt(); return c > .005 ? {...v, amount: Math.round((v.amount + c) * 100) / 100, cash: c, known: true} : v; }   // the emergency fund counts the cash kept at home (rule 8)
+function efOwed(){ const e = efSeries(), t = today(); return woR(Math.max(0, ...e.outs.filter(o => dayDiff(pd(o.day), t) <= 365).map(o => o.before - e.amount))); }   // what the emergency fund is still short of where it was before it was used (rule 8: refilling comes first)
 function efInterestBetween(a, z){   // interest paid into the emergency fund after a, up to and including z
   const by = efSeries().byDay, ai = iso(a), zi = iso(z); let t = 0;
   for (const [d, v] of Object.entries(by)) if (d > ai && d <= zi) t += v;
