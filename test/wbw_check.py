@@ -37,7 +37,7 @@ def check(name, ok, info=''):
     results.append({'name': name, 'ok': bool(ok), 'info': str(info)[:400]}); print(('PASS ' if ok else 'FAIL ') + name + (f'  [{str(info)[:200]}]' if info != '' else ''), flush=True)
 
 TABS = [('today', None), ('week', None)] + [('money', x) for x in ['', 'balance', 'bills', 'energy', 'debts', 'spending', 'transfers', 'year']] + \
-       [('plan', x) for x in ['', 'wayout', 'plan', 'advisor', 'budget', 'compare', 'ready']] + [('settings', x) for x in ['', 'setup', 'rules', 'health', 'history']]
+       [('plan', x) for x in ['', 'wayout', 'plan', 'budget', 'compare', 'ready']] + [('settings', x) for x in ['', 'setup', 'rules', 'health', 'history']]
 # phone fit: nothing past the edge, squeezed into a narrow column, or drawn on top of other text
 PROBE = r"""() => {
   const W = document.documentElement.clientWidth, out = [];
@@ -1445,13 +1445,13 @@ with sync_playwright() as p:
         rd = ev("() => reportDetails(weekStartOf(today()), false, reportData(weekStartOf(today()))).replace(/<[^>]+>/g, ' ')")
         check('Wishlist: Rory’s Decisions card shows the question and his answer as he wrote it', 'Thiago asks: Kit headphones' in rd and 'you deserve it' in rd, rd[rd.find('Decisions'):][:300] if 'Decisions' in rd else '')
         no = wish('Kit speaker', th + 60); rory_answer('wish', no, 'no', 'Not this month'); v3 = vd(no)
-        ev("() => { S.tab = 'plan'; S.sub.plan = 'advisor'; render(); }"); btn0 = ev(f"() => !!document.querySelector('[data-act=wishAskAgain][data-id=\"{no}\"]')")
+        ev("() => { S.tab = 'plan'; S.sub.plan = 'plan'; render(); }"); btn0 = ev(f"() => !!document.querySelector('[data-act=wishAskAgain][data-id=\"{no}\"]')")
         check('Wishlist: Rory’s no, in his words, stops it, and it can’t be asked again for a week', v3['v'] == 'Rory said no' and 'Not this month' in v3['why'] and not btn0, v3)
-        at(NOW + datetime.timedelta(days=8)); ev("() => { S.tab = 'plan'; S.sub.plan = 'advisor'; render(); }")
+        at(NOW + datetime.timedelta(days=8)); ev("() => { S.tab = 'plan'; S.sub.plan = 'plan'; render(); }")
         btn1 = ev(f"() => !!document.querySelector('[data-act=wishAskAgain][data-id=\"{no}\"]')"); act('wishAskAgain', id=no); w(400)
         check('Wishlist: a week later it can be asked again, and it waits for a new answer', btn1 and vd(no)['v'] == 'Waiting for Rory' and ev(f"() => S.changelog.filter(x => x.step === 'ask' && x.wish === '{no}').length") == 2)
         av = view(); af = ev(PROBE); at(NOW)
-        check('Wishlist: the Advisor draws clean and fits the phone', not any(s in av for s in BAD) and not af, af[:4])
+        check('Wishlist: Our plan (with the wishlist) draws clean and fits the phone', not any(s in av for s in BAD) and not af, af[:4])
     step('answers', f_answers)
     # ---- 13. notifications (step 2b): every History line says who is told; each of us chooses on our own phone ----
     def f_notify():

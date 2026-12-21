@@ -178,7 +178,6 @@ function readyNow(G, nowRow, cp){
 function readyHead(cfg, P, cp){
   return `<section class="panel"><header><h2>Ready for emergencies</h2><span class="mut fs85">For the two of us · ${esc(cfg.county)}</span></header>
     <div class="verdict ${P.pct72 >= 100 ? 'ok' : P.pct72 >= 50 ? 'warn' : 'idle'}"><h3>${P.pct72 >= 100 ? '✓ We can manage 72 hours on our own' : `${P.pct72}% ready for 72 hours`}</h3><p>Working on: <b>${esc(PREP_STAGE[P.cur.n].n)}</b> (${P.cur.pct}%). ${esc(PREP_STAGE[P.cur.n].why)}</p></div>
-    <div class="kv">${P.stages.map(s => `<span>${esc(PREP_STAGE[s.n].n)}<small>${s.left > .5 ? `about ${money(s.left)} still to buy` : s.n === 1 ? 'free' : 'all bought'}</small></span><span>${s.pct}%</span>`).join('')}<span>Cash at home<small>part of the emergency fund</small></span><span>${money(cp.have)} of ${money(cp.tgt)}</span></div>
     <p class="mut fs85">${prepAgreed() ? `✓ Rory agreed to this plan${(cfg.agreed || {}).on ? ` on ${dshort(pd(cfg.agreed.on))}` : ''}.` : 'Rory hasn’t agreed to this plan yet: the cash steps wait for him.'} Buying the kit goes one step at a time, from money that’s really free; big items go on the wishlist.</p>
     ${prepAgreeBox()}</section>`;
 }

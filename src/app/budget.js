@@ -143,7 +143,7 @@ function vBudget(){
       ${o.extra ? newBillCheckHtml({name: S.f.wi.what || 'New payment', amount: o.extra.monthly, start: o.start, months: o.extra.months, day: num(S.f.wi.day) || 1}) : ''}`;
   }
   const whatif = budgetWhatIf(removable, verdict, changed, after, base, o, wi);
-  return `<div class="stack">${head}${pocketPanel()}${reviewPanel()}${timeline}${whatif}</div>`;
+  return `<div class="stack">${head}${reviewPanel()}${timeline}${whatif}</div>`;
 }
 /* ---------- month-to-month ---------- */
 const fMon = new Intl.DateTimeFormat('en-IE', {month:'long', year:'numeric'});

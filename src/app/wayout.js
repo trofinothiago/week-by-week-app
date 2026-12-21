@@ -87,8 +87,8 @@ const woYears = w => w < 52 ? `${Math.ceil(w)} weeks` : `${(w / 52).toFixed(1).r
 function vWayOut(){
   const fl = flow();
   if (!fl.configured || !essentialsKnown()) return `<div class="stack"><section class="panel"><header><h2>Our way out</h2></header>${emptyBox('It needs both incomes in Settings and two weeks of purchases logged. Then it works out the steps from them.', 'goSetup', 'Open Settings')}</section></div>`;
-  const P = woState(), Y = woWhy();
-  return `<div class="stack">${woHeadPanel(P, Y)}${woCoverPanel(P)}${woStepsPanel(P)}${woWherePanel(P, Y)}${woHowPanel(P)}</div>`;
+  const P = woState(), Y = woWhy(), AD = P.live ? advisor() : null;
+  return `<div class="stack">${woHeadPanel(P, Y)}${AD ? advWeek(MODE[AD.mode], AD) : ''}${woCoverPanel(P)}${woStepsPanel(P)}${woWherePanel(P, Y)}${woHowPanel(P)}</div>`;
 }
 function woHeadPanel(P, Y){   // where we are: why we're stuck and Rory's yes, or this week's step
   if (P.live && P.done) return `<section class="panel"><header><h2>Our way out</h2><span class="chip ok">✓ Done</span></header><p class="pos"><b>Every step is done.</b> The card gets ${money(P.W.cardTo)} a week until it’s at €0, and nothing more goes on it.</p>${woStopBtn('Close the way out')}</section>`;
@@ -170,10 +170,12 @@ function woPause(P){   // a top-up that would leave less than the shop, cigarett
   return {w, gap, bills: out, enough: left <= .005};
 }
 function woCoverPanel(P){
-  const C = woCover(), X = woPause(P), first = C.rows.slice(0, 6), rest = C.rows.slice(6);
+  const C = woCover(), X = woPause(P), first = C.rows.slice(0, 6), rest = C.rows.slice(6), A = C.T ? dueAdvice() : null;
+  const good = A ? (A.list.some(x => x.fixes) ? A.list.filter(x => x.fixes).slice(0, 2) : A.list.slice(0, 1)) : [];   // the due date worth moving, so the top-up isn't needed again (it was in Budget until 21 Dec 2026)
   const row = r => `<div class="lrow"><span class="d">by ${dshort(r.by)}</span><span class="n">${esc(r.name)} <small>due ${dshort(r.due)} · ${r.from} · ${r.prio}\u00a0${PRIO[r.prio]}${r.top ? ' · with the top-up' : ''}</small></span><span class="a">${r.ok ? `${money(r.amt)} ✓` : `<b class="neg">${money(r.short)} short</b>`}</span></div>`;
   return `<section class="panel"><header><h2>Every bill covered</h2>${C.short.length ? `<span class="chip bad">${C.short.length} short</span>` : '<span class="chip ok">✓ All</span>'}</header>
     <p class="mut fs90">Each bill’s money is complete the day before it’s due (a Vault’s, the day it leaves), for the next ${WO_COVER_WEEKS} weeks. The bills come first; what’s left is the money to live on.${C.T ? ` It counts on putting ${money(C.T.amt)} in the Bills Pocket by ${dshort(C.T.by)}.` : ''}</p>
+    ${good.map(x => `<p class="mut fs90"><b>For good:</b> ask to move ${esc(x.b.name)} from the ${ordinal(num(x.b.dueDay))} to the <b>${ordinal(x.day)}</b>. ${x.fixes ? 'Then every bill finds its money without a top-up.' : `Then the lowest point is ${money(x.min)}.`}</p>`).join('')}
     ${X ? `<p class="mvnote ${X.enough ? 'warn' : 'bad'}">The week of ${dshort(X.w.ws)} would leave ${money(X.w.limit)} to live on, less than the ${money(P.need)} the shop, cigarettes and drinks need. ${X.bills.length ? `To keep the shop: pause ${X.bills.map(r => `${r.name} (${money(r.amt)}, ${dshort(r.due)})`).join(', ')} this time, with Rory.` : 'No subscription or health bill is due before then: the shop has to be smaller that week.'}</p>` : ''}
     <div class="ledger">${first.map(row).join('')}</div>${rest.length ? foldRow('fold:wayout:cover', 'week', 'c-muted', `${rest.length} more bills`, `to ${dshort(rest[rest.length - 1].due)}`, `<div class="ledger">${rest.map(row).join('')}</div>`) : ''}
     <p class="mut fs85">Priority when money is short: ${Object.entries(PRIO).map(([k, v]) => `${k} ${v}`).join(', ')}. Each bill’s is in its form (Money → Bills).</p></section>`;

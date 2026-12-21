@@ -238,8 +238,8 @@ function planNextLine(P){
 function vPlan(){
   const s = st(), fl = flow();
   if (!fl.configured) return `<div class="stack"><section class="panel"><header><h2>Our plan</h2></header>${emptyBox('Add both incomes in Settings, then bills, debts and the card balance. The plan is worked out from them.', 'goSetup', 'Open Settings')}</section></div>`;
-  const P = planState(), p = PL(), cs = cardState();
-  return `<div class="stack">${planHeadPanel(P)}${planMovesPanel(P)}${planMilestonesPanel(P)}${planDebtPanel(P, fl, cs, s)}${planEfPanel(P, p)}${planPotsPanel(P, p, cs)}${planLaterPanel(P, p, s)}</div>`;
+  const P = planState(), p = PL(), cs = cardState(), AD = advisor();   // the stages, Claude's review, the moves and the patterns: the advisor's screen is part of the plan since 21 Dec 2026
+  return `<div class="stack">${planHeadPanel(P)}${advClaude()}${planMovesPanel(P)}${planMilestonesPanel(P)}${woPlan() ? '' : planDebtPanel(P, fl, cs, s)}${planEfPanel(P, p)}${planPotsPanel(P, p, cs)}${AD ? advPatterns(AD) : ''}${wishPanel(AD)}${planLaterPanel(P, p, s)}</div>`;
 }
 function planHeadPanel(P){   // the stage we're at, and the ladder of the 6 stages
   return `<section class="panel"><header><h2>Our plan</h2><span class="mut fs85">Worked out again every time something changes</span></header>
