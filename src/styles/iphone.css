@@ -108,7 +108,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] .mvnote{border-left:0;border-radius:12px;margin:0;padding:10px 12px;font-size:var(--fs-text)}[data-look="ios"] .empty{border:0;border-radius:12px;background:var(--fill2)}
 [data-look="ios"] :is(p,li,small,.gate span,.lrow .n){text-wrap:pretty}   /* no word alone on the last line */
 [data-look="ios"] .panel[id]{scroll-margin-top:calc(60px + env(safe-area-inset-top,0px))}   /* a card opened by a button stops under the small bar, never behind it */
-[data-look="ios"] :is(.txt,.ios-tile,.gt,.kv,.lrow,.advorder,.fold > summary,.fld > label) small:not(.src)::first-letter{text-transform:uppercase}   /* the small note under a name always starts with a capital */
+[data-look="ios"] :is(.txt,.ios-tile,.gt,.kv,.lrow,.fold > summary,.fld > label) small:not(.src)::first-letter{text-transform:uppercase}   /* the small note under a name always starts with a capital */
 [data-look="ios"] a:not(.ios-row,.btn){color:var(--accent);text-decoration:none}
 [data-look="ios"] .clegend > span:has(> .sw){padding-left:20px;text-indent:-20px}[data-look="ios"] .efrow b{margin-left:auto}[data-look="ios"] .cats{gap:14px}[data-look="ios"] .catrow,[data-look="ios"] .prow{row-gap:6px}
 /* a form inside a card is part of it: no box in a box, a thin line before it */
