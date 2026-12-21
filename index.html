@@ -834,10 +834,11 @@ ul.cmpwhy{list-style:none;padding-left:0}
 /* Today: where we're heading, a traffic light and the lines behind it */
 .tlight{display:grid;justify-items:center;align-content:center;gap:2px;width:20px;height:34px;margin:0 7px;border-radius:10px;background:var(--rule2)}
 .tlight i{width:9px;height:9px;border-radius:50%;opacity:.18}
+.tlrow{display:grid;grid-template-columns:20px minmax(0,1fr);gap:var(--col);align-items:center}.tlrow .tlight{margin:0}.tlrow p{margin:0;font-size:var(--fs-text);line-height:1.35}
 .tlight .r{background:var(--bad)} .tlight .a{background:var(--warn)} .tlight .g{background:var(--ok)}
 .tlight.bad .r,.tlight.warn .a,.tlight.ok .g{opacity:1}
-.tline{display:grid;grid-template-columns:14px minmax(0,1fr);gap:0 8px;font-size:var(--fs-text);line-height:1.35}
-.tline.bad>b{color:var(--bad)} .tline.ok>b{color:var(--ok)}
+.tline{display:grid;grid-template-columns:20px minmax(0,1fr);gap:0 var(--col);justify-items:start;font-size:var(--fs-text);line-height:1.35}
+.tline>b{justify-self:center}.tline.bad>b{color:var(--bad)} .tline.ok>b{color:var(--ok)}
 .tline small{grid-column:2;color:var(--muted);font-size:var(--fs-note)}
 /* lists that only grow: one short line per entry (like Pay's "Done this week"), each week folded */
 .elist{display:grid;gap:4px}
@@ -5958,7 +5959,7 @@ function headingPanel(){   // where we're heading (on Today until 21 Dec 2026): 
   const sig = signals(), L = trendLight(trendData(), sig), T = trendLines(sig), [state, head] = L.head.split(': ');
   const line = (cls, mark, x) => `<span class="tline ${cls}"><b class="inl">${mark}</b> ${esc(x.t)}${x.cost ? `<small>${esc(x.cost)}</small>` : ''}</span>`;
   return `<section class="panel"><header><h2>Where we’re heading</h2><span class="mut fs85">${esc(capital(head || state))}</span></header>
-    <div class="ios-row bare"><span class="tlight ${L.st}" role="img" aria-label="${esc(L.head)}"><i class="r"></i><i class="a"></i><i class="g"></i></span><span class="txt"><b>${esc(capital(head || state))}</b>${L.why ? `<small>${head ? `${esc(state)}. ` : ''}${esc(L.why.replace(/([▲▼]) /g, '$1\u00a0'))}</small>` : ''}</span></div>
+    <div class="tlrow"><span class="tlight ${L.st}" role="img" aria-label="${esc(L.head)}"><i class="r"></i><i class="a"></i><i class="g"></i></span><p class="mut">${L.why ? `${head ? `${esc(state)}. ` : ''}${esc(L.why.replace(/([▲▼]) /g, '$1\u00a0'))}` : esc(L.head)}</p></div>
     <div class="stack g10">${T.bad.map(x => line('bad', '✕', x)).join('')}${T.good.map(x => line('ok', '✓', x)).join('')}</div></section>`;
 }
 async function asSave(){

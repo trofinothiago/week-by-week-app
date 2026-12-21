@@ -145,7 +145,7 @@ function headingPanel(){   // where we're heading (on Today until 21 Dec 2026): 
   const sig = signals(), L = trendLight(trendData(), sig), T = trendLines(sig), [state, head] = L.head.split(': ');
   const line = (cls, mark, x) => `<span class="tline ${cls}"><b class="inl">${mark}</b> ${esc(x.t)}${x.cost ? `<small>${esc(x.cost)}</small>` : ''}</span>`;
   return `<section class="panel"><header><h2>Where we’re heading</h2><span class="mut fs85">${esc(capital(head || state))}</span></header>
-    <div class="ios-row bare"><span class="tlight ${L.st}" role="img" aria-label="${esc(L.head)}"><i class="r"></i><i class="a"></i><i class="g"></i></span><span class="txt"><b>${esc(capital(head || state))}</b>${L.why ? `<small>${head ? `${esc(state)}. ` : ''}${esc(L.why.replace(/([▲▼]) /g, '$1\u00a0'))}</small>` : ''}</span></div>
+    <div class="tlrow"><span class="tlight ${L.st}" role="img" aria-label="${esc(L.head)}"><i class="r"></i><i class="a"></i><i class="g"></i></span><p class="mut">${L.why ? `${head ? `${esc(state)}. ` : ''}${esc(L.why.replace(/([▲▼]) /g, '$1\u00a0'))}` : esc(L.head)}</p></div>
     <div class="stack g10">${T.bad.map(x => line('bad', '✕', x)).join('')}${T.good.map(x => line('ok', '✓', x)).join('')}</div></section>`;
 }
 async function asSave(){
