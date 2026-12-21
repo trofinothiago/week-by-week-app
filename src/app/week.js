@@ -1,4 +1,4 @@
-/* ==== Week: transfers, the money check, the report ==== */
+/* ==== Week: what to pay or move today, the transfers, the money check, the report ==== */
 /* ---------- Week ---------- */
 function vWeek(){
   const cur = weekStartOf(today()), ws = S.reportWeek ? pd(S.reportWeek) : cur, isCur = iso(ws) === iso(cur), fl = flow(), wsI = iso(ws), wk = S.weeks[wsI] || {};
@@ -11,5 +11,5 @@ function vWeek(){
     <div class="actions"><button class="btn strong" data-act="pdf"${S.busy ? ' disabled' : ''}>${S.busy ? 'Making the PDF…' : 'Download PDF for Rory'}</button></div>
     <details><summary>See the report as Rory sees it</summary><div class="preview mt10">${reportFull(ws, D)}</div></details>
     <details><summary>All the detail, only for you</summary><div class="nest">${reportBackstage(ws, false, D, true)}</div></details></section>`;
-  return `<div class="stack">${head}${transfersPanel(ws)}${checkFormPanel(ws)}${report}</div>`;
+  return `<div class="stack">${head}${isCur && S.canWrite ? payTodayPanel() : ''}${transfersPanel(ws)}${checkFormPanel(ws)}${report}</div>`;
 }

@@ -156,7 +156,7 @@ function transfersPanel(ws){
   return `<section class="panel"><header><h2><span class="stepn">1</span> Transfers</h2><span class="chip ${done === steps.length ? 'ok' : done ? 'warn' : 'idle'}">${done} of ${steps.length} done</span></header>
     ${fl.jointDay < 0 ? `<div class="banner"><b>The transfers add up to more than comes in</b>, by ${money(-fl.jointDay)} a week. Lower a transfer in Settings.</div>` : ''}
     ${adjPanel(ws)}
-    ${iso(ws) === iso(weekStartOf(today())) && S.canWrite ? `<p class="mut fs90">Confirm each transfer in Pay, on its day, with the real amount.</p><div class="actions"><button class="btn" data-act="tab" data-to="pay">Open Pay</button></div>` : ''}
+    ${iso(ws) === iso(weekStartOf(today())) && S.canWrite ? '<p class="mut fs90">Each one shows in To do today on its day: confirm it there, with the real amount.</p>' : ''}
     <details><summary>See or change the transfers</summary><div class="stack mt4">${list}
     ${S.canWrite ? `<div class="actions"><button class="btn" data-act="amtSave" data-w="${wsI}">Save the real amounts</button><span class="mut fs85">Only when the amount wasn’t the planned one. Leave the others empty.</span></div>` : ''}
     ${moves}</div></details></section>`;

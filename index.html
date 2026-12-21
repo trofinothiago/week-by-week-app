@@ -2086,7 +2086,7 @@ function cardPayPanel(){
       <span>Card at €0, at the plan<small>${woPlan() ? 'the way out’s steps' : `${money(plan)} a week`}</small></span><span>${pr0 && pr0.payoff ? dlong(pr0.payoff) : 'not at this rate'}</span>
       ${prA ? `<span>Card at €0, at what we really pay<small>${money(avg)} a week</small></span><span>${prA.payoff ? dlong(prA.payoff) : 'not at this rate'}</span>` : ''}</div>
     ${prA && pr0 && pr0.payoff && prA.payoff && Math.abs(dayDiff(pr0.payoff, prA.payoff)) > 6 ? `<p class="${prA.payoff > pr0.payoff ? 'neg' : 'pos'}">${prA.payoff > pr0.payoff ? `Paying less than the plan pushes the card’s €0 date back by about ${weeksTxt(dayDiff(pr0.payoff, prA.payoff))}.` : `Paying more than the plan brings the card’s €0 date forward by about ${weeksTxt(dayDiff(prA.payoff, pr0.payoff))}.`}</p>` : ''}
-    <p class="mut fs85">Log each week’s payment in Pay or Week → Transfers (€20, €50, €100 or any amount). The card balance drops straight away; the money check on Sunday confirms it.</p></section>`;
+    <p class="mut fs85">Log each week’s payment in Week (€20, €50, €100 or any amount). The card balance drops straight away; the money check on Sunday confirms it.</p></section>`;
 }
 /* ---------- the AIB card, as the bank really has it (8 Nov 2026, asked by Thiago) ----------
    1. Real interest: AIB adds the month's interest on the statement date ("Interest Charged", page 1). It reaches the
@@ -2245,7 +2245,7 @@ function cardForms(){
   return S.canWrite ? `<section class="panel"><header><h2>Update the card</h2></header>
     <div class="two">
       <div class="formbox"><h3>Log the balance</h3><p class="mut fs90">The number the AIB app shows for the credit card. Do this every week before the report.</p><div class="form">${field('bal', 'date', 'Date', {type:'date'})}${field('bal', 'amount', 'Balance in the app (€)', {money:true, ph:'2038.02', hint:'The big number on the card screen'})}</div>${cardPendBox('bal', 'amount')}<div class="actions"><button class="btn strong" data-act="cardBal">Log balance</button></div></div>
-      <div class="formbox"><h3>Log an extra payment or refund</h3><p class="mut fs90">Weekly payments are logged in Pay or Week → Transfers. Use this for anything paid on top (like money from a sale), or money coming back to the card.</p><div class="form">${field('pay', 'date', 'Date', {type:'date'})}${field('pay', 'amount', 'Amount (€)', {money:true, ph:'400'})}${field('pay', 'note', 'What was it', {ph:'Extra payment'})}</div><div class="actions"><button class="btn strong" data-act="cardPay" data-type="payment">Log payment</button><button class="btn" data-act="cardPay" data-type="refund">Log refund</button></div></div>
+      <div class="formbox"><h3>Log an extra payment or refund</h3><p class="mut fs90">Weekly payments are logged in Week. Use this for anything paid on top (like money from a sale), or money coming back to the card.</p><div class="form">${field('pay', 'date', 'Date', {type:'date'})}${field('pay', 'amount', 'Amount (€)', {money:true, ph:'400'})}${field('pay', 'note', 'What was it', {ph:'Extra payment'})}</div><div class="actions"><button class="btn strong" data-act="cardPay" data-type="payment">Log payment</button><button class="btn" data-act="cardPay" data-type="refund">Log refund</button></div></div>
     </div>
     ${cardIntForm()}
     <div class="formbox"><h3>Add another charge that is coming</h3><p class="mut fs90">Pre-orders, or anything else already agreed that will hit the card on a known date. A pre-order is a purchase, so it is logged as one too: it shows in Rory’s report this week and on the card on its date. Klarna purchases go in Klarna plans below.</p><div class="form">${field('sch', 'date', 'Date it hits the card', {type:'date'})}${field('sch', 'amount', 'Amount (€)', {money:true, ph:'60.00'})}${field('sch', 'note', 'What is it', {ph:'Game pre-order'})}${field('sch', 'cat', 'Category', {select: [['','Choose…'], ...CATS.map(c => [c, c])]})}</div>
@@ -2475,7 +2475,20 @@ function vSpending(){
     ${whoHtml((S.f.view?.who || 'week') === 'month' ? monthList : thisWeek, {empty: 'Nothing logged yet.'})}</section>`;
   const mc = monthCompare(monthStart(today()));
   const catHtml = `<section class="panel"><header><h2>Spending by category</h2><span class="mut fs85">Days 1–${mc.upto} of each month</span></header>${catPairs(mc.cur, mc.prev)}</section>`;
-  return `<div class="stack">${form}${catHtml}${whoPanel}${sumHtml}${listHtml}</div>`;
+  return `<div class="stack">${form}${catHtml}${weekAvgPanel()}${whoPanel}${sumHtml}${listHtml}</div>`;
+}
+function weekAvgPanel(){   // our weekly averages: purchases, bills and the card a week, and purchases by category (in Pay until 21 Dec 2026)
+  const C = RC_LIVE;
+  const A = weekAvgs(), cur = A.hist[A.hist.length - 1] || {spend: 0, bills: 0, card: 0}, vs = (now, avg) => A.partial ? '' : avg > 0 ? `<span class="${now > avg * 1.1 ? 'neg' : now < avg * .9 ? 'pos' : 'mut'}">${now > avg ? '▲' : '▼'} ${money(Math.abs(now - avg)).replace('.00', '')} vs average</span>` : '<span class="mut">no average yet</span>';
+  const avgPanel = `<section class="panel"><header><h2>Our weekly averages</h2><span class="mut fs85">${A.partial ? 'From this week only. Averages settle after a few weeks.' : `Average of the last ${A.n} full week${A.n === 1 ? '' : 's'}`}</span></header>
+    <div class="gtiles three">
+      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s1}"></i>Purchases</span><b>${money(A.spend).replace('.00', '')}</b><small>a week · this week ${money(cur.spend).replace('.00', '')} ${vs(cur.spend, A.spend)}</small></div>
+      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s2}"></i>Bills and debts</span><b>${money(A.bills).replace('.00', '')}</b><small>a week · this week ${money(cur.bills).replace('.00', '')}</small></div>
+      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s3}"></i>Card payments</span><b>${money(A.card).replace('.00', '')}</b><small>a week · plan ${money(woCardFor(weekStartOf(today()))).replace('.00', '')}</small></div></div>
+    ${A.hist.length >= 2 ? `<div class="chartwrap">${weekColsSVG(A.hist, C)}</div>
+    <div class="ckey"><span><i class="sw" style="background:${C.s1}"></i>Purchases</span><span><i class="sw" style="background:${C.s2}"></i>Bills and debts</span><span><i class="sw" style="background:${C.s3}"></i>Card payments</span><span class="mut">Faded: this week so far</span></div>` : ''}
+    <h3>Purchases per week, by category</h3>${hbarsHTML(Object.entries(A.cats).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => ({label: k, v, c: C.s1})), {empty: 'No purchases yet.'})}</section>`;
+  return avgPanel;
 }
 /* ---------- check a purchase before buying it ---------- */
 function checkVerdict(){
@@ -3162,7 +3175,7 @@ function transfersPanel(ws){
   return `<section class="panel"><header><h2><span class="stepn">1</span> Transfers</h2><span class="chip ${done === steps.length ? 'ok' : done ? 'warn' : 'idle'}">${done} of ${steps.length} done</span></header>
     ${fl.jointDay < 0 ? `<div class="banner"><b>The transfers add up to more than comes in</b>, by ${money(-fl.jointDay)} a week. Lower a transfer in Settings.</div>` : ''}
     ${adjPanel(ws)}
-    ${iso(ws) === iso(weekStartOf(today())) && S.canWrite ? `<p class="mut fs90">Confirm each transfer in Pay, on its day, with the real amount.</p><div class="actions"><button class="btn" data-act="tab" data-to="pay">Open Pay</button></div>` : ''}
+    ${iso(ws) === iso(weekStartOf(today())) && S.canWrite ? '<p class="mut fs90">Each one shows in To do today on its day: confirm it there, with the real amount.</p>' : ''}
     <details><summary>See or change the transfers</summary><div class="stack mt4">${list}
     ${S.canWrite ? `<div class="actions"><button class="btn" data-act="amtSave" data-w="${wsI}">Save the real amounts</button><span class="mut fs85">Only when the amount wasn’t the planned one. Leave the others empty.</span></div>` : ''}
     ${moves}</div></details></section>`;
@@ -3618,29 +3631,18 @@ function loggedThisWeek(){
   rows.sort((x, y) => x.d.localeCompare(y.d));
   return `<h3>Done this week</h3><div class="paidlist">${rows.map(r => `<div><span>✓</span><span>${esc(r.n)}<small>${esc(dshort(pd(r.d)))}${r.s ? ` · ${esc(r.s)}` : ''}</small></span><span class="mono">${money(r.a)}</span><span>${r.undo}</span></div>`).join('')}</div>`;
 }
-function vPay(){
-  const t = today(), C = RC_LIVE, all = payNow(), todo = all.filter(x => !x.logged), nx = payNext();
+function payTodayPanel(){   // what to pay or move today, each thing on its day (the Pay tab until 21 Dec 2026, now on top of Week)
+  const t = today(), all = payNow(), todo = all.filter(x => !x.logged), nx = payNext();
   const extraOpen = S.payOpen === 'extra';
   const extra = S.canWrite ? `<details class="payextra"${extraOpen || S.payOpen === 'early' ? ' open' : ''}><summary>Paid something that isn’t listed here?</summary>
       ${[['payOpen" data-k="extra', 'Extra payment to the card'], ['todayOpen" data-v="log', 'It was a purchase'], ['goMove', 'I moved money between accounts'], ['payOpen" data-k="early', 'A bill, paid early']].map(([act, l]) => `<button type="button" class="ios-row bare" data-act="${act}"><span class="txt">${l}</span><span class="end">${ico('chev')}</span></button>`).join('')}${S.payOpen === 'early' ? payEarlyForm() : ''}
       ${extraOpen ? `<div class="payform"><div class="form">${field('pay', 'amount', 'Extra payment to the card (€)', {money: true, ph: '400'})}${field('pay', 'date', 'Date', {type: 'date'})}${field('pay', 'note', 'What was it', {ph: 'Money from a sale'})}</div>${errLine(!String(S.errAt || '').startsWith('pp'))}<div class="actions"><button class="btn strong" data-act="cardPay" data-type="payment">Log extra payment</button></div></div>` : ''}</details>` : '';
-  const A = weekAvgs(), cur = A.hist[A.hist.length - 1] || {spend: 0, bills: 0, card: 0}, vs = (now, avg) => A.partial ? '' : avg > 0 ? `<span class="${now > avg * 1.1 ? 'neg' : now < avg * .9 ? 'pos' : 'mut'}">${now > avg ? '▲' : '▼'} ${money(Math.abs(now - avg)).replace('.00', '')} vs average</span>` : '<span class="mut">no average yet</span>';
-  const avgPanel = `<section class="panel"><header><h2>Our weekly averages</h2><span class="mut fs85">${A.partial ? 'From this week only. Averages settle after a few weeks.' : `Average of the last ${A.n} full week${A.n === 1 ? '' : 's'}`}</span></header>
-    <div class="gtiles three">
-      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s1}"></i>Purchases</span><b>${money(A.spend).replace('.00', '')}</b><small>a week · this week ${money(cur.spend).replace('.00', '')} ${vs(cur.spend, A.spend)}</small></div>
-      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s2}"></i>Bills and debts</span><b>${money(A.bills).replace('.00', '')}</b><small>a week · this week ${money(cur.bills).replace('.00', '')}</small></div>
-      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s3}"></i>Card payments</span><b>${money(A.card).replace('.00', '')}</b><small>a week · plan ${money(woCardFor(weekStartOf(today()))).replace('.00', '')}</small></div></div>
-    ${A.hist.length >= 2 ? `<div class="chartwrap">${weekColsSVG(A.hist, C)}</div>
-    <div class="ckey"><span><i class="sw" style="background:${C.s1}"></i>Purchases</span><span><i class="sw" style="background:${C.s2}"></i>Bills and debts</span><span><i class="sw" style="background:${C.s3}"></i>Card payments</span><span class="mut">Faded: this week so far</span></div>` : ''}
-    <h3>Purchases per week, by category</h3>${hbarsHTML(Object.entries(A.cats).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => ({label: k, v, c: C.s1})), {empty: 'No purchases yet.'})}</section>`;
   const nextLine = nx.length ? `<p class="mut paynext">Next: ${nx.map(x => esc(x.name)).join(', ')} · ${dayDiff(t, nx[0].on) === 1 ? 'tomorrow' : `${fWD.format(nx[0].on)} ${dshort(nx[0].on)}`}</p>` : '';
-  return `<div class="stack">
-    <section class="panel"><header><h2>To do today</h2><span class="mut fs85">Each thing shows on its day</span></header>
+  return `<section class="panel"><header><h2>To do today</h2><span class="mut fs85">Each thing shows on its day</span></header>
       ${todo.length ? `<div class="paylist">${todo.map(payRow).join('')}</div>` : `<div class="payclear"><b>✓ Nothing to pay or move today.</b></div>`}
       ${nextLine}
       ${loggedThisWeek()}
-      ${extra}</section>
-    ${avgPanel}</div>`;
+      ${extra}</section>`;
 }
 /* ==== the money check: typing it, and does the money add up ==== */
 const checkNet = c => num(c.joint) + num(c.bills) + num(c.vaults) + num(c.ef) + num(c.aib) - num(c.card) - otherDebtAt(c.date);
@@ -3699,7 +3701,7 @@ function checkFormPanel(ws){
     ${enOn() && has((S.f.chk || {}).kwh) ? (() => { const cd = pd((S.f.chk || {}).date) || today(), lm = addDays(enMonthStart(cd), -1); return `<div class="fld"><span class="label">Which month does the app show?</span>${seg('chk', 'kwhMonth', [['this', enMonth(cd)], ['last', enMonth(lm)]])}</div>`; })() : ''}
     ${typed ? `<p>Net position: <b class="mono">${money(checkNet(has(f.card) ? {...f, card: cardOwedFrom('chk', 'card').owed} : f))}</b> <span class="mut">(everything in the accounts minus what the card owes)</span></p>` : ''}
     ${formEnd(S.errAt === 'chk', 'chkSave', ck ? 'Save another check' : 'Save money check')}` : '';
-  return `<section class="panel"><header><h2><span class="stepn">2</span> Money check</h2>${ck ? `<span class="chip ok">✓ Done ${dshort(pd(ck.date))}</span>` : '<span class="chip idle">Not done yet</span>'}</header>${form}${unexplainedForm()}${checksList()}</section>${vRecon()}`;
+  return `<section class="panel"><header><h2><span class="stepn">2</span> Money check</h2>${ck ? `<span class="chip ok">✓ Done ${dshort(pd(ck.date))}</span>` : '<span class="chip idle">Not done yet</span>'}</header>${form}${unexplainedForm()}${checksList()}${vRecon()}</section>`;
 }
 /* ---------- does the money add up? (money check reconciliation) ---------- */
 const CHK_KEYS = ['joint', 'bills', 'vaults', 'ef', 'aib', 'card'];
@@ -3777,14 +3779,14 @@ function recHTML(r, opts = {}){
 }
 function vRecon(){
   const r = latestRec(), cs = sortedChecks(), last = cs[cs.length - 1];
-  const head = `<section class="panel"><header><h2>Does the money add up?</h2><span class="mut fs85">The last two checks against what was logged</span></header>`;
-  if (!r) return `${head}<p class="mut">${last && !chkComplete(last) ? 'The last money check has empty boxes. Fill every box, including the emergency fund if you have one, so the system can check that every euro is accounted for.' : 'From the second complete money check on, the system works out what the accounts should hold and compares it with what they really hold. If money left without being logged, it shows here and in Rory’s report.'}</p></section>`;
+  const head = `<h3>Does the money add up?</h3><p class="mut fs85">The last two checks against what was logged.</p>`;
+  if (!r) return `${head}<p class="mut">${last && !chkComplete(last) ? 'The last money check has empty boxes. Fill every box, including the emergency fund if you have one, so the system can check that every euro is accounted for.' : 'From the second complete money check on, the system works out what the accounts should hold and compares it with what they really hold. If money left without being logged, it shows here and in Rory’s report.'}</p>`;
   const f = (S.f.gap || {})[r.c1.id] ?? '';
   const act = !r.ok && S.canWrite ? `<div class="actions">${r.gap < 0 ? `<button class="btn strong" data-act="gapLog" data-id="${esc(r.c1.id)}">It was a purchase: log ${money(-r.gap)}</button><button class="btn" data-act="gapUnk" data-id="${esc(r.c1.id)}">Log it as unexplained</button>` : ''}</div>
     <div class="fld"><label for="f_gap_${esc(r.c1.id)}">${r.note ? 'Change the explanation' : 'Or explain it'} <small>Rory sees this next to the difference in the report</small></label><textarea id="f_gap_${esc(r.c1.id)}" data-f="gap.${esc(r.c1.id)}" placeholder="The electricity bill was €12 more than usual.">${esc(f || r.note)}</textarea></div>
     <div class="actions"><button class="btn" data-act="gapNote" data-id="${esc(r.c1.id)}">Save explanation</button></div>` : '';
   return `${head}${recHTML(r, {rows: true})}${act}
-    <details><summary>How it’s counted</summary><p class="mut fs85">Counted as money in: each payday’s transfer to the Joint account, refunds, money moved in from outside and the savings interest (estimated). Counted as money out: bills, loans, Klarna, Wise transfers, card interest (the real amount from the statement once it’s typed in Money → Debts, an estimate until then; counted the day after the statement date, when AIB adds it), every purchase logged from the Joint account or the card, and money moved to a personal account. Moves between our own accounts don’t count. Differences under ${money(r.tol)} are ignored.</p></details></section>`;
+    <details><summary>How it’s counted</summary><p class="mut fs85">Counted as money in: each payday’s transfer to the Joint account, refunds, money moved in from outside and the savings interest (estimated). Counted as money out: bills, loans, Klarna, Wise transfers, card interest (the real amount from the statement once it’s typed in Money → Debts, an estimate until then; counted the day after the statement date, when AIB adds it), every purchase logged from the Joint account or the card, and money moved to a personal account. Moves between our own accounts don’t count. Differences under ${money(r.tol)} are ignored.</p></details>`;
 }
 async function gapAction(a, b){
   const r = recFor(b.dataset.id); if (!r) return;
@@ -6957,12 +6959,12 @@ function todoSetup({t, fl, cs}, add){   // what's missing, what doesn't add up, 
   { const H = selfCheck(), bad = H.items.filter(x => x.st === 'bad'); if (bad.length) add('bad', `System check: ${bad.length === 1 ? bad[0].t.replace(/\.$/, '') : `${bad.length} things in the data don’t fit`}. Settings → System shows what and where.`, 'system', 'Open'); }
   if (fl.configured) for (const m of dueMoves(addDays(t, 1), 3).filter(m => m.abroad && !moveDone(m))) add('idle', `${m.b.name}: send ${money(m.amount)} through Wise on ${fWD.format(m.sendBy)} ${dshort(m.sendBy)}. It shows up in Pay that day.`, '', '');
 }
-function todoMonth({t, fl, cs}, add){   // the card's statement and payment, the month heading for red, and what to do today in Pay
+function todoMonth({t, fl, cs}, add){   // the card's statement and payment, the month heading for red, and what to do today in Week
   { const ci = cardIntTodo(); if (ci) add('warn', `The AIB statement of ${dshort(ci.c.S)} is out: type the interest it charged (“Interest Charged”, page 1). Until then the system uses an estimate, about ${money(ci.est)}.`, 'debts', 'Type it'); }
   const cc = cardCycles(); if (cc && cs && cs.bal > 0){ const c = cc.list.filter(x => x.D && x.D >= t && x.S < t).sort((a, b) => a.D - b.D)[0];   // the minimum payment: never missed
     if (c){ const M = cardMinFor(c), left = Math.round((M.min - cardPaidIn(c)) * 100) / 100, by = cardMinBy(c); if (left > .005 && dayDiff(t, by) <= 7) add('bad', `Pay ${money(left)} to the AIB card by ${fWD.format(by < t ? t : by)} ${dshort(by < t ? t : by)}: the minimum (${money(M.min)}) is due ${dshort(c.D)}. A missed minimum costs a €7 fee.`, 'debts', 'Open'); } }
   { const m0 = monthResult(t), e = m0 && !m0.partial ? monthEnding(m0) : null; if (fl.configured && e != null && e < 0) add('bad', `This month is on track to end ${money(-e)} in the red.`, 'balance', 'See why'); }
-  { const pn = payToDo(); if (pn.length){ const n = k => pn.filter(x => x.kind === k).length, parts = [n('step') ? `${n('step')} transfer${n('step') > 1 ? 's' : ''}` : '', n('move') ? `${n('move')} Vault move${n('move') > 1 ? 's' : ''}` : '', n('card') ? 'the card payment' : '', n('stmt') ? 'the card statement' : '', n('bill') ? `${n('bill')} bill${n('bill') > 1 ? 's' : ''}` : ''].filter(Boolean); add(pn.some(x => x.late && (x.kind === 'move' || (x.kind === 'bill' && !['bills', 'card'].includes(x.b.account)))) ? 'bad' : 'warn', `To do today in Pay: ${parts.join(', ')}.`, 'pay', 'Open Pay'); } }
+  { const pn = payToDo(); if (pn.length){ const n = k => pn.filter(x => x.kind === k).length, parts = [n('step') ? `${n('step')} transfer${n('step') > 1 ? 's' : ''}` : '', n('move') ? `${n('move')} Vault move${n('move') > 1 ? 's' : ''}` : '', n('card') ? 'the card payment' : '', n('stmt') ? 'the card statement' : '', n('bill') ? `${n('bill')} bill${n('bill') > 1 ? 's' : ''}` : ''].filter(Boolean); add(pn.some(x => x.late && (x.kind === 'move' || (x.kind === 'bill' && !['bills', 'card'].includes(x.b.account)))) ? 'bad' : 'warn', `To do today in Week: ${parts.join(', ')}.`, 'week', 'Open Week'); } }
 }
 function todoRecords({t}, out){   // the monthly backup, a transfer to Brazil with no bill behind it, and last year's report to close
   { const y = yearToClose(); if (y) out.push({st: 'warn', txt: `${y} is over: check its year report and close it for good. Rory is told it’s ready.`, to: 'year'}); }
@@ -7016,7 +7018,7 @@ function todoWeek({t, ws, wsI, fl}, add, out){   // the week: card charges to lo
   const wk = S.weeks[wsI] || {};
   if (fl.configured) add(wk.sent ? 'ok' : 'idle', wk.sent ? `This week’s report went to Rory on ${dshort(pd(wk.sent))}.` : 'Send this week’s report to Rory.', 'week', wk.sent ? '' : 'Report');
 }
-/* ==== Week: transfers, the money check, the report ==== */
+/* ==== Week: what to pay or move today, the transfers, the money check, the report ==== */
 /* ---------- Week ---------- */
 function vWeek(){
   const cur = weekStartOf(today()), ws = S.reportWeek ? pd(S.reportWeek) : cur, isCur = iso(ws) === iso(cur), fl = flow(), wsI = iso(ws), wk = S.weeks[wsI] || {};
@@ -7029,7 +7031,7 @@ function vWeek(){
     <div class="actions"><button class="btn strong" data-act="pdf"${S.busy ? ' disabled' : ''}>${S.busy ? 'Making the PDF…' : 'Download PDF for Rory'}</button></div>
     <details><summary>See the report as Rory sees it</summary><div class="preview mt10">${reportFull(ws, D)}</div></details>
     <details><summary>All the detail, only for you</summary><div class="nest">${reportBackstage(ws, false, D, true)}</div></details></section>`;
-  return `<div class="stack">${head}${transfersPanel(ws)}${checkFormPanel(ws)}${report}</div>`;
+  return `<div class="stack">${head}${isCur && S.canWrite ? payTodayPanel() : ''}${transfersPanel(ws)}${checkFormPanel(ws)}${report}</div>`;
 }
 /* ==== Settings: setup, rules, system health, backup, notifications, History ==== */
 const SETF = [
@@ -7235,7 +7237,7 @@ function selfCheck(){ return once('selfCheck', () => {   // cheap checks on the 
 }); }
 function screenCheck(){   // draws every section, the three Today sheets and both pages of Rory's report (this week and last) off screen, and reports anything broken
   const keep = {tab: S.tab, sub: {...S.sub}, open: S.todayOpen}, bad = [];
-  const list = [['today'], ['week'], ['pay'], ['money', ''], ['plan', ''], ['settings', ''], ...SUBS.money.map(([v]) => ['money', v]), ...SUBS.plan.map(([v]) => ['plan', v]), ...SUBS.settings.filter(([v]) => v !== 'health').map(([v]) => ['settings', v]), ...['plus', 'check', 'log', 'add'].map(v => ['today', null, v])];
+  const list = [['today'], ['week'], ['money', ''], ['plan', ''], ['settings', ''], ...SUBS.money.map(([v]) => ['money', v]), ...SUBS.plan.map(([v]) => ['plan', v]), ...SUBS.settings.filter(([v]) => v !== 'health').map(([v]) => ['settings', v]), ...['plus', 'check', 'log', 'add'].map(v => ['today', null, v])];
   const look = (nm, fn) => { let h = ''; try { h = fn(); } catch (e) { bad.push(`${nm}: ${e.message || e}`); return; }
     const txt = h.replace(/<[^>]+>/g, ' '); for (const w of ['NaN', 'undefined', 'Invalid Date']) if (txt.includes(w)) bad.push(`${nm}: shows “${w}”`); };
   try {
@@ -7405,7 +7407,7 @@ function iosNext(todos){   // the one thing that matters most right now, as the 
   const n = S.canWrite ? payToDo().length : 0, first = todos[0], act = first && first.act && first.btn && S.canWrite;
   let it;
   if (first && first.st === 'bad') it = {icon: 'alert', t: todoParts(first.txt), to: first.to, act};
-  else if (n) it = {icon: 'euro', t: [`${n} thing${n > 1 ? 's' : ''} to confirm in Pay`, payToDo().slice(0, 3).map(x => x.name.replace(/ → .*$/, '').replace(/’s personal$/, '')).join(', ') + (n > 3 ? '…' : '')], to: 'pay', pay: true};
+  else if (n) it = {icon: 'euro', t: [`${n} thing${n > 1 ? 's' : ''} to confirm today`, payToDo().slice(0, 3).map(x => x.name.replace(/ → .*$/, '').replace(/’s personal$/, '')).join(', ') + (n > 3 ? '…' : '')], to: 'week', pay: true};
   else if (first) it = {icon: first.st === 'warn' ? 'alert' : 'bolt', t: todoParts(first.txt), to: first.to, act};
   else return {html: `<div class="ios-go ok"><span class="c">${ico('check')}</span><span class="txt"><b>All done</b><small>Nothing needs you today.</small></span></div>`, used: 0};
   const body = `<span class="c">${ico(it.icon)}</span><span class="txt"><b>${esc(it.t[0])}</b>${it.t[1] ? `<small>${esc(it.t[1])}</small>` : ''}</span>`;
@@ -7418,7 +7420,7 @@ function iosSheet(){
   if (S.tab !== 'today' || !S.todayOpen) return '';
   const open = S.todayOpen, names = {plus: 'Add', check: 'Check a purchase', log: 'Log a purchase', add: 'Add money'};
   const row = (act, v, icon, col, t, sm) => `<button type="button" class="ios-row" data-act="${act}" ${act === 'tab' ? 'data-to' : 'data-v'}="${v}"><span class="ios-chip ${col}">${ico(icon)}</span><span class="txt"><b>${t}</b><small>${sm}</small></span><span class="end">${ico('chev')}</span></button>`;
-  const body = open === 'plus' && S.canWrite ? `<div class="ios-list">${row('todayOpen', 'log', 'plus', 'c-joint', 'Log a purchase', 'One thing, or split a receipt')}${row('todayOpen', 'check', 'shield', 'c-pocket', 'Check a purchase', 'Can we, and does Rory know?')}${row('todayOpen', 'add', 'addin', 'c-bills', 'Add money', 'Cash, a gift, a refund, something sold')}${row('tab', 'pay', 'euro', 'c-personal', 'Pay', payToDo().length ? `${payToDo().length} to confirm` : 'nothing to confirm today')}${row('tab', 'week', 'money', 'c-joint', 'Money check', 'Copy the balances from the bank apps')}</div>` : open === 'check' ? checkPanel() : open === 'log' && S.canWrite ? spendFormPanel() : open === 'add' && S.canWrite ? addPanel() : '';
+  const body = open === 'plus' && S.canWrite ? `<div class="ios-list">${row('todayOpen', 'log', 'plus', 'c-joint', 'Log a purchase', 'One thing, or split a receipt')}${row('todayOpen', 'check', 'shield', 'c-pocket', 'Check a purchase', 'Can we, and does Rory know?')}${row('todayOpen', 'add', 'addin', 'c-bills', 'Add money', 'Cash, a gift, a refund, something sold')}${row('tab', 'week', 'euro', 'c-personal', 'Pay', payToDo().length ? `${payToDo().length} to confirm` : 'nothing to confirm today')}${row('tab', 'week', 'money', 'c-joint', 'Money check', 'Copy the balances from the bank apps')}</div>` : open === 'check' ? checkPanel() : open === 'log' && S.canWrite ? spendFormPanel() : open === 'add' && S.canWrite ? addPanel() : '';
   if (!body) return '';
   const enter = S.sheetEnter ? ' enter' : ''; S.sheetEnter = false;
   return `<div class="ios-sheet${enter}" data-act="sheetBg" role="dialog" aria-modal="true" aria-label="${names[open]}"><div class="sh"><div class="grab"></div><div class="shh"><button type="button" data-act="todayOpen" data-v="">Close</button><b>${names[open]}</b><span></span></div>${body}</div></div>`;
@@ -7440,9 +7442,9 @@ function iosCards(){   // on the iPhone, every table reads as one card per row
     });
   }
 }
-function iosFolds(){   // in Week, Pay and every section: the first card stays open, each of the others is one line (its title and status) that opens in place
+function iosFolds(){   // in Week and every section: the first card with a title stays open, each of the others is one line (its title and status) that opens in place
   const where = `${S.tab}/${S.sub[S.tab] || ''}`, root = document.querySelector('#view > .stack'); if (!root || S.tab === 'today') return;
-  [...root.children].filter(p => p.matches('section.panel')).slice(1).forEach(p => {
+  [...root.children].filter(p => p.matches('section.panel') && p.querySelector(':scope > header h2')).slice(1).forEach(p => {
     const h = p.querySelector(':scope > header'), t = h && h.querySelector('h2'); if (!t) return;
     const key = `fold:${where}:${t.textContent.trim().slice(0, 40)}`, busy = !!p.querySelector('.err'), out = q => [...h.querySelectorAll(q)].find(x => !t.contains(x)), chip = out('.chip'), small = out('.mut, .mono'), open = (S.eOpen || {})[key] ?? busy;
     const d = document.createElement('details'), sm = document.createElement('summary'); d.className = 'fold'; d.dataset.fold = key; d.open = open;
@@ -7453,9 +7455,9 @@ function iosFolds(){   // in Week, Pay and every section: the first card stays o
 }
 function iosScroll(){ const n = document.getElementById('iosnav'); if (!n) return; n.classList.toggle('on', window.scrollY > 56); }
 /* ---------- navigation: 5 places ---------- */
-const NAV = [['today', 'Today'], ['week', 'Week'], ['pay', 'Pay'], ['money', 'Money'], ['plan', 'Plan'], ['settings', 'Settings']];
+const NAV = [['today', 'Today'], ['week', 'Week'], ['money', 'Money'], ['plan', 'Plan'], ['settings', 'Settings']];
 const SUBS = {money: [['balance', 'Balance'], ['bills', 'Bills'], ['energy', 'Electricity'], ['debts', 'Debts'], ['spending', 'Spending'], ['transfers', 'Transfers'], ['year', 'Year']], plan: [['wayout', 'Way out'], ['plan', 'Plan'], ['advisor', 'Advisor'], ['budget', 'Budget'], ['compare', 'Compare'], ['ready', 'Ready']], settings: [['setup', 'Setup'], ['rules', 'Rules'], ['health', 'System'], ['history', 'History']]};
-const ROUTE = {wayout: ['plan', 'wayout'], year: ['money', 'year'], tax: ['money', 'year'], compare: ['plan', 'compare'], ready: ['plan', 'ready'], prep: ['plan', 'ready'], advisor: ['plan', 'advisor'], wishlist: ['plan', 'advisor'], payments: ['pay'], payment: ['pay'], balance: ['money', 'balance'], overview: ['today'], shield: ['today'], report: ['week'], transfers: ['money', 'transfers'], wise: ['money', 'transfers'], budget: ['plan', 'budget'], bills: ['money', 'bills'], review: ['plan', 'budget'], energy: ['money', 'energy'], electricity: ['money', 'energy'], card: ['money', 'debts'], debts: ['money', 'debts'], spending: ['money', 'spending'], history: ['settings', 'history'], setup: ['settings', 'setup'], rules: ['settings', 'rules'], system: ['settings', 'health'], health: ['settings', 'health']};
+const ROUTE = {wayout: ['plan', 'wayout'], year: ['money', 'year'], tax: ['money', 'year'], compare: ['plan', 'compare'], ready: ['plan', 'ready'], prep: ['plan', 'ready'], advisor: ['plan', 'advisor'], wishlist: ['plan', 'advisor'], pay: ['week'], payments: ['week'], payment: ['week'], balance: ['money', 'balance'], overview: ['today'], shield: ['today'], report: ['week'], transfers: ['money', 'transfers'], wise: ['money', 'transfers'], budget: ['plan', 'budget'], bills: ['money', 'bills'], review: ['plan', 'budget'], energy: ['money', 'energy'], electricity: ['money', 'energy'], card: ['money', 'debts'], debts: ['money', 'debts'], spending: ['money', 'spending'], history: ['settings', 'history'], setup: ['settings', 'setup'], rules: ['settings', 'rules'], system: ['settings', 'health'], health: ['settings', 'health']};
 function normTab(){ const r = ROUTE[S.tab]; if (r){ S.tab = r[0]; if (r[1]) S.sub[r[0]] = r[1]; } if (!NAV.some(n => n[0] === S.tab)) S.tab = 'today'; }
 function go(t){ if (t === 'plan'){ S.tab = 'plan'; S.sub.plan = 'plan'; } else { S.tab = t; normTab(); } S.err = ''; render(); window.scrollTo({top: 0}); }
 const HUB = {   // each section's one number and one line, for its tile on the overview (the same numbers the section itself shows)
@@ -7486,7 +7488,7 @@ function hubView(k){   // Money and Plan as tiles, Settings as a list: a tap ope
 function vMoney(){ const k = S.sub.money; return `${!k ? hubView('money') : k === 'debts' ? vCard() : k === 'spending' ? vSpending() : k === 'bills' ? vBills() : k === 'energy' ? vEnergy() : k === 'transfers' ? vTransfersPage() : k === 'year' ? vYear() : vBalance()}`; }
 function vPlanTab(){ const k = S.sub.plan; return `${!k ? hubView('plan') : k === 'wayout' ? vWayOut() : k === 'advisor' ? vAdvisor() : k === 'budget' ? vBudget() : k === 'compare' ? vCompare() : k === 'ready' ? vReady() : vPlan()}`; }
 function vSettings(){ const k = S.sub.settings; return `${!k ? hubView('settings') : k === 'history' ? vHistory() : k === 'rules' ? vRules() : k === 'health' ? vHealth() : `<div class="stack">${vSetup()}${planSettingsPanel()}${S.canWrite ? backupPanel() : ''}${ntfPanel()}</div>`}`; }
-const VIEWS = {today:vTodayIOS, week:vWeek, pay:vPay, money:vMoney, plan:vPlanTab, settings:vSettings};
+const VIEWS = {today:vTodayIOS, week:vWeek, money:vMoney, plan:vPlanTab, settings:vSettings};
 let rq = 0;
 function sched(){ if (rq) return; rq = requestAnimationFrame(() => { rq = 0; render(); }); }
 function render(){
@@ -7500,7 +7502,7 @@ function render(){
   const iosOn = S.canWrite || S.noDb;
   document.documentElement.dataset.look = iosOn ? 'ios' : 'classic';
   keptFresh(); drawing = true;
-  { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) { console.error(e); } nb.innerHTML = [['today', 'Today'], ['week', 'Week'], ['pay', 'Pay'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'pay' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); }
+  { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) { console.error(e); } nb.innerHTML = [['today', 'Today'], ['week', 'Week'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'week' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); }
     const nv = document.getElementById('iosnav'); if (nv) nv.textContent = iosName(); }
   try { html += !S.canWrite && !S.noDb ? vRory() : `${iosTitle()}${VIEWS[S.tab]()}${iosSheet()}`; } catch (e) { console.error(e); html += `<div class="banner">Something went wrong drawing this tab: ${esc(e.message)}</div>`; }
   drawing = false;

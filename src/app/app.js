@@ -40,7 +40,7 @@ function iosNext(todos){   // the one thing that matters most right now, as the 
   const n = S.canWrite ? payToDo().length : 0, first = todos[0], act = first && first.act && first.btn && S.canWrite;
   let it;
   if (first && first.st === 'bad') it = {icon: 'alert', t: todoParts(first.txt), to: first.to, act};
-  else if (n) it = {icon: 'euro', t: [`${n} thing${n > 1 ? 's' : ''} to confirm in Pay`, payToDo().slice(0, 3).map(x => x.name.replace(/ → .*$/, '').replace(/’s personal$/, '')).join(', ') + (n > 3 ? '…' : '')], to: 'pay', pay: true};
+  else if (n) it = {icon: 'euro', t: [`${n} thing${n > 1 ? 's' : ''} to confirm today`, payToDo().slice(0, 3).map(x => x.name.replace(/ → .*$/, '').replace(/’s personal$/, '')).join(', ') + (n > 3 ? '…' : '')], to: 'week', pay: true};
   else if (first) it = {icon: first.st === 'warn' ? 'alert' : 'bolt', t: todoParts(first.txt), to: first.to, act};
   else return {html: `<div class="ios-go ok"><span class="c">${ico('check')}</span><span class="txt"><b>All done</b><small>Nothing needs you today.</small></span></div>`, used: 0};
   const body = `<span class="c">${ico(it.icon)}</span><span class="txt"><b>${esc(it.t[0])}</b>${it.t[1] ? `<small>${esc(it.t[1])}</small>` : ''}</span>`;
@@ -53,7 +53,7 @@ function iosSheet(){
   if (S.tab !== 'today' || !S.todayOpen) return '';
   const open = S.todayOpen, names = {plus: 'Add', check: 'Check a purchase', log: 'Log a purchase', add: 'Add money'};
   const row = (act, v, icon, col, t, sm) => `<button type="button" class="ios-row" data-act="${act}" ${act === 'tab' ? 'data-to' : 'data-v'}="${v}"><span class="ios-chip ${col}">${ico(icon)}</span><span class="txt"><b>${t}</b><small>${sm}</small></span><span class="end">${ico('chev')}</span></button>`;
-  const body = open === 'plus' && S.canWrite ? `<div class="ios-list">${row('todayOpen', 'log', 'plus', 'c-joint', 'Log a purchase', 'One thing, or split a receipt')}${row('todayOpen', 'check', 'shield', 'c-pocket', 'Check a purchase', 'Can we, and does Rory know?')}${row('todayOpen', 'add', 'addin', 'c-bills', 'Add money', 'Cash, a gift, a refund, something sold')}${row('tab', 'pay', 'euro', 'c-personal', 'Pay', payToDo().length ? `${payToDo().length} to confirm` : 'nothing to confirm today')}${row('tab', 'week', 'money', 'c-joint', 'Money check', 'Copy the balances from the bank apps')}</div>` : open === 'check' ? checkPanel() : open === 'log' && S.canWrite ? spendFormPanel() : open === 'add' && S.canWrite ? addPanel() : '';
+  const body = open === 'plus' && S.canWrite ? `<div class="ios-list">${row('todayOpen', 'log', 'plus', 'c-joint', 'Log a purchase', 'One thing, or split a receipt')}${row('todayOpen', 'check', 'shield', 'c-pocket', 'Check a purchase', 'Can we, and does Rory know?')}${row('todayOpen', 'add', 'addin', 'c-bills', 'Add money', 'Cash, a gift, a refund, something sold')}${row('tab', 'week', 'euro', 'c-personal', 'Pay', payToDo().length ? `${payToDo().length} to confirm` : 'nothing to confirm today')}${row('tab', 'week', 'money', 'c-joint', 'Money check', 'Copy the balances from the bank apps')}</div>` : open === 'check' ? checkPanel() : open === 'log' && S.canWrite ? spendFormPanel() : open === 'add' && S.canWrite ? addPanel() : '';
   if (!body) return '';
   const enter = S.sheetEnter ? ' enter' : ''; S.sheetEnter = false;
   return `<div class="ios-sheet${enter}" data-act="sheetBg" role="dialog" aria-modal="true" aria-label="${names[open]}"><div class="sh"><div class="grab"></div><div class="shh"><button type="button" data-act="todayOpen" data-v="">Close</button><b>${names[open]}</b><span></span></div>${body}</div></div>`;
@@ -75,9 +75,9 @@ function iosCards(){   // on the iPhone, every table reads as one card per row
     });
   }
 }
-function iosFolds(){   // in Week, Pay and every section: the first card stays open, each of the others is one line (its title and status) that opens in place
+function iosFolds(){   // in Week and every section: the first card with a title stays open, each of the others is one line (its title and status) that opens in place
   const where = `${S.tab}/${S.sub[S.tab] || ''}`, root = document.querySelector('#view > .stack'); if (!root || S.tab === 'today') return;
-  [...root.children].filter(p => p.matches('section.panel')).slice(1).forEach(p => {
+  [...root.children].filter(p => p.matches('section.panel') && p.querySelector(':scope > header h2')).slice(1).forEach(p => {
     const h = p.querySelector(':scope > header'), t = h && h.querySelector('h2'); if (!t) return;
     const key = `fold:${where}:${t.textContent.trim().slice(0, 40)}`, busy = !!p.querySelector('.err'), out = q => [...h.querySelectorAll(q)].find(x => !t.contains(x)), chip = out('.chip'), small = out('.mut, .mono'), open = (S.eOpen || {})[key] ?? busy;
     const d = document.createElement('details'), sm = document.createElement('summary'); d.className = 'fold'; d.dataset.fold = key; d.open = open;
@@ -88,9 +88,9 @@ function iosFolds(){   // in Week, Pay and every section: the first card stays o
 }
 function iosScroll(){ const n = document.getElementById('iosnav'); if (!n) return; n.classList.toggle('on', window.scrollY > 56); }
 /* ---------- navigation: 5 places ---------- */
-const NAV = [['today', 'Today'], ['week', 'Week'], ['pay', 'Pay'], ['money', 'Money'], ['plan', 'Plan'], ['settings', 'Settings']];
+const NAV = [['today', 'Today'], ['week', 'Week'], ['money', 'Money'], ['plan', 'Plan'], ['settings', 'Settings']];
 const SUBS = {money: [['balance', 'Balance'], ['bills', 'Bills'], ['energy', 'Electricity'], ['debts', 'Debts'], ['spending', 'Spending'], ['transfers', 'Transfers'], ['year', 'Year']], plan: [['wayout', 'Way out'], ['plan', 'Plan'], ['advisor', 'Advisor'], ['budget', 'Budget'], ['compare', 'Compare'], ['ready', 'Ready']], settings: [['setup', 'Setup'], ['rules', 'Rules'], ['health', 'System'], ['history', 'History']]};
-const ROUTE = {wayout: ['plan', 'wayout'], year: ['money', 'year'], tax: ['money', 'year'], compare: ['plan', 'compare'], ready: ['plan', 'ready'], prep: ['plan', 'ready'], advisor: ['plan', 'advisor'], wishlist: ['plan', 'advisor'], payments: ['pay'], payment: ['pay'], balance: ['money', 'balance'], overview: ['today'], shield: ['today'], report: ['week'], transfers: ['money', 'transfers'], wise: ['money', 'transfers'], budget: ['plan', 'budget'], bills: ['money', 'bills'], review: ['plan', 'budget'], energy: ['money', 'energy'], electricity: ['money', 'energy'], card: ['money', 'debts'], debts: ['money', 'debts'], spending: ['money', 'spending'], history: ['settings', 'history'], setup: ['settings', 'setup'], rules: ['settings', 'rules'], system: ['settings', 'health'], health: ['settings', 'health']};
+const ROUTE = {wayout: ['plan', 'wayout'], year: ['money', 'year'], tax: ['money', 'year'], compare: ['plan', 'compare'], ready: ['plan', 'ready'], prep: ['plan', 'ready'], advisor: ['plan', 'advisor'], wishlist: ['plan', 'advisor'], pay: ['week'], payments: ['week'], payment: ['week'], balance: ['money', 'balance'], overview: ['today'], shield: ['today'], report: ['week'], transfers: ['money', 'transfers'], wise: ['money', 'transfers'], budget: ['plan', 'budget'], bills: ['money', 'bills'], review: ['plan', 'budget'], energy: ['money', 'energy'], electricity: ['money', 'energy'], card: ['money', 'debts'], debts: ['money', 'debts'], spending: ['money', 'spending'], history: ['settings', 'history'], setup: ['settings', 'setup'], rules: ['settings', 'rules'], system: ['settings', 'health'], health: ['settings', 'health']};
 function normTab(){ const r = ROUTE[S.tab]; if (r){ S.tab = r[0]; if (r[1]) S.sub[r[0]] = r[1]; } if (!NAV.some(n => n[0] === S.tab)) S.tab = 'today'; }
 function go(t){ if (t === 'plan'){ S.tab = 'plan'; S.sub.plan = 'plan'; } else { S.tab = t; normTab(); } S.err = ''; render(); window.scrollTo({top: 0}); }
 const HUB = {   // each section's one number and one line, for its tile on the overview (the same numbers the section itself shows)
@@ -121,7 +121,7 @@ function hubView(k){   // Money and Plan as tiles, Settings as a list: a tap ope
 function vMoney(){ const k = S.sub.money; return `${!k ? hubView('money') : k === 'debts' ? vCard() : k === 'spending' ? vSpending() : k === 'bills' ? vBills() : k === 'energy' ? vEnergy() : k === 'transfers' ? vTransfersPage() : k === 'year' ? vYear() : vBalance()}`; }
 function vPlanTab(){ const k = S.sub.plan; return `${!k ? hubView('plan') : k === 'wayout' ? vWayOut() : k === 'advisor' ? vAdvisor() : k === 'budget' ? vBudget() : k === 'compare' ? vCompare() : k === 'ready' ? vReady() : vPlan()}`; }
 function vSettings(){ const k = S.sub.settings; return `${!k ? hubView('settings') : k === 'history' ? vHistory() : k === 'rules' ? vRules() : k === 'health' ? vHealth() : `<div class="stack">${vSetup()}${planSettingsPanel()}${S.canWrite ? backupPanel() : ''}${ntfPanel()}</div>`}`; }
-const VIEWS = {today:vTodayIOS, week:vWeek, pay:vPay, money:vMoney, plan:vPlanTab, settings:vSettings};
+const VIEWS = {today:vTodayIOS, week:vWeek, money:vMoney, plan:vPlanTab, settings:vSettings};
 let rq = 0;
 function sched(){ if (rq) return; rq = requestAnimationFrame(() => { rq = 0; render(); }); }
 function render(){
@@ -135,7 +135,7 @@ function render(){
   const iosOn = S.canWrite || S.noDb;
   document.documentElement.dataset.look = iosOn ? 'ios' : 'classic';
   keptFresh(); drawing = true;
-  { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) { console.error(e); } nb.innerHTML = [['today', 'Today'], ['week', 'Week'], ['pay', 'Pay'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'pay' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); }
+  { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) { console.error(e); } nb.innerHTML = [['today', 'Today'], ['week', 'Week'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'week' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); }
     const nv = document.getElementById('iosnav'); if (nv) nv.textContent = iosName(); }
   try { html += !S.canWrite && !S.noDb ? vRory() : `${iosTitle()}${VIEWS[S.tab]()}${iosSheet()}`; } catch (e) { console.error(e); html += `<div class="banner">Something went wrong drawing this tab: ${esc(e.message)}</div>`; }
   drawing = false;

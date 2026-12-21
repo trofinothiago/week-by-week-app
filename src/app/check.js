@@ -55,7 +55,7 @@ function checkFormPanel(ws){
     ${enOn() && has((S.f.chk || {}).kwh) ? (() => { const cd = pd((S.f.chk || {}).date) || today(), lm = addDays(enMonthStart(cd), -1); return `<div class="fld"><span class="label">Which month does the app show?</span>${seg('chk', 'kwhMonth', [['this', enMonth(cd)], ['last', enMonth(lm)]])}</div>`; })() : ''}
     ${typed ? `<p>Net position: <b class="mono">${money(checkNet(has(f.card) ? {...f, card: cardOwedFrom('chk', 'card').owed} : f))}</b> <span class="mut">(everything in the accounts minus what the card owes)</span></p>` : ''}
     ${formEnd(S.errAt === 'chk', 'chkSave', ck ? 'Save another check' : 'Save money check')}` : '';
-  return `<section class="panel"><header><h2><span class="stepn">2</span> Money check</h2>${ck ? `<span class="chip ok">✓ Done ${dshort(pd(ck.date))}</span>` : '<span class="chip idle">Not done yet</span>'}</header>${form}${unexplainedForm()}${checksList()}</section>${vRecon()}`;
+  return `<section class="panel"><header><h2><span class="stepn">2</span> Money check</h2>${ck ? `<span class="chip ok">✓ Done ${dshort(pd(ck.date))}</span>` : '<span class="chip idle">Not done yet</span>'}</header>${form}${unexplainedForm()}${checksList()}${vRecon()}</section>`;
 }
 /* ---------- does the money add up? (money check reconciliation) ---------- */
 const CHK_KEYS = ['joint', 'bills', 'vaults', 'ef', 'aib', 'card'];
@@ -133,14 +133,14 @@ function recHTML(r, opts = {}){
 }
 function vRecon(){
   const r = latestRec(), cs = sortedChecks(), last = cs[cs.length - 1];
-  const head = `<section class="panel"><header><h2>Does the money add up?</h2><span class="mut fs85">The last two checks against what was logged</span></header>`;
-  if (!r) return `${head}<p class="mut">${last && !chkComplete(last) ? 'The last money check has empty boxes. Fill every box, including the emergency fund if you have one, so the system can check that every euro is accounted for.' : 'From the second complete money check on, the system works out what the accounts should hold and compares it with what they really hold. If money left without being logged, it shows here and in Rory’s report.'}</p></section>`;
+  const head = `<h3>Does the money add up?</h3><p class="mut fs85">The last two checks against what was logged.</p>`;
+  if (!r) return `${head}<p class="mut">${last && !chkComplete(last) ? 'The last money check has empty boxes. Fill every box, including the emergency fund if you have one, so the system can check that every euro is accounted for.' : 'From the second complete money check on, the system works out what the accounts should hold and compares it with what they really hold. If money left without being logged, it shows here and in Rory’s report.'}</p>`;
   const f = (S.f.gap || {})[r.c1.id] ?? '';
   const act = !r.ok && S.canWrite ? `<div class="actions">${r.gap < 0 ? `<button class="btn strong" data-act="gapLog" data-id="${esc(r.c1.id)}">It was a purchase: log ${money(-r.gap)}</button><button class="btn" data-act="gapUnk" data-id="${esc(r.c1.id)}">Log it as unexplained</button>` : ''}</div>
     <div class="fld"><label for="f_gap_${esc(r.c1.id)}">${r.note ? 'Change the explanation' : 'Or explain it'} <small>Rory sees this next to the difference in the report</small></label><textarea id="f_gap_${esc(r.c1.id)}" data-f="gap.${esc(r.c1.id)}" placeholder="The electricity bill was €12 more than usual.">${esc(f || r.note)}</textarea></div>
     <div class="actions"><button class="btn" data-act="gapNote" data-id="${esc(r.c1.id)}">Save explanation</button></div>` : '';
   return `${head}${recHTML(r, {rows: true})}${act}
-    <details><summary>How it’s counted</summary><p class="mut fs85">Counted as money in: each payday’s transfer to the Joint account, refunds, money moved in from outside and the savings interest (estimated). Counted as money out: bills, loans, Klarna, Wise transfers, card interest (the real amount from the statement once it’s typed in Money → Debts, an estimate until then; counted the day after the statement date, when AIB adds it), every purchase logged from the Joint account or the card, and money moved to a personal account. Moves between our own accounts don’t count. Differences under ${money(r.tol)} are ignored.</p></details></section>`;
+    <details><summary>How it’s counted</summary><p class="mut fs85">Counted as money in: each payday’s transfer to the Joint account, refunds, money moved in from outside and the savings interest (estimated). Counted as money out: bills, loans, Klarna, Wise transfers, card interest (the real amount from the statement once it’s typed in Money → Debts, an estimate until then; counted the day after the statement date, when AIB adds it), every purchase logged from the Joint account or the card, and money moved to a personal account. Moves between our own accounts don’t count. Differences under ${money(r.tol)} are ignored.</p></details>`;
 }
 async function gapAction(a, b){
   const r = recFor(b.dataset.id); if (!r) return;

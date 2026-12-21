@@ -168,7 +168,20 @@ function vSpending(){
     ${whoHtml((S.f.view?.who || 'week') === 'month' ? monthList : thisWeek, {empty: 'Nothing logged yet.'})}</section>`;
   const mc = monthCompare(monthStart(today()));
   const catHtml = `<section class="panel"><header><h2>Spending by category</h2><span class="mut fs85">Days 1–${mc.upto} of each month</span></header>${catPairs(mc.cur, mc.prev)}</section>`;
-  return `<div class="stack">${form}${catHtml}${whoPanel}${sumHtml}${listHtml}</div>`;
+  return `<div class="stack">${form}${catHtml}${weekAvgPanel()}${whoPanel}${sumHtml}${listHtml}</div>`;
+}
+function weekAvgPanel(){   // our weekly averages: purchases, bills and the card a week, and purchases by category (in Pay until 21 Dec 2026)
+  const C = RC_LIVE;
+  const A = weekAvgs(), cur = A.hist[A.hist.length - 1] || {spend: 0, bills: 0, card: 0}, vs = (now, avg) => A.partial ? '' : avg > 0 ? `<span class="${now > avg * 1.1 ? 'neg' : now < avg * .9 ? 'pos' : 'mut'}">${now > avg ? '▲' : '▼'} ${money(Math.abs(now - avg)).replace('.00', '')} vs average</span>` : '<span class="mut">no average yet</span>';
+  const avgPanel = `<section class="panel"><header><h2>Our weekly averages</h2><span class="mut fs85">${A.partial ? 'From this week only. Averages settle after a few weeks.' : `Average of the last ${A.n} full week${A.n === 1 ? '' : 's'}`}</span></header>
+    <div class="gtiles three">
+      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s1}"></i>Purchases</span><b>${money(A.spend).replace('.00', '')}</b><small>a week · this week ${money(cur.spend).replace('.00', '')} ${vs(cur.spend, A.spend)}</small></div>
+      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s2}"></i>Bills and debts</span><b>${money(A.bills).replace('.00', '')}</b><small>a week · this week ${money(cur.bills).replace('.00', '')}</small></div>
+      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s3}"></i>Card payments</span><b>${money(A.card).replace('.00', '')}</b><small>a week · plan ${money(woCardFor(weekStartOf(today()))).replace('.00', '')}</small></div></div>
+    ${A.hist.length >= 2 ? `<div class="chartwrap">${weekColsSVG(A.hist, C)}</div>
+    <div class="ckey"><span><i class="sw" style="background:${C.s1}"></i>Purchases</span><span><i class="sw" style="background:${C.s2}"></i>Bills and debts</span><span><i class="sw" style="background:${C.s3}"></i>Card payments</span><span class="mut">Faded: this week so far</span></div>` : ''}
+    <h3>Purchases per week, by category</h3>${hbarsHTML(Object.entries(A.cats).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => ({label: k, v, c: C.s1})), {empty: 'No purchases yet.'})}</section>`;
+  return avgPanel;
 }
 /* ---------- check a purchase before buying it ---------- */
 function checkVerdict(){

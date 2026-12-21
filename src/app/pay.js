@@ -230,27 +230,16 @@ function loggedThisWeek(){
   rows.sort((x, y) => x.d.localeCompare(y.d));
   return `<h3>Done this week</h3><div class="paidlist">${rows.map(r => `<div><span>✓</span><span>${esc(r.n)}<small>${esc(dshort(pd(r.d)))}${r.s ? ` · ${esc(r.s)}` : ''}</small></span><span class="mono">${money(r.a)}</span><span>${r.undo}</span></div>`).join('')}</div>`;
 }
-function vPay(){
-  const t = today(), C = RC_LIVE, all = payNow(), todo = all.filter(x => !x.logged), nx = payNext();
+function payTodayPanel(){   // what to pay or move today, each thing on its day (the Pay tab until 21 Dec 2026, now on top of Week)
+  const t = today(), all = payNow(), todo = all.filter(x => !x.logged), nx = payNext();
   const extraOpen = S.payOpen === 'extra';
   const extra = S.canWrite ? `<details class="payextra"${extraOpen || S.payOpen === 'early' ? ' open' : ''}><summary>Paid something that isn’t listed here?</summary>
       ${[['payOpen" data-k="extra', 'Extra payment to the card'], ['todayOpen" data-v="log', 'It was a purchase'], ['goMove', 'I moved money between accounts'], ['payOpen" data-k="early', 'A bill, paid early']].map(([act, l]) => `<button type="button" class="ios-row bare" data-act="${act}"><span class="txt">${l}</span><span class="end">${ico('chev')}</span></button>`).join('')}${S.payOpen === 'early' ? payEarlyForm() : ''}
       ${extraOpen ? `<div class="payform"><div class="form">${field('pay', 'amount', 'Extra payment to the card (€)', {money: true, ph: '400'})}${field('pay', 'date', 'Date', {type: 'date'})}${field('pay', 'note', 'What was it', {ph: 'Money from a sale'})}</div>${errLine(!String(S.errAt || '').startsWith('pp'))}<div class="actions"><button class="btn strong" data-act="cardPay" data-type="payment">Log extra payment</button></div></div>` : ''}</details>` : '';
-  const A = weekAvgs(), cur = A.hist[A.hist.length - 1] || {spend: 0, bills: 0, card: 0}, vs = (now, avg) => A.partial ? '' : avg > 0 ? `<span class="${now > avg * 1.1 ? 'neg' : now < avg * .9 ? 'pos' : 'mut'}">${now > avg ? '▲' : '▼'} ${money(Math.abs(now - avg)).replace('.00', '')} vs average</span>` : '<span class="mut">no average yet</span>';
-  const avgPanel = `<section class="panel"><header><h2>Our weekly averages</h2><span class="mut fs85">${A.partial ? 'From this week only. Averages settle after a few weeks.' : `Average of the last ${A.n} full week${A.n === 1 ? '' : 's'}`}</span></header>
-    <div class="gtiles three">
-      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s1}"></i>Purchases</span><b>${money(A.spend).replace('.00', '')}</b><small>a week · this week ${money(cur.spend).replace('.00', '')} ${vs(cur.spend, A.spend)}</small></div>
-      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s2}"></i>Bills and debts</span><b>${money(A.bills).replace('.00', '')}</b><small>a week · this week ${money(cur.bills).replace('.00', '')}</small></div>
-      <div class="gt"><span class="label"><i class="sw sq" style="background:${C.s3}"></i>Card payments</span><b>${money(A.card).replace('.00', '')}</b><small>a week · plan ${money(woCardFor(weekStartOf(today()))).replace('.00', '')}</small></div></div>
-    ${A.hist.length >= 2 ? `<div class="chartwrap">${weekColsSVG(A.hist, C)}</div>
-    <div class="ckey"><span><i class="sw" style="background:${C.s1}"></i>Purchases</span><span><i class="sw" style="background:${C.s2}"></i>Bills and debts</span><span><i class="sw" style="background:${C.s3}"></i>Card payments</span><span class="mut">Faded: this week so far</span></div>` : ''}
-    <h3>Purchases per week, by category</h3>${hbarsHTML(Object.entries(A.cats).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => ({label: k, v, c: C.s1})), {empty: 'No purchases yet.'})}</section>`;
   const nextLine = nx.length ? `<p class="mut paynext">Next: ${nx.map(x => esc(x.name)).join(', ')} · ${dayDiff(t, nx[0].on) === 1 ? 'tomorrow' : `${fWD.format(nx[0].on)} ${dshort(nx[0].on)}`}</p>` : '';
-  return `<div class="stack">
-    <section class="panel"><header><h2>To do today</h2><span class="mut fs85">Each thing shows on its day</span></header>
+  return `<section class="panel"><header><h2>To do today</h2><span class="mut fs85">Each thing shows on its day</span></header>
       ${todo.length ? `<div class="paylist">${todo.map(payRow).join('')}</div>` : `<div class="payclear"><b>✓ Nothing to pay or move today.</b></div>`}
       ${nextLine}
       ${loggedThisWeek()}
-      ${extra}</section>
-    ${avgPanel}</div>`;
+      ${extra}</section>`;
 }

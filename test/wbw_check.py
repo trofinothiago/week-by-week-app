@@ -36,7 +36,7 @@ results, notes = [], {}
 def check(name, ok, info=''):
     results.append({'name': name, 'ok': bool(ok), 'info': str(info)[:400]}); print(('PASS ' if ok else 'FAIL ') + name + (f'  [{str(info)[:200]}]' if info != '' else ''), flush=True)
 
-TABS = [('today', None), ('week', None), ('pay', None)] + [('money', x) for x in ['', 'balance', 'bills', 'energy', 'debts', 'spending', 'transfers', 'year']] + \
+TABS = [('today', None), ('week', None)] + [('money', x) for x in ['', 'balance', 'bills', 'energy', 'debts', 'spending', 'transfers', 'year']] + \
        [('plan', x) for x in ['', 'wayout', 'plan', 'advisor', 'budget', 'compare', 'ready']] + [('settings', x) for x in ['', 'setup', 'rules', 'health', 'history']]
 # phone fit: nothing past the edge, squeezed into a narrow column, or drawn on top of other text
 PROBE = r"""() => {
@@ -223,8 +223,9 @@ with sync_playwright() as p:
     wk = ev("() => { const p = document.querySelector('#view .preview'), d = p && p.closest('details'); return {steps: [...document.querySelectorAll('#view .fold > summary')].map(x => x.querySelector('.chip') ? x.innerText : '').join(' '), folded: !!d && !d.open, old: /The Joint account this week|Monday morning/.test(document.getElementById('view').innerText), screens: document.documentElement.scrollHeight / window.innerHeight}; }")
     check('Week (cleaner): the three steps show at the top, each on its line with its state, Rory’s report is folded behind one tap, the old Joint-only box is gone', all(x in wk['steps'].lower() for x in ['transfers', 'money check', 'report for rory']) and wk['folded'] and not wk['old'], wk)
     ev("() => { document.querySelector('#view .preview').closest('details').open = true; }"); check('Week: the folded report opens and draws', 'What we owe' in view() and not any(s in view() for s in BAD))
-    tw = ev("() => { const p = [...document.querySelectorAll('#view .panel')].find(x => /Transfers/.test(x.querySelector('h2')?.innerText || '')), d = p && p.querySelector('details'); return {folded: !!d && !d.open && !!d.querySelector('[data-act=wkToggle]'), pay: !!p?.querySelector('[data-act=tab][data-to=pay]')}; }")
-    check('Week: the transfer list is folded (Pay confirms them on their day), with a button to Pay', tw['folded'] and tw['pay'], tw)
+    tw = ev("""() => { const ps = [...document.querySelectorAll('#view .panel')], p = ps.find(x => /Transfers/.test(x.querySelector('h2')?.innerText || '')), d = p && p.querySelector('details'), td = ps.find(x => x.querySelector('h2')?.innerText === 'To do today');
+      const nav = [...document.querySelectorAll('#iostabs button[data-to]')].map(b => b.dataset.to); S.tab = 'pay'; render(); const routed = S.tab === 'week'; return {folded: !!d && !d.open && !!d.querySelector('[data-act=wkToggle]'), today: !!td && !td.closest('details.fold'), nav, routed}; }""")
+    check('Week: what to pay or move today is the first card, open; the transfer list is folded (each is confirmed on its day); Pay is no longer a tab, and its old address opens Week', tw['folded'] and tw['today'] and 'pay' not in tw['nav'] and tw['routed'], tw)
     sy = ev(r"""() => { const keep = S.health; S.health = {...(keep || {}), at: '2026-11-09T07:45:00Z', tests: '150 of 150 checks passed', checks: [{st: 'ok', area: 'Pay', t: 'kit row'}], fixes: [{t: 'kit fix'}],
         suggestions: [{id: 'a', title: 'Kit idea one', status: 'proposed'}, {id: 'b', title: 'Kit idea built', status: 'built'}, {id: 'c', title: 'Kit idea three', status: 'proposed'}]};
       S.tab = 'settings'; S.sub.settings = 'health'; render(); const v = document.getElementById('view'), t = v.innerText, ds = [...v.querySelectorAll('details')];
@@ -574,7 +575,7 @@ with sync_playwright() as p:
           out.todayClosed = [...V.querySelectorAll('.ios-list.folds > details')].length >= 2 && [...V.querySelectorAll('.ios-list.folds > details')].every(d => !d.open); out.h = Math.round(V.getBoundingClientRect().height);
           const todos = todoList(), used = iosNext(todos).used; const flat = s => s.toLowerCase().replace(/[^\\p{L}\\p{N}€.%]/gu, ''); S.todoAll = true; render(); const txt = flat(V.textContent); out.lost = todos.slice(used).filter(x => !txt.includes(flat(x.txt))).length; S.todoAll = false;   // a line is drawn in two parts, what to do and its detail: every word and figure is still there
           out.hubs = {}; for (const k of ['money', 'plan', 'settings']){ S.tab = k; S.sub[k] = ''; render(); const b = [...V.querySelectorAll('[data-act=sub]')]; out.hubs[k] = b.length === SUBS[k].length && b.every(x => vis(x) && !/—|NaN|undefined/.test(x.innerText)) && !V.querySelector('.ios-back'); }
-          out.bad = []; for (const [tab, sub] of [['week'], ['pay'], ...['money', 'plan', 'settings'].flatMap(k => SUBS[k].map(x => [k, x[0]]))]){
+          out.bad = []; for (const [tab, sub] of [['week'], ...['money', 'plan', 'settings'].flatMap(k => SUBS[k].map(x => [k, x[0]]))]){
             S.tab = tab; if (sub) S.sub[tab] = sub; S.eOpen = {}; render();
             const f = [...V.querySelectorAll('.fold')], root = V.querySelector('.stack'), direct = [...root.children].filter(x => x.matches('section.panel') && x.querySelector(':scope > header > h2'));
             if (f.some(d => d.open) || direct.length > 1 || f.some(d => !d.querySelector('summary b').textContent.trim()) || (sub && !V.querySelector('.ios-back'))) out.bad.push(`${tab}/${sub || ''}`); }
@@ -638,7 +639,7 @@ with sync_playwright() as p:
         check('Layout: a tile opens its section, an opened line stays open after the screen is drawn again, and the way back returns to the overview', f and g['open'] and g['back'], g)
         ev("() => document.querySelector('.iostabs .fab').click()"); w(200)
         p = ev("() => { const s = document.querySelector('.ios-sheet'); return s ? [...s.querySelectorAll('.ios-row')].map(x => (x.dataset.v || x.dataset.to)) : null; }")
-        check('Layout: the + opens Log a purchase, Check a purchase, Add money, Pay and Money check', p == ['log', 'check', 'add', 'pay', 'week'], p)
+        check('Layout: the + opens Log a purchase, Check a purchase, Add money, Pay (in Week) and Money check (in Week)', p == ['log', 'check', 'add', 'week', 'week'], p)
         o = ev("() => { const out = []; for (const v of ['log', 'check', 'add']){ S.tab = 'today'; S.todayOpen = 'plus'; render(); document.querySelector(`.ios-sheet [data-v=${v}]`).click(); out.push(S.todayOpen === v && !!document.querySelector('.ios-sheet input')); } S.todayOpen = ''; render(); return out; }")
         check('Layout: each of them opens its form', all(o), o)
         ev("() => { window.__closed = false; S.eOpen = {}; }")

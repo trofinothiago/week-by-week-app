@@ -202,7 +202,7 @@ function selfCheck(){ return once('selfCheck', () => {   // cheap checks on the 
 }); }
 function screenCheck(){   // draws every section, the three Today sheets and both pages of Rory's report (this week and last) off screen, and reports anything broken
   const keep = {tab: S.tab, sub: {...S.sub}, open: S.todayOpen}, bad = [];
-  const list = [['today'], ['week'], ['pay'], ['money', ''], ['plan', ''], ['settings', ''], ...SUBS.money.map(([v]) => ['money', v]), ...SUBS.plan.map(([v]) => ['plan', v]), ...SUBS.settings.filter(([v]) => v !== 'health').map(([v]) => ['settings', v]), ...['plus', 'check', 'log', 'add'].map(v => ['today', null, v])];
+  const list = [['today'], ['week'], ['money', ''], ['plan', ''], ['settings', ''], ...SUBS.money.map(([v]) => ['money', v]), ...SUBS.plan.map(([v]) => ['plan', v]), ...SUBS.settings.filter(([v]) => v !== 'health').map(([v]) => ['settings', v]), ...['plus', 'check', 'log', 'add'].map(v => ['today', null, v])];
   const look = (nm, fn) => { let h = ''; try { h = fn(); } catch (e) { bad.push(`${nm}: ${e.message || e}`); return; }
     const txt = h.replace(/<[^>]+>/g, ' '); for (const w of ['NaN', 'undefined', 'Invalid Date']) if (txt.includes(w)) bad.push(`${nm}: shows “${w}”`); };
   try {
