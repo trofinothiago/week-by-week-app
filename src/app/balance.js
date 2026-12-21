@@ -139,7 +139,14 @@ function vBalance(){
   const ss = sharedSeries(), last = ss.future[ss.future.length - 1];
   const past = balPast(six, C, ss, B, last);
   const longForm = balLong();
-  return `<div class="stack">${head}${month}${past}${longForm}</div>`;
+  return `<div class="stack">${head}${headingPanel()}${month}${past}${longForm}</div>`;
+}
+function headingPanel(){   // where we're heading (on Today until 21 Dec 2026): the trend of what's ours, the card and all debts; at most 2 lines sinking us and 2 working
+  const sig = signals(), L = trendLight(trendData(), sig), T = trendLines(sig), [state, head] = L.head.split(': ');
+  const line = (cls, mark, x) => `<span class="tline ${cls}"><b class="inl">${mark}</b> ${esc(x.t)}${x.cost ? `<small>${esc(x.cost)}</small>` : ''}</span>`;
+  return `<section class="panel"><header><h2>Where we’re heading</h2><span class="mut fs85">${esc(capital(head || state))}</span></header>
+    <div class="ios-row bare"><span class="tlight ${L.st}" role="img" aria-label="${esc(L.head)}"><i class="r"></i><i class="a"></i><i class="g"></i></span><span class="txt"><b>${esc(capital(head || state))}</b>${L.why ? `<small>${head ? `${esc(state)}. ` : ''}${esc(L.why.replace(/([▲▼]) /g, '$1\u00a0'))}</small>` : ''}</span></div>
+    <div class="stack g10">${T.bad.map(x => line('bad', '✕', x)).join('')}${T.good.map(x => line('ok', '✓', x)).join('')}</div></section>`;
 }
 async function asSave(){
   const f = S.f.as || {}; S.errAt = 'as';

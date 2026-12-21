@@ -630,7 +630,6 @@ a.ios-row{text-decoration:none}
 .ios-day b{font:500 1.2rem var(--f-display)}
 .ios-pill{display:inline-block;border-radius:999px;padding:3px 10px;font:600 .78rem var(--f-body)}
 .ios-pill.bad{background:var(--bad-t);color:var(--bad)} .ios-pill.warn{background:var(--warn-t);color:var(--warn)} .ios-pill.ok{background:var(--ok-t);color:var(--ok)}
-.ios-quote{color:var(--muted);font-style:italic}
 .ios-more{border:0;background:none;color:var(--accent);font:500 var(--fs-text) var(--f-body);padding:0;min-height:44px;cursor:pointer;justify-self:start}
 /* the layout of 18 Dec 2026: one big number, one solid button, and lists whose rows open */
 .ios-back{display:inline-flex;align-items:center;gap:2px;border:0;background:none;color:var(--accent);font:500 1.05rem var(--f-body);padding:calc(10px + env(safe-area-inset-top,0px)) 12px 0 0;min-height:44px;cursor:pointer}
@@ -642,7 +641,7 @@ a.ios-row{text-decoration:none}
 .ios-hero .hn > small{font-size:var(--fs-text)}.ios-hero .hn > small:first-child{font-weight:600}
 .ios-hero .hn > b{font:700 var(--fs-hero)/1.05 var(--f-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .ios-hero .hs{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:var(--col);border-top:.5px solid var(--rule);padding-top:var(--pad)}
-.ios-hero .hs b{font:700 var(--fs-head) var(--f-display);font-variant-numeric:tabular-nums}
+.ios-hero .hs button > b{font:700 var(--fs-head) var(--f-display);font-variant-numeric:tabular-nums}
 .ios-go{display:flex;align-items:center;gap:var(--col);width:100%;border:0;border-radius:var(--r);background:var(--accent);color:#fff;padding:14px var(--pad);min-height:64px;text-align:left;font:inherit;cursor:pointer}
 .ios-go.ok{background:var(--ok-t);color:var(--ok);cursor:default}
 .ios-go .c{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,currentColor 18%,transparent)}
@@ -2359,30 +2358,6 @@ function streak(){
   return {days: Math.max(0, dayDiff(pd(start), today())), since: start, fromSlip: !!last};
 }
 const keptByNo = () => S.wishlist.filter(w => w.status === 'dropped').reduce((a, w) => a + num(w.price), 0);
-/* ---------- shield messages ---------- */
-function shieldMessages(){
-  const cs = cardState(), pr = project(0), sk = streak(), ws = weekStartOf(today());
-  const cw = num(st().cardWeekly);
-  const m = [
-    ['Before you click buy, tell Rory first. If you can’t say it out loud, you already know the answer.'],
-    flow().configured ? [essentialsKnown() ? `The Joint account has ${money(Math.max(0, freeLeft(ws)))} of free money left this week. That is the whole budget for wants. Everything else is Rory’s peace of mind.` : `The Joint account has ${money(Math.max(0, freeLeft(ws)))} this week, and the shop, cigarettes and drinks come out of it first. Wants wait until the system knows what those really cost.`] : null,
-    cs && cw > 0 && cs.bal > 0 ? [`The card owes ${money(cs.bal)}. Every €10 of wants on it adds about ${Math.max(1, Math.round(10 / cw * 7))} day${Math.round(10 / cw * 7) === 1 ? '' : 's'} of debt.`] : null,
-    ['The game will still exist next month. Rory’s trust is harder to get back than any game.'],
-    [`Wants wait ${num(st().coolHours) || 48} hours on the wishlist. If you still want it after that, and the free money covers it, you buy it with Rory knowing.`],
-    pr && pr.payoff ? [`Nothing you can buy tonight will feel as good as the day the card reaches €0. Target: ${dlong(pr.payoff)}.`] : null,
-    ['Rory said there won’t be another chance. That is why this system doesn’t rely on willpower. Use “Check a purchase” on Today every time.'],
-    ['Stressed, bored, or low? That is when buying feels urgent. Close the store and write what you feel in the spending note instead.'],
-    ['The goal this week is a report with nothing to explain.'],
-    sk && sk.days > 0 ? [`${sk.days} day${sk.days === 1 ? '' : 's'} without a hidden or impulse purchase. Protect the streak.`] : null,
-    ['Reservations and pre-orders are purchases. “I’ll decide later” is how money leaves without anyone deciding.'],
-    ['Games you haven’t played and books you haven’t read are already waiting. Use what you have first.'],
-    keptByNo() > 0 ? [`Saying no is money kept. So far you have kept ${money(keptByNo())} by dropping wishlist items.`] : null,
-    ['The report goes to Rory every week. Live this week so the report is easy to send.']
-  ].filter(Boolean).map(x => x[0]);
-  const own = (st().reasons || []).filter(r => String(r).trim());
-  return m.concat(own.map(r => `Remember why: ${r}`));
-}
-function todaysShield(){ const list = shieldMessages(); const n = Math.floor(today().getTime() / 86400000); return list[((n % list.length) + list.length) % list.length]; }
 /* ---------- logging a purchase, splitting a receipt, money we can't explain ---------- */
 function unexplainedForm(){
   if (!S.canWrite) return '';
@@ -4548,12 +4523,6 @@ function woExtra(){ return once('woExtra', () => {   // extra money in the last 
   return {left, plan, what: list.map(x => `${x.what}, ${dshort(pd(x.d))}`).join('; ')};
 }); }
 /* ---------- the way out everywhere else: Today, To do, Check a purchase, Rory's report ---------- */
-function woTodayRow(){   // Today: what's left this week, one tap to the steps
-  const N = woNow(); if (!N) return '';
-  const body = `<div class="ledger">${noteRow('This week’s limit', money(N.w.limit), '')}${noteRow('Bought so far', money(N.r.spent), '')}${noteRow('To the card this week', money(N.w.card), '')}</div>
-    ${N.slips.length ? `<p class="mvnote bad">This week repeats its step: ${N.slips.map(s => WO_SLIP[s]).join(', ')}.</p>` : ''}<button class="btn" data-act="tab" data-to="wayout">Open the way out</button>`;
-  return foldRow('today:wayout', 'steps', 'c-card', `Way out · step ${N.w.k} of ${N.P.W.steps}`, N.left < 0 ? `over this week’s ${money(N.w.limit)}` : `left of this week’s ${money(N.w.limit)}`, body, `<b class="${N.left < 0 ? 'neg' : ''}">${money(N.left)}</b>`);
-}
 function woTodos(out){   // To do: ask Rory, start it once he said yes, a week going over
   if (!flow().configured || !essentialsKnown() || !S.canWrite) return;
   const q = woAsked(), A = woAnswer(q), N = woNow();
@@ -5983,7 +5952,14 @@ function vBalance(){
   const ss = sharedSeries(), last = ss.future[ss.future.length - 1];
   const past = balPast(six, C, ss, B, last);
   const longForm = balLong();
-  return `<div class="stack">${head}${month}${past}${longForm}</div>`;
+  return `<div class="stack">${head}${headingPanel()}${month}${past}${longForm}</div>`;
+}
+function headingPanel(){   // where we're heading (on Today until 21 Dec 2026): the trend of what's ours, the card and all debts; at most 2 lines sinking us and 2 working
+  const sig = signals(), L = trendLight(trendData(), sig), T = trendLines(sig), [state, head] = L.head.split(': ');
+  const line = (cls, mark, x) => `<span class="tline ${cls}"><b class="inl">${mark}</b> ${esc(x.t)}${x.cost ? `<small>${esc(x.cost)}</small>` : ''}</span>`;
+  return `<section class="panel"><header><h2>Where we’re heading</h2><span class="mut fs85">${esc(capital(head || state))}</span></header>
+    <div class="ios-row bare"><span class="tlight ${L.st}" role="img" aria-label="${esc(L.head)}"><i class="r"></i><i class="a"></i><i class="g"></i></span><span class="txt"><b>${esc(capital(head || state))}</b>${L.why ? `<small>${head ? `${esc(state)}. ` : ''}${esc(L.why.replace(/([▲▼]) /g, '$1\u00a0'))}</small>` : ''}</span></div>
+    <div class="stack g10">${T.bad.map(x => line('bad', '✕', x)).join('')}${T.good.map(x => line('ok', '✓', x)).join('')}</div></section>`;
 }
 async function asSave(){
   const f = S.f.as || {}; S.errAt = 'as';
@@ -6936,33 +6912,26 @@ function vYear(){
     ${view === 'tax' ? `${taxGlance(T)}${taxNext(T)}${taxHealthList(T)}${taxIncome(T)}${taxInterest(T)}${taxWhere(T)}${taxRules()}` : yearView(y)}</div>`;
 }
 /* ==== Today: what needs us now, the tiles, the To do list ==== */
-function todayHeading(AD, P){
-  const md = MODE[AD.mode], f = AD.order[AD.nowIdx], sig = signals(), L = trendLight(trendData(), sig), T = trendLines(sig), [state, head] = L.head.split(': ');
-    const line = (cls, mark, x) => `<span class="tline ${cls}"><b class="inl">${mark}</b> ${esc(x.t)}${x.cost ? `<small>${esc(x.cost)}</small>` : ''}</span>`;
-    return `<details data-fold="today:head"${(S.eOpen || {})['today:head'] ? ' open' : ''}><summary class="ios-row"><span class="tlight ${L.st}" role="img" aria-label="${esc(L.head)}"><i class="r"></i><i class="a"></i><i class="g"></i></span><span class="txt"><b>${esc(capital(head || state))}</b><small>${md.label} week${T.bad[0] ? ` · ${T.bad.length} thing${T.bad.length === 1 ? '' : 's'} sinking us` : ''}</small></span><span class="end">${ico('chev')}</span></summary>
-      <div class="foldbody">${L.why ? `<p class="mut">${head ? `${esc(state)}. ` : ''}${esc(L.why.replace(/([▲▼]) /g, '$1\u00a0'))}</p>` : ''}${T.bad.map(x => line('bad', '✕', x)).join('')}${T.good.map(x => line('ok', '✓', x)).join('')}
-      <div class="kv">${P ? `<span>Stage</span><span>${P.cur + 1} of 6</span>` : ''}<span>For wants this week</span><span>${money(AD.allowance)}</span></div>${f ? `<p class="mut">Focus: ${esc(f.t)}</p>` : ''}
-      <button class="btn" data-act="tab" data-to="advisor">Open the Advisor</button></div></details>`;
-}
 function vTodayIOS(){   // how much there is, the one thing to do, and the rest one tap away
   const fl = flow(), t = today(), ws = weekStartOf(t), we = addDays(ws, 6), cs = cardState(), sk = streak(), pr = project(0);
   const J = jointShow(ws), P = fl.configured ? planState() : null, known = essentialsKnown();
   const todos = todoList(), nx = iosNext(todos), rest = todos.slice(nx.used);
-  const ef = P ? P.sim.e0.amount : num(PL().efBalance), big = J.now != null ? J.now : J.v;
+  const ef = P ? P.sim.e0.amount : num(PL().efBalance), big = J.now != null ? J.now : J.v, N = woNow(), AD = fl.configured ? advisor() : null;
   const stat = (label, v, sub, to) => `<button type="button" data-act="tab" data-to="${to}"><small>${label}</small><b>${v}</b><small>${sub}</small></button>`;
-  const hero = `<section class="ios-hero"><button type="button" class="hn" data-act="tab" data-to="spending"><small>${J.now != null ? 'In the Joint now' : known ? 'Free money' : 'Joint, for the shop'}</small><b class="${big < 0 ? 'neg' : ''}">${fl.configured ? money(big) : '—'}</b><small>${!fl.configured ? 'Set up the incomes' : jointSub(J, money, `(${fWD.format(J.when || t)} ${(J.when || t).getDate()})`)}</small></button>
-    <div class="hs">${stat('Card owes', cs ? m0(cs.bal) : '—', cs ? (pr && pr.payoff ? `€0 by ${fMYL.format(pr.payoff).replace(/ 20/, ' ’')}` : 'not clear yet') : 'Log it', 'debts')}${stat('Emergency fund', m0(ef), P ? `of ${m0(P.sim.T.starter)}` : '', 'plan')}${stat('No slips', sk ? `${sk.days} day${sk.days === 1 ? '' : 's'}` : '—', keptByNo() > 0 ? `${m0(keptByNo())} kept` : 'in a row', 'rules')}</div></section>`;
-  const AD = fl.configured ? advisor() : null;
-  const adv = AD ? todayHeading(AD, P) : '';
+  const card = stat('Card owes', cs ? m0(cs.bal) : '—', cs ? (pr && pr.payoff ? `€0 by ${fMYL.format(pr.payoff).replace(/ 20/, ' ’')}` : 'not clear yet') : 'Log it', 'debts'), fund = stat('Emergency fund', m0(ef), P ? `of ${m0(P.sim.T.starter)}` : '', 'plan');
+  const hero = N ? `<section class="ios-hero"><button type="button" class="hn" data-act="tab" data-to="wayout"><small>Way out · step ${N.w.k} of ${N.P.W.steps}</small><b class="${N.left < 0 ? 'neg' : ''}">${money(N.left)}</b><small>${N.left < 0 ? 'over this week’s limit' : 'left to live on this week'} · ${money(N.w.card)} to the card</small>${AD ? `<small>For wants: ${money(AD.allowance)} · ${MODE[AD.mode].label.toLowerCase()} week</small>` : ''}${N.slips.length ? `<small class="neg">This week repeats its step: ${N.slips.map(x => WO_SLIP[x]).join(', ')}.</small>` : ''}</button>
+    <div class="hs">${stat(J.now != null ? 'In the Joint now' : 'Joint', fl.configured ? m0(big) : '—', fl.configured ? jointSub(J, m0, '') : 'Set up the incomes', 'spending')}${card}${fund}</div></section>`
+    : `<section class="ios-hero"><button type="button" class="hn" data-act="tab" data-to="spending"><small>${J.now != null ? 'In the Joint now' : known ? 'Free money' : 'Joint, for the shop'}</small><b class="${big < 0 ? 'neg' : ''}">${fl.configured ? money(big) : '—'}</b><small>${!fl.configured ? 'Set up the incomes' : jointSub(J, money, `(${fWD.format(J.when || t)} ${(J.when || t).getDate()})`)}</small></button>
+    <div class="hs">${card}${fund}${stat('No slips', sk ? `${sk.days} day${sk.days === 1 ? '' : 's'}` : '—', keptByNo() > 0 ? `${m0(keptByNo())} kept` : 'in a row', 'rules')}</div></section>`;
   const shown = S.todoAll ? rest : rest.slice(0, 4);
   const todoRow = x => { const [t1, t2] = todoParts(x.txt), act = x.act && x.btn && S.canWrite ? `data-act="${x.act}" data-id="${esc(x.id || '')}"` : x.to ? `data-act="tab" data-to="${x.to}"` : ''; return `<button type="button" class="ios-row long" ${act}><span class="dot ${x.st}"></span><span class="txt"><b>${esc(t1)}</b>${t2 ? `<small>${esc(t2)}</small>` : ''}</span><span class="end">${x.act && x.btn && S.canWrite ? `<span class="tint">${esc(x.btn)}</span>` : ''}${act ? ico('chev') : ''}</span></button>`; };
   const items = billsInRange(t, we), fD = new Intl.DateTimeFormat('en-IE', {weekday: 'short'}), left = items.filter(it => !itemPaid(it)), still = left.reduce((a, it) => a + itemAmt(it), 0);
   const outRow = it => { const paid = itemPaid(it), acc = it.b ? ACC[it.b.account]?.short || '' : it.kl ? 'Klarna' : it.ln ? 'Finance' : it.due ? 'AIB card' : 'Card'; return `<div class="ios-row${paid ? ' done' : ''}"><span class="ios-day"><small>${esc(fD.format(it.d))}</small><b>${it.d.getDate()}</b></span><span class="txt">${esc(String(itemName(it)))}<small>${esc(acc)}${paid ? ' · paid' : ''}</small></span><span class="end">${paid ? ico('check') : ''}${it.due ? 'Pay' : `${it.b && it.b.variable && !paid ? '≈ ' : ''}${money(itemAmt(it))}`}</span></div>`; };
-  const wish = wishPanel(AD, {compact: true}), bad = rest.filter(x => x.st === 'bad').length, open = S.wishlist.filter(w => w.status === 'waiting').length;
-  return `<div class="stack">${hero}${nx.html}<div class="ios-list folds">${woTodayRow()}${adv}
+  const bad = rest.filter(x => x.st === 'bad').length, open = S.wishlist.filter(w => w.status === 'waiting').length;
+  return `<div class="stack">${hero}${nx.html}<div class="ios-list folds">
     ${rest.length ? foldRow('today:todo', 'check', 'c-joint', 'To do', bad ? `${bad} need${bad === 1 ? 's' : ''} attention` : 'When you have a minute', `${shown.map(todoRow).join('')}${rest.length > 4 ? `<button class="ios-more" data-act="todoAll">${S.todoAll ? 'Show less' : `Show all ${rest.length}`}</button>` : ''}`, rest.length) : ''}
     ${foldRow('today:out', 'week', 'c-bills', 'Going out this week', left[0] ? `Next: ${esc(String(itemName(left[0])))}, ${fD.format(left[0].d)} ${left[0].d.getDate()}` : 'Nothing else goes out', items.map(outRow).join('') || '<p class="mut">Nothing else goes out this week.</p>', money(still))}
-    ${foldRow('today:more', 'leaf', 'c-pocket', 'Wishlist and reminder', open ? `${open} waiting` : 'Nothing waiting', `${wish}<p class="ios-quote">“${esc(todaysShield())}”</p>`)}</div></div>`;
+    ${open ? foldRow('today:more', 'leaf', 'c-pocket', 'Wishlist', `${open} waiting`, wishPanel(AD, {compact: true})) : ''}</div></div>`;
 }
 /* ---------- Today ---------- */
 function todoList(){   // Today's To do list: everything that needs us, worst first
@@ -7001,10 +6970,11 @@ function todoRecords({t}, out){   // the monthly backup, a transfer to Brazil wi
 }
 function todoBills({t}, add){   // will every bill find its money, is there room for new ones, and next year's instalments
   { const A = dueAdvice(), R = billRoom();   // will every bill find its money, and is there room for new ones
-    const T = pocketTop(); if (T && dayDiff(t, T.first.d) <= 45) add('bad', `Put ${money(T.amt)} in the Bills Pocket: once, by ${fWD.format(T.by)} ${dshort(T.by)}, for ${T.first.name}. The weekly transfer stays at ${money(st().transferBills)}.`, 'budget', 'See why');
+    const T = pocketTop(), top = !!T && dayDiff(t, T.first.d) <= 45; if (top) add('bad', `Put ${money(T.amt)} in the Bills Pocket: once, by ${fWD.format(T.by)} ${dshort(T.by)}, for ${T.first.name}. The weekly transfer stays at ${money(st().transferBills)}.`, 'budget', 'See why');
     else if (A) for (const x of A.list.slice(0, 1)) add('idle', `${x.b.name} would sit better on the ${ordinal(x.day)} of the month.`, 'budget', 'See why');
     if (A && A.joint && A.joint.first && dayDiff(t, A.joint.first.d) <= 45) add('bad', `Joint account: ${money(A.joint.first.short)} short on ${fWD.format(A.joint.first.d)} ${dshort(A.joint.first.d)}, before the next pay. Keep ${money(Math.ceil(-A.joint.min.v))} more aside after payday.`, 'budget', 'See why');
-    if (R && R.st === 'bad') add('warn', `Don’t take on any new bill or payment plan right now: ${R.why.join('; ')}.`, 'budget', 'See why'); }
+    const why = R && R.st === 'bad' ? R.why.filter(w => !(top && /^the Bills Pocket would be/.test(w))) : [];   // a Bills Pocket short is already the top-up above
+    if (why.length) add('warn', `Don’t take on any new bill or payment plan right now: ${why.join('; ')}.`, 'budget', 'See why'); }
   for (const b of activeBills().filter(x => x.freq === 'instal' && x.renews !== false)){   // a yearly plan that ends: next year's amount has to come in
     const x = instStatus(b); if (!x || x.later) continue;
     const dl = dayDiff(t, x.last.d);
@@ -7036,12 +7006,12 @@ function todoWeek({t, ws, wsI, fl}, add, out){   // the week: card charges to lo
   const lastChk = sortedChecks().pop();
   if (fl.configured && (!lastChk || pd(lastChk.date) < ws)) add('idle', 'This week’s money check: copy 6 balances, 2 minutes.', 'week', 'Do it');
   { const AD = fl.configured ? advisor() : null;   // the advisor's week: tighten, Sunday's sweep, wishlist answers
-    if (AD && AD.mode === 'tighten') add('warn', `Tighten week, needs only: ${AD.red.join('; ')}.`, 'advisor', 'Why');
+    if (AD && AD.mode === 'tighten' && !woNow()) add('warn', `Tighten week, needs only: ${AD.red.join('; ')}.`, 'advisor', 'Why');   // with the way out running, Today's top says it
     if (AD && t.getDay() === 0 && AD.sweep >= 1) add('idle', `Sunday: after the shop, cigarettes and drinks, about ${money(AD.sweep)} of free money is left. If it’s really there, send it to ${AD.sweepName} (Money → Transfers). If not, nothing goes.`, 'transfers', 'Log it');
     if (AD && !AD.hasBudgets) add(AD.learned && AD.learned.none ? 'warn' : 'idle', AD.learned && AD.learned.none ? `No shop, cigarettes or drinks logged in ${AD.learned.weeks} weeks, so nothing in the Joint account counts as free and nothing goes to the plan on Sunday. Log them each time (Today → Log a purchase; “Split a receipt” for a mixed one), under Groceries, Cigarettes or Drinks.` : `Log the shop, cigarettes and drinks each time you buy them${AD.learned && AD.learned.from ? `: from ${dshort(addDays(AD.learned.from, 14))} the system knows what they really cost each week` : ''}.`, '', '');
     const okW = AD ? wishItems().filter(w => wishVerdict(w, AD).st === 'ok') : []; if (okW.length) add('idle', `Wishlist: ${okW.map(w => `${w.what} (${money(w.price)})`).join(', ')} ${okW.length > 1 ? 'are' : 'is'} OK to buy now, with Rory.`, 'advisor', 'See');
     const told = wishItems().filter(w => w.told !== 'yes'); if (told.length) add('idle', `Tell Rory about ${told.map(w => w.what).join(', ')} on the wishlist: until then the answer is wait.`, 'advisor', 'Open'); }
-  if (fl.configured){ const m = planMoves(planState()).find(x => (x.st === 'bad' || x.st === 'warn') && !/money check|left the accounts|isn’t logged|more than expected|Bills Pocket review|in the Bills Pocket once|a week on average now/.test(x.t)); if (m) add(m.st, m.t.replace(/<[^>]+>/g, ''), 'plan', 'Open the plan'); }
+  if (fl.configured && !woNow()){ const m = planMoves(planState()).find(x => (x.st === 'bad' || x.st === 'warn') && !/money check|left the accounts|isn’t logged|more than expected|Bills Pocket review|in the Bills Pocket once|a week on average now/.test(x.t)); if (m) add(m.st, m.t.replace(/<[^>]+>/g, ''), 'plan', 'Open the plan'); }
   const wk = S.weeks[wsI] || {};
   if (fl.configured) add(wk.sent ? 'ok' : 'idle', wk.sent ? `This week’s report went to Rory on ${dshort(pd(wk.sent))}.` : 'Send this week’s report to Rory.', 'week', wk.sent ? '' : 'Report');
 }
@@ -7097,7 +7067,7 @@ ${['thiago', 'rory'].map(w => setPayday(w, v, ro)).join('')}
       <div class="fld"><label for="f_set_vaultMode">Vaults for bills that don’t come monthly</label><select id="f_set_vaultMode" data-f="set.vaultMode"${ro ? ' disabled' : ''}><option value="one"${(v.vaultMode || 'one') === 'one' ? ' selected' : ''}>One for all (recommended)</option><option value="each"${v.vaultMode === 'each' ? ' selected' : ''}>One per bill</option></select></div>
       <div class="fld wide"><label class="chk"><input type="checkbox" id="f_set_holdBills" data-f="set.holdBills"${v.holdBills ? ' checked' : ''}${ro ? ' disabled' : ''}> Some bills aren’t in the system yet: keep the extra in the Bills Pocket as a reserve</label><small class="mut">Untick once every bill is added. Plan → Budget → Bills Pocket review then shows if less is enough and where the rest goes.</small></div>
       <div class="fld"><label for="f_set_startedOn">System start date <small>The streak counts from here</small></label><input id="f_set_startedOn" type="date" data-f="set.startedOn" value="${esc(v.startedOn ?? '')}"${ro ? ' disabled' : ''}></div>
-      <div class="fld wide"><label for="f_set_reasons">Why we’re doing this <small>One reason per line. They appear in the daily shield.</small></label><textarea id="f_set_reasons" data-f="set.reasons" placeholder="So Rory can trust the numbers again.&#10;So the card reaches €0 and stays there."${ro ? ' disabled' : ''}>${esc(v.reasons ?? '')}</textarea></div>
+      <div class="fld wide"><label for="f_set_reasons">Why we’re doing this <small>One reason per line. They show in Rules.</small></label><textarea id="f_set_reasons" data-f="set.reasons" placeholder="So Rory can trust the numbers again.&#10;So the card reaches €0 and stays there."${ro ? ' disabled' : ''}>${esc(v.reasons ?? '')}</textarea></div>
     </div>
     ${errLine()}
     ${ro ? '' : `<div class="actions"><button class="btn strong" data-act="setSave">Save setup</button>${S.f.set ? '<button class="btn" data-act="setCancel">Discard changes</button>' : ''}</div>`}

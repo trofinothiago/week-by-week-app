@@ -268,11 +268,12 @@ with sync_playwright() as p:
         const r = {listed: !!it, shown: document.getElementById('view').innerText.includes('Kit card bill')}; if (it){ S.f.chk['p_' + it.id] = true; r.owed = cardOwedFrom('chk', 'card').owed; }
         S.bills = bl; S.f.chk = {date: iso(today())}; render(); return r; }""")
     check('Money check: a bill charged to the card in the last 7 days (Claude) can be ticked as still pending, and counts in what we really owe', cb.get('listed') and cb.get('shown') and abs(cb.get('owed', 0) - 1022.14) < .005, cb)
-    jt = ev(r"""() => { S.tab = 'today'; S.todayOpen = ''; render(); const J = jointShow(weekStartOf(today())), w = jointWait(J), tileT = document.querySelector('#view .ios-hero .hn').innerText;
-        const r = {wait: w, tile: tileT.replace(/\s+/g, ' '), now: J.now, still: J.still, v: J.v}, real = J.now != null, free = v => v < -.005 ? money(-v) + ' short' : money(v) + ' free';
-        r.ok = !real ? !tileT.includes('In the Joint now') : tileT.includes('In the Joint now') && tileT.includes(money(J.now)) && (w ? tileT.includes(money(Math.abs(J.after))) && /after payday/.test(tileT) : J.still > .005 ? tileT.includes(free(J.v) + ' after ' + money(J.still) + ' for the shop') : tileT.includes(free(J.v)));
+    jt = ev(r"""() => { S.tab = 'today'; S.todayOpen = ''; render(); const J = jointShow(weekStartOf(today())), w = jointWait(J), wo = !!woNow(), fm = wo ? m0 : money;   // with the way out running, the Joint is the hero's first figure, in whole euros
+        const tileT = wo ? ([...document.querySelectorAll('#view .ios-hero .hs button')].find(b => /Joint/.test(b.innerText)) || {innerText: ''}).innerText : document.querySelector('#view .ios-hero .hn').innerText;
+        const r = {wo, wait: w, tile: tileT.replace(/\s+/g, ' '), now: J.now, still: J.still, v: J.v}, real = J.now != null, free = v => v < -.005 ? fm(-v) + ' short' : fm(v) + ' free', T = tileT.replace(/\s+/g, ' ');
+        r.ok = !real ? !T.includes('In the Joint now') : T.includes('In the Joint now') && T.includes(fm(J.now)) && (w ? T.includes(fm(Math.abs(J.after))) && /after payday/.test(T) : J.still > .005 ? T.includes(free(J.v) + ' after ' + fm(J.still) + ' for the shop') : T.includes(free(J.v)));
         S.canWrite = false; S.tab = 'week'; render(); const rv = document.getElementById('view').innerText; r.rory = !real || (/in the joint now/i.test(rv) && rv.includes(m0(J.now)) && (w ? /after payday/i.test(rv) : J.still > .005 ? /for the shop/.test(rv) : true)); S.canWrite = true; render(); return r; }""")
-    check('Joint tile: always the money really in the Joint now; before payday what will be free after it, after payday what the shop still needs and what is free (or short), on Today and in Rory’s report', jt['ok'] and jt['rory'], jt)
+    check('Joint tile: always the money really in the Joint now (on Today’s top, or its first figure while the way out runs); before payday what will be free after it, after payday what the shop still needs and what is free (or short), on Today and in Rory’s report', jt['ok'] and jt['rory'], jt)
     check('System (cleaner): the self-check stays; Claude’s check is one line with the detail folded; only ideas waiting show, keeping their number; What’s new folded', sy['one'] and sy['three'] and not sy['built'] and sy['rowHidden'] and sy['newsFolded'] and sy['selfCheck'] and sy['noIdeas'], sy)
     ev("() => render()")
     ev("() => { S.canWrite = false; render(); }"); rv = rview()
@@ -552,15 +553,15 @@ with sync_playwright() as p:
             const ours = c ? num(c.joint) + num(c.ef) + num(c.aib) - num(c.card) - otherDebtAt(c.date) : null;
             const debt = sig.filter(x => ['card', 'debt'].includes(x.k) && x.st !== 'idle');
             const want = td.state === 'none' && !debt.length ? 'idle' : td.state === 'down' || debt.some(x => x.st === 'bad') ? 'bad' : td.state === 'up' && !debt.some(x => x.st === 'warn') ? 'ok' : 'warn';
-            S.tab = 'today'; S.todayOpen = ''; render();
-            const st = [...document.querySelector('#view .stack').children], card = document.querySelector('#view details[data-fold="today:head"]');
+            S.tab = 'money'; S.sub.money = 'balance'; S.todayOpen = ''; render();
+            const st = [...document.querySelector('#view .stack').children], card = st.find(x => x.matches('details.fold') && /Where we’re heading/.test(x.querySelector('summary b').innerText)) || null;
             return {last: td.src === 'net' && td.pts.length ? Math.round(td.pts[td.pts.length - 1].v * 100) / 100 : null, ours: ours == null ? null : Math.round(ours * 100) / 100, src: td.src,
-              light: L.st, want, lit: card ? [...card.querySelectorAll('.tlight')].map(x => x.className) : [], second: !!card && st[0].matches('.ios-hero') && st[1].matches('.ios-go') && st[2].contains(card) && st[2].firstElementChild === card,
+              light: L.st, want, lit: card ? [...card.querySelectorAll('.tlight')].map(x => x.className) : [], second: !!card && st[0].matches('section.panel') && st[1] === card,
               bad: card ? card.querySelectorAll('.tline.bad').length : -1, good: card ? card.querySelectorAll('.tline.ok').length : -1,
-              costs: card ? [...card.querySelectorAll('.tline.bad')].every(x => /a month/.test(x.innerText)) : false}; }""")
+              costs: card ? [...card.querySelectorAll('.tline.bad')].every(x => /a month/.test(x.innerText)) : false, today: (S.tab = 'today', render(), !document.querySelector('#view .tlight'))}; }""")
         if r['src'] == 'net': check("the trend counts only what's ours (the Bills Pocket and the Vault are left out)", r['last'] is not None and abs(r['last'] - r['ours']) < .02, r)
-        check("Today: the traffic light is red when we're worse off or a debt is going up, green only when both go the right way", r['light'] == r['want'] and r['lit'] == [f"tlight {r['want']}"], r)
-        check("Today: where we're heading is the first line under what needs us now, with at most 2 lines sinking us (each with its cost) and 2 working", r['second'] and 0 <= r['bad'] <= 2 and 0 <= r['good'] <= 2 and r['costs'], r)
+        check("Balance: the traffic light is red when we're worse off or a debt is going up, green only when both go the right way", r['light'] == r['want'] and r['lit'] == [f"tlight {r['want']}"], r)
+        check("Balance: where we're heading is the first line under where we stand, with at most 2 lines sinking us (each with its cost) and 2 working; Today no longer shows it", r['second'] and 0 <= r['bad'] <= 2 and 0 <= r['good'] <= 2 and r['costs'] and r['today'], r)
     step('trend', f_trend)
 
     # ---- 5c-2. the layout (18 Dec 2026, from Bite by Bite): one number first, one solid button, everything else one tap away and nothing lost ----
@@ -569,8 +570,8 @@ with sync_playwright() as p:
         ev("() => { window.__closed = true; S.eOpen = {}; }")   # as the app really starts: closed
         r = ev("""() => { const V = document.getElementById('view'), out = {}, J = jointShow(weekStartOf(today())), vis = e => e.getClientRects().length > 0;
           S.tab = 'today'; S.todayOpen = ''; render();
-          out.hero = document.querySelector('.ios-hero .hn b').textContent === money(J.now != null ? J.now : J.v); out.solid = V.querySelectorAll('.ios-go').length;
-          out.todayClosed = [...V.querySelectorAll('.ios-list.folds > details')].length >= 3 && [...V.querySelectorAll('.ios-list.folds > details')].every(d => !d.open); out.h = Math.round(V.getBoundingClientRect().height);
+          { const N = woNow(), H = document.querySelector('.ios-hero'); out.hero = N ? H.querySelector('.hn b').textContent === money(N.left) && H.querySelector('.hs').innerText.includes(m0(J.now != null ? J.now : J.v)) : H.querySelector('.hn b').textContent === money(J.now != null ? J.now : J.v); } out.solid = V.querySelectorAll('.ios-go').length;
+          out.todayClosed = [...V.querySelectorAll('.ios-list.folds > details')].length >= 2 && [...V.querySelectorAll('.ios-list.folds > details')].every(d => !d.open); out.h = Math.round(V.getBoundingClientRect().height);
           const todos = todoList(), used = iosNext(todos).used; const flat = s => s.toLowerCase().replace(/[^\\p{L}\\p{N}€.%]/gu, ''); S.todoAll = true; render(); const txt = flat(V.textContent); out.lost = todos.slice(used).filter(x => !txt.includes(flat(x.txt))).length; S.todoAll = false;   // a line is drawn in two parts, what to do and its detail: every word and figure is still there
           out.hubs = {}; for (const k of ['money', 'plan', 'settings']){ S.tab = k; S.sub[k] = ''; render(); const b = [...V.querySelectorAll('[data-act=sub]')]; out.hubs[k] = b.length === SUBS[k].length && b.every(x => vis(x) && !/—|NaN|undefined/.test(x.innerText)) && !V.querySelector('.ios-back'); }
           out.bad = []; for (const [tab, sub] of [['week'], ['pay'], ...['money', 'plan', 'settings'].flatMap(k => SUBS[k].map(x => [k, x[0]]))]){
@@ -578,7 +579,7 @@ with sync_playwright() as p:
             const f = [...V.querySelectorAll('.fold')], root = V.querySelector('.stack'), direct = [...root.children].filter(x => x.matches('section.panel') && x.querySelector(':scope > header > h2'));
             if (f.some(d => d.open) || direct.length > 1 || f.some(d => !d.querySelector('summary b').textContent.trim()) || (sub && !V.querySelector('.ios-back'))) out.bad.push(`${tab}/${sub || ''}`); }
           return out; }""")
-        check('Layout: Today shows the real money first, then one solid button, then the rest folded; no To do line is lost', r['hero'] and r['solid'] == 1 and r['todayClosed'] and r['lost'] == 0 and r['h'] < 1000, r)
+        check('Layout: Today shows the way out’s week first while it runs (else the real money), with the real money in the Joint in its first figure, then one solid button, then the rest folded; no To do line is lost', r['hero'] and r['solid'] == 1 and r['todayClosed'] and r['lost'] == 0 and r['h'] < 1000, r)
         al = ev("""() => { const V = document.getElementById('view'), L = e => Math.round(e.getBoundingClientRect().left), R = e => Math.round(e.getBoundingClientRect().right), one = a => new Set(a).size === 1, q = s => [...V.querySelectorAll(s)];
           S.tab = 'today'; S.todayOpen = ''; S.eOpen = {'today:head': true, 'today:todo': true, 'today:out': true, 'today:more': true}; render();
           const r = {text: [...q('.ios-row .txt'), ...q('.ios-go .txt')].map(L), card: [...q('.ios-hero'), ...q('.ios-go'), ...q('.ios-list'), ...q('.ios-title h1')].map(L), right: [...q('.ios-hero'), ...q('.ios-go'), ...q('.ios-list'), ...q('.ios-iconbtn')].map(R),
@@ -1142,6 +1143,7 @@ with sync_playwright() as p:
     def f_wayout():
         load(NOW)
         if not ev("() => flow().configured && essentialsKnown() && !!cardState()"): check('Way out: needs incomes, two weeks of purchases and the card', False, 'kit data'); return
+        ev("async () => { await planWrite({wayOut: null, wayAsk: null}, []); render(); }"); w(400)   # the copy may hold a way out already running: the kit plays it from the question, on its own copy
         P = ev("""() => { const P = woState(woProposal()), fl = flow(); return {n: P.weeks.length, steps: P.W.steps, cards: P.weeks.map(w => w.card), steps0: P.weeks.map(w => w.card - (w.minUp || 0)), jb: P.weeks.map(w => w.jb || 0), base: P.weeks.map(w => Math.round((w.limit + (w.topUp || 0)) * 100) / 100),
             cap: Math.round((fl.jointIn - fl.tB - fl.tV - fl.tE) * 100) / 100, to: num(st().cardWeekly), start: P.W.start, ws: iso(weekStartOf(today())), paid: !!weekCardPay(iso(weekStartOf(today()))) || cardPayday(weekStartOf(today())) < today()}; }""")
         n = P['steps']; want = [int(P['to'] * k / n + .5) for k in range(1, n + 1)]   # as JS rounds
@@ -1479,9 +1481,9 @@ with sync_playwright() as p:
         act('wkSent'); w(300)
         check('Tell: the weekly report marked as sent tells Rory it’s ready', last().get('tell') == 'report', last())
         TELLS = {'buys', 'shop', 'moves', 'pots', 'asks', 'decided', 'edits', 'report', 'answers'}
-        bad = ev("() => S.changelog.filter(x => 'tell' in x && !['buys', 'shop', 'moves', 'pots', 'asks', 'decided', 'edits', 'report', 'answers'].includes(x.tell)).map(x => x.text.slice(0, 60))")
+        bad = ev("() => S.changelog.filter(x => x.tell && !['buys', 'shop', 'moves', 'pots', 'asks', 'decided', 'edits', 'report', 'answers'].includes(x.tell)).map(x => x.text.slice(0, 60))")
         quiet = ev("() => S.changelog.filter(x => x.tell && /^(Electricity reading|Money check|Backup downloaded|AIB card interest)/.test(x.text)).map(x => x.text.slice(0, 60))")
-        check('Tell: every tell is one the database knows; readings, money checks, backups and statement interest tell nobody', not bad and not quiet, bad + quiet)
+        check('Tell: every tell is one the database knows (an empty one tells nobody); readings, money checks, backups and statement interest tell nobody', not bad and not quiet, bad + quiet)
         # Thiago's phone, in Settings → Setup
         ev("() => { S.tab = 'settings'; S.sub.settings = 'setup'; render(); }"); v0 = view()
         check('Notifications: Thiago’s card in Settings → Setup, off on this phone, only Rory’s answers to choose', 'Notifications' in v0 and 'Off on this phone.' in v0 and 'Turn on for this phone' in v0 and 'Rory’s answers' in v0 and 'The shop, cigarettes' not in v0, v0[v0.find('Notifications'):][:300] if 'Notifications' in v0 else '')

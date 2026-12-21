@@ -195,12 +195,6 @@ function woExtra(){ return once('woExtra', () => {   // extra money in the last 
   return {left, plan, what: list.map(x => `${x.what}, ${dshort(pd(x.d))}`).join('; ')};
 }); }
 /* ---------- the way out everywhere else: Today, To do, Check a purchase, Rory's report ---------- */
-function woTodayRow(){   // Today: what's left this week, one tap to the steps
-  const N = woNow(); if (!N) return '';
-  const body = `<div class="ledger">${noteRow('This week’s limit', money(N.w.limit), '')}${noteRow('Bought so far', money(N.r.spent), '')}${noteRow('To the card this week', money(N.w.card), '')}</div>
-    ${N.slips.length ? `<p class="mvnote bad">This week repeats its step: ${N.slips.map(s => WO_SLIP[s]).join(', ')}.</p>` : ''}<button class="btn" data-act="tab" data-to="wayout">Open the way out</button>`;
-  return foldRow('today:wayout', 'steps', 'c-card', `Way out · step ${N.w.k} of ${N.P.W.steps}`, N.left < 0 ? `over this week’s ${money(N.w.limit)}` : `left of this week’s ${money(N.w.limit)}`, body, `<b class="${N.left < 0 ? 'neg' : ''}">${money(N.left)}</b>`);
-}
 function woTodos(out){   // To do: ask Rory, start it once he said yes, a week going over
   if (!flow().configured || !essentialsKnown() || !S.canWrite) return;
   const q = woAsked(), A = woAnswer(q), N = woNow();

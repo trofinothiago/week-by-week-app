@@ -52,30 +52,6 @@ function streak(){
   return {days: Math.max(0, dayDiff(pd(start), today())), since: start, fromSlip: !!last};
 }
 const keptByNo = () => S.wishlist.filter(w => w.status === 'dropped').reduce((a, w) => a + num(w.price), 0);
-/* ---------- shield messages ---------- */
-function shieldMessages(){
-  const cs = cardState(), pr = project(0), sk = streak(), ws = weekStartOf(today());
-  const cw = num(st().cardWeekly);
-  const m = [
-    ['Before you click buy, tell Rory first. If you can’t say it out loud, you already know the answer.'],
-    flow().configured ? [essentialsKnown() ? `The Joint account has ${money(Math.max(0, freeLeft(ws)))} of free money left this week. That is the whole budget for wants. Everything else is Rory’s peace of mind.` : `The Joint account has ${money(Math.max(0, freeLeft(ws)))} this week, and the shop, cigarettes and drinks come out of it first. Wants wait until the system knows what those really cost.`] : null,
-    cs && cw > 0 && cs.bal > 0 ? [`The card owes ${money(cs.bal)}. Every €10 of wants on it adds about ${Math.max(1, Math.round(10 / cw * 7))} day${Math.round(10 / cw * 7) === 1 ? '' : 's'} of debt.`] : null,
-    ['The game will still exist next month. Rory’s trust is harder to get back than any game.'],
-    [`Wants wait ${num(st().coolHours) || 48} hours on the wishlist. If you still want it after that, and the free money covers it, you buy it with Rory knowing.`],
-    pr && pr.payoff ? [`Nothing you can buy tonight will feel as good as the day the card reaches €0. Target: ${dlong(pr.payoff)}.`] : null,
-    ['Rory said there won’t be another chance. That is why this system doesn’t rely on willpower. Use “Check a purchase” on Today every time.'],
-    ['Stressed, bored, or low? That is when buying feels urgent. Close the store and write what you feel in the spending note instead.'],
-    ['The goal this week is a report with nothing to explain.'],
-    sk && sk.days > 0 ? [`${sk.days} day${sk.days === 1 ? '' : 's'} without a hidden or impulse purchase. Protect the streak.`] : null,
-    ['Reservations and pre-orders are purchases. “I’ll decide later” is how money leaves without anyone deciding.'],
-    ['Games you haven’t played and books you haven’t read are already waiting. Use what you have first.'],
-    keptByNo() > 0 ? [`Saying no is money kept. So far you have kept ${money(keptByNo())} by dropping wishlist items.`] : null,
-    ['The report goes to Rory every week. Live this week so the report is easy to send.']
-  ].filter(Boolean).map(x => x[0]);
-  const own = (st().reasons || []).filter(r => String(r).trim());
-  return m.concat(own.map(r => `Remember why: ${r}`));
-}
-function todaysShield(){ const list = shieldMessages(); const n = Math.floor(today().getTime() / 86400000); return list[((n % list.length) + list.length) % list.length]; }
 /* ---------- logging a purchase, splitting a receipt, money we can't explain ---------- */
 function unexplainedForm(){
   if (!S.canWrite) return '';

@@ -181,7 +181,6 @@ a.ios-row{text-decoration:none}
 .ios-day b{font:500 1.2rem var(--f-display)}
 .ios-pill{display:inline-block;border-radius:999px;padding:3px 10px;font:600 .78rem var(--f-body)}
 .ios-pill.bad{background:var(--bad-t);color:var(--bad)} .ios-pill.warn{background:var(--warn-t);color:var(--warn)} .ios-pill.ok{background:var(--ok-t);color:var(--ok)}
-.ios-quote{color:var(--muted);font-style:italic}
 .ios-more{border:0;background:none;color:var(--accent);font:500 var(--fs-text) var(--f-body);padding:0;min-height:44px;cursor:pointer;justify-self:start}
 /* the layout of 18 Dec 2026: one big number, one solid button, and lists whose rows open */
 .ios-back{display:inline-flex;align-items:center;gap:2px;border:0;background:none;color:var(--accent);font:500 1.05rem var(--f-body);padding:calc(10px + env(safe-area-inset-top,0px)) 12px 0 0;min-height:44px;cursor:pointer}
@@ -193,7 +192,7 @@ a.ios-row{text-decoration:none}
 .ios-hero .hn > small{font-size:var(--fs-text)}.ios-hero .hn > small:first-child{font-weight:600}
 .ios-hero .hn > b{font:700 var(--fs-hero)/1.05 var(--f-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .ios-hero .hs{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:var(--col);border-top:.5px solid var(--rule);padding-top:var(--pad)}
-.ios-hero .hs b{font:700 var(--fs-head) var(--f-display);font-variant-numeric:tabular-nums}
+.ios-hero .hs button > b{font:700 var(--fs-head) var(--f-display);font-variant-numeric:tabular-nums}
 .ios-go{display:flex;align-items:center;gap:var(--col);width:100%;border:0;border-radius:var(--r);background:var(--accent);color:#fff;padding:14px var(--pad);min-height:64px;text-align:left;font:inherit;cursor:pointer}
 .ios-go.ok{background:var(--ok-t);color:var(--ok);cursor:default}
 .ios-go .c{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,currentColor 18%,transparent)}
