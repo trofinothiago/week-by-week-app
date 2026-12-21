@@ -92,7 +92,8 @@ function project(extra, payOverride, W){ return once(`project|${extra || 0}|${pa
   }
   return {pts, payoff: null, peak, interest, bal0: cs.bal};
 }); }
-function inWeek(dateIso, ws){ const a = iso(ws), z = iso(addDays(ws, 6)); return dateIso >= a && dateIso <= z; }
+let inWeekAt = null;   // the last week asked about, with its first and last day written once: a filter over every purchase no longer formats the same two dates for each one
+function inWeek(dateIso, ws){ const k = +ws; if (!inWeekAt || inWeekAt.k !== k) inWeekAt = {k, a: iso(ws), z: iso(addDays(ws, 6))}; return dateIso >= inWeekAt.a && dateIso <= inWeekAt.z; }
 function chartSVG(pr){
   if (!pr || pr.pts.length < 2) return '';
   const W = chartW(680), H = 220, L = W < 600 ? 50 : 58, R = 16, T = 14, B = 30;
