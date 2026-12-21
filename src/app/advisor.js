@@ -165,6 +165,17 @@ function advisorReady(A, t){
   ready.sort((a, b) => a.d - b.d);
   return ready;
 }
+function advisorOrder(A, P, R, cpThis, ws, t, bal, intMonth, pr, ends){
+  return [
+    {t: 'Every bill finds its money (the mortgage first)', ok: !(A && A.base.first) && !(A && A.joint && A.joint.first), sub: A && A.base.first ? `Bills Pocket short ${money(A.base.first.short)} on ${dshort(A.base.first.d)}: top it up ${money(A.topUp)} from the Joint account` : `Lowest point in 13 weeks: ${A ? money(A.base.min.v) : '—'}`},
+    {t: 'No new debt: nothing new on the card, no new payment plans', ok: !P.cardWants, sub: P.cardWants ? `${P.cardWants} want${P.cardWants > 1 ? 's' : ''} on the card in 4 weeks` : R ? R.head : ''},
+    {t: 'The card payment, every week', ok: !!cpThis || cardPayday(ws) > t || !(woCardFor(ws) > 0), sub: woCardFor(ws) > 0 ? `${money(woCardFor(ws))} ${woPlan() ? 'this week (the way out)' : 'a week'}${cpThis ? `, ${money(cpThis.amount)} paid this week` : ''}` : 'Set the weekly card payment in Settings'},
+    {t: `Starter emergency fund, ${money(P.T.starter)}`, ok: P.done.starter, sub: `${money(P.ef)} now${P.sim.starterAt && !P.done.starter ? `, ready around ${dlong(P.sim.starterAt)}` : ''}`},
+    {t: 'AIB card to €0 (it charges interest)', ok: !(bal > 0), sub: bal > 0 ? `${money(bal)} owed, about ${money(intMonth)} interest a month${pr && pr.payoff ? `, clear by ${dlong(pr.payoff)}` : ''}` : 'Clear'},
+    ...ends.filter(e => !e.onCard).map(e => ({t: `${e.name} runs to its end`, ok: false, sub: `last payment ${dlong(e.d)}; then its ${money(e.w)} a week goes to the next goal`, plain: true})),
+    {t: `Full emergency fund, ${P.T.months} months of essentials`, ok: P.done.full, sub: `${money(P.ef)} of ${money(P.T.full)}${P.sim.fullAt && !P.done.full ? `, around ${fMYL.format(P.sim.fullAt)}` : ''}`},
+    {t: 'Pensions for both, then investing', ok: P.done.pension && P.open, sub: P.open ? 'Open' : 'After everything above'}];
+}
 function advisor(){ return once('advisor', () => {
   const fl = flow(); if (!fl.configured) return null;
   const t = today(), ws = weekStartOf(t), P = planState(), cs = cardState(), pr = project(0), A = dueAdvice(), R = billRoom(), dz = debts();
@@ -193,10 +204,12 @@ function advisor(){ return once('advisor', () => {
   const sweepTo = !P.done.starter ? 'ef' : dz.total > .005 && bal > 0 ? 'card' : !P.done.full ? 'ef' : 'joint';
   const sweepName = sweepTo === 'ef' ? 'the emergency fund' : sweepTo === 'card' ? 'the AIB card' : 'savings';
   const wantsWeek = hasBudgets ? Math.max(0, fl.free) * WANT_SHARE[mode] : 0;   // what a normal week leaves for wants, for saving towards the wishlist
+  // the order of importance, with where we are on each (Rory's report, the advisor's line)
+  const order = advisorOrder(A, P, R, weekCardPay(iso(ws)), ws, t, bal, intMonth, pr, P.sim.ends), nowIdx = order.findIndex(x => !x.ok && !x.plain);
   // when to have money ready: the big payments coming up
   const ready = advisorReady(A, t);
   const pat = patterns();
-  return {level, mode, head, red, amber, hasBudgets, learned, left, allowance, sweep, sweepTo, sweepName, wantsWeek, bal, intMonth, apr, dz, P, pr, A, R, m, mEnd, cardUp, ready, pat, fl};
+  return {level, mode, head, red, amber, hasBudgets, learned, left, allowance, sweep, sweepTo, sweepName, wantsWeek, bal, intMonth, apr, dz, P, pr, A, R, m, mEnd, cardUp, order, nowIdx, ready, pat, fl};
 }); }
 /* the wishlist: each want gets a verdict from the whole picture */
 const WPRIO = {1: 'Must have', 2: 'Would help', 3: 'Just want it'};
