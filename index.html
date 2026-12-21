@@ -2078,7 +2078,7 @@ const weeksTxt = d => { const n = Math.round(d / 7); return `${n} week${n === 1 
 function cardPayPanel(){
   const plan = woCardFor(weekStartOf(today())), weeks = cardPaidWeeks(8), avg = cardPaidAvg(), cs = cardState();
   if (!cs || cs.bal <= 0) return '';
-  const pr0 = project(0), prA = avg != null ? project(0, avg) : null;
+  const pr0 = project(0), prA = avg != null && !woPlan() ? project(0, avg) : null;   // while the way out runs, its steps are the pace
   const rows = weeks.map(x => ({label: `${dshort(pd(x.w))}${x.cur ? ' (this week)' : ''}`, v: x.p ? num(x.p.amount) : 0, c: x.p && num(x.p.amount) >= woCardFor(pd(x.w)) - .005 ? 'var(--ok)' : 'var(--warn)', sub: x.p ? '' : 'nothing logged'}));
   return `<section class="panel"><header><h2>Weekly card payments</h2><span class="mono">Plan: ${money(plan)} ${woPlan() ? 'this week' : 'a week'}</span></header>
     ${hbarsHTML(rows)}
@@ -4754,9 +4754,10 @@ function enNextPanel(F){   // Money → Electricity: the next bill, and whether 
   const T = F.E.tariff, b = enBill(), TG = enTarget();
   const cls = v => v == null ? 'mut' : v > .02 ? 'neg' : v < -.02 ? 'pos' : 'mut';
   const A = b ? dueAdvice() : null, row = A && A.base ? A.base.rows.find(r => r.id === b.id && Math.abs(dayDiff(r.d, TG.on)) <= 3) : null, vs = b && b.vault ? vaultStatus(b) : null;
+  const PT = row && !row.ok ? pocketTop() : null, topped = !!PT && row.after + PT.amt >= -.005;   // a dip the one-off top-up already fills (Today asks for it) isn't a shortfall
   const pending = TG.real ? `<div class="verdict warn"><h3>The bill is in: ${money(TG.amount)}, taken around ${dlong(TG.on)}</h3><p>${dshort(pd(TG.L.from))} – ${dshort(pd(TG.L.to))}, ${Math.round(enUnits(TG.L))} kWh. It shows in Pay on its day; confirming it there starts the forecast for the next one.</p></div>` : '';
   const ready = !b ? `<div class="verdict idle"><h3>Not linked to a bill yet</h3><p>Add the electricity bill and the forecast keeps its amount and date right, so the Bills Pocket, the budget and Rory’s report always know what’s coming.</p>${S.canWrite ? '<div class="actions"><button class="btn strong" data-act="enLink">Add the electricity bill</button></div>' : ''}</div>`
-    : `<div class="verdict ${row && !row.ok ? 'bad' : 'ok'}"><h3>${b.vault ? `Vault: ${money(vs.est)} saved of ${money(b.amount)}, ${money(vs.weekly)} a week gets it there` : row ? (row.ok ? `✓ The Bills Pocket will have the money on ${dshort(row.d)}` : `✕ The Bills Pocket would be ${money(-row.after)} short on ${dshort(row.d)}`) : `Paid from the Bills Pocket around ${dshort(TG.on)}`}</h3>
+    : `<div class="verdict ${row && !row.ok && !topped ? 'bad' : 'ok'}"><h3>${b.vault ? `Vault: ${money(vs.est)} saved of ${money(b.amount)}, ${money(vs.weekly)} a week gets it there` : row ? (row.ok ? `✓ The Bills Pocket will have the money on ${dshort(row.d)}` : topped ? `✓ The Bills Pocket will have the money on ${dshort(row.d)}, with the ${money(PT.amt)} top-up by ${dshort(PT.by)}` : `✕ The Bills Pocket would be ${money(-row.after)} short on ${dshort(row.d)}`) : `Paid from the Bills Pocket around ${dshort(TG.on)}`}</h3>
       <p>The bill “${esc(b.name)}” is set to <b>${money(b.amount)}</b> on ${dshort(pd(b.anchor) || TG.on)} and updates itself after every reading. ${b.vault ? 'The weekly Vault transfer follows it.' : `About ${money(F.perWeek)} of each week’s Bills Pocket transfer is for it; its reserve covers it, so no transfer changes.`}</p></div>`;
   return `<section class="panel"><header><h2>Next electricity bill</h2><span class="mut fs85">${esc(T.supplier || 'Energia')} · smart tariff · every 2 months</span></header>
     ${pending}
@@ -7456,7 +7457,7 @@ function iosFolds(){   // in Week and every section: the first card with a title
 function iosScroll(){ const n = document.getElementById('iosnav'); if (!n) return; n.classList.toggle('on', window.scrollY > 56); }
 /* ---------- navigation: 5 places ---------- */
 const NAV = [['today', 'Today'], ['week', 'Week'], ['money', 'Money'], ['plan', 'Plan'], ['settings', 'Settings']];
-const SUBS = {money: [['balance', 'Balance'], ['bills', 'Bills'], ['energy', 'Electricity'], ['debts', 'Debts'], ['spending', 'Spending'], ['transfers', 'Transfers'], ['year', 'Year']], plan: [['wayout', 'Way out'], ['plan', 'Plan'], ['advisor', 'Advisor'], ['budget', 'Budget'], ['compare', 'Compare'], ['ready', 'Ready']], settings: [['setup', 'Setup'], ['rules', 'Rules'], ['health', 'System'], ['history', 'History']]};
+const SUBS = {money: [['spending', 'Spending'], ['bills', 'Bills'], ['debts', 'Debts'], ['balance', 'Balance'], ['energy', 'Electricity'], ['transfers', 'Transfers'], ['year', 'Year']], plan: [['wayout', 'Way out'], ['plan', 'Plan'], ['advisor', 'Advisor'], ['budget', 'Budget'], ['compare', 'Compare'], ['ready', 'Ready']], settings: [['setup', 'Setup'], ['rules', 'Rules'], ['health', 'System'], ['history', 'History']]};
 const ROUTE = {wayout: ['plan', 'wayout'], year: ['money', 'year'], tax: ['money', 'year'], compare: ['plan', 'compare'], ready: ['plan', 'ready'], prep: ['plan', 'ready'], advisor: ['plan', 'advisor'], wishlist: ['plan', 'advisor'], pay: ['week'], payments: ['week'], payment: ['week'], balance: ['money', 'balance'], overview: ['today'], shield: ['today'], report: ['week'], transfers: ['money', 'transfers'], wise: ['money', 'transfers'], budget: ['plan', 'budget'], bills: ['money', 'bills'], review: ['plan', 'budget'], energy: ['money', 'energy'], electricity: ['money', 'energy'], card: ['money', 'debts'], debts: ['money', 'debts'], spending: ['money', 'spending'], history: ['settings', 'history'], setup: ['settings', 'setup'], rules: ['settings', 'rules'], system: ['settings', 'health'], health: ['settings', 'health']};
 function normTab(){ const r = ROUTE[S.tab]; if (r){ S.tab = r[0]; if (r[1]) S.sub[r[0]] = r[1]; } if (!NAV.some(n => n[0] === S.tab)) S.tab = 'today'; }
 function go(t){ if (t === 'plan'){ S.tab = 'plan'; S.sub.plan = 'plan'; } else { S.tab = t; normTab(); } S.err = ''; render(); window.scrollTo({top: 0}); }
@@ -7466,7 +7467,7 @@ const HUB = {   // each section's one number and one line, for its tile on the o
   energy: () => { const F = enForecast(); return ['bolt', 'c-personal', `≈ ${m0(F.cost)}`, `next bill · ${dshort(F.payDate)}`]; },
   debts: () => { const d = debts(), p = project(0); return ['card', 'c-card', m0(d.total), p && p.payoff ? `card €0 by ${fMYL.format(p.payoff)}` : 'everything we owe']; },
   spending: () => { const m = monthResult(today()); return ['euro', 'c-joint', m ? m0(Math.abs(m.spendSum)) : '—', 'bought this month']; },
-  transfers: () => { const ws = weekStartOf(today()), st2 = stepsFor(ws), tr = (S.weeks[iso(ws)] || {}).transfers || {}; return ['addin', 'c-bills', `${st2.filter(x => tr[x.id]).length} of ${st2.length}`, 'sent this week']; },
+  transfers: () => { const m = addsIn(new Date(today().getFullYear(), today().getMonth(), 1), today()); return ['addin', 'c-bills', m0(sumAmt(m)), 'added this month']; },   // the week's transfers are in Week
   year: () => { const Y = yearData(today().getFullYear()); return ['week', 'c-pocket', `${Y.net >= 0 ? '+' : '−'}${m0(Math.abs(Y.net))}`, `${today().getFullYear()} so far`]; },
   wayout: () => { const P = woState(), Y = woWhy(); if (P.live){ const w = P.at, r = w.real || woWeek(w.ws); return ['steps', 'c-card', `Step ${w.k} of ${P.W.steps}`, `${m0(w.limit - r.spent)} left this week`]; } return ['steps', 'c-card', Y ? `${m0(Y.gap)} a week` : '—', 'the gap to close']; },
   plan: () => { const P = planState(); return ['plan', 'c-joint', `${P.cur + 1} of 6`, STAGES[P.cur].t]; },

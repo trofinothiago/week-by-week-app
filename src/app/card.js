@@ -176,7 +176,7 @@ const weeksTxt = d => { const n = Math.round(d / 7); return `${n} week${n === 1 
 function cardPayPanel(){
   const plan = woCardFor(weekStartOf(today())), weeks = cardPaidWeeks(8), avg = cardPaidAvg(), cs = cardState();
   if (!cs || cs.bal <= 0) return '';
-  const pr0 = project(0), prA = avg != null ? project(0, avg) : null;
+  const pr0 = project(0), prA = avg != null && !woPlan() ? project(0, avg) : null;   // while the way out runs, its steps are the pace
   const rows = weeks.map(x => ({label: `${dshort(pd(x.w))}${x.cur ? ' (this week)' : ''}`, v: x.p ? num(x.p.amount) : 0, c: x.p && num(x.p.amount) >= woCardFor(pd(x.w)) - .005 ? 'var(--ok)' : 'var(--warn)', sub: x.p ? '' : 'nothing logged'}));
   return `<section class="panel"><header><h2>Weekly card payments</h2><span class="mono">Plan: ${money(plan)} ${woPlan() ? 'this week' : 'a week'}</span></header>
     ${hbarsHTML(rows)}
