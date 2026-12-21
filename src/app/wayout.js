@@ -2,7 +2,7 @@
 /* the rule (asked by Thiago, agreed with Rory from his own account): nothing more goes on the AIB card. Each week has a limit for everything we buy from shared money.
    A clean week (inside the limit, nothing on the card, no pot opened by hand) moves one step: a bit less to live on, the same bit more to the card.
    A slip repeats the step, it never starts over. The last step is the plan's own card payment, with what really stays in the Joint to live on. */
-const WO_STEPS = 12;
+const WO_STEPS = 8;   // Thiago, 21 Dec 2026: 8 steps of about €10, to an €80 card payment that still leaves the shop about what it costs
 const WO_LOOK = 8;   // weeks looked back at to show why we're stuck
 const WO_FROM = ['joint', 'card', 'bills'];   // shared money: what each of us keeps for himself isn't counted
 const WO_SLIP = {over: 'over the limit', card: 'something went on the card', pots: 'a pot was opened by hand'};
@@ -43,9 +43,19 @@ function woWhy(){ return once('woWhy', () => {   // why we're stuck: the last fu
 function woTrack(W0){ return once(`woTrack|${W0 ? JSON.stringify(W0) : ''}`, () => {   // every week of the plan: its step, its card payment, its limit and, once it's over, whether it was clean
   const W = W0 || woPlan() || woProposal(), live = !W0 && !!woPlan(), cap = woCap(), cur = weekStartOf(today()), weeks = [];
   let k = 1, done = null;
+  const cyc = {}, cc = (cardCycles() || {list: []}).list.filter(c => c.D), cycOf = ws => { const d = cardPayday(ws); return cc.find(c => c.S < d && d <= cardMinBy(c)) || null; };   // the AIB minimum: every statement's is in by its day
+  const got = (ws, planned) => { if (ws > cur) return planned; const p = weekCardPay(iso(ws)), extra = S.cardlog.filter(e => e.type === 'payment' && !e.weekly && inWeek(e.date || '', ws)).reduce((a, e) => a + num(e.amount), 0);
+    return (p ? num(p.amount) : planned) + extra; };   // what really reached the card that week: its payment (or the plan, while it's still to come) and any extra
+  const minUp = (ws, step) => { const c = cycOf(ws); if (!c) return 0; const key = iso(c.S), M = cardMinFor(c);
+    if (!(key in cyc)) cyc[key] = S.cardlog.filter(e => e.type === 'payment' && e.date > key && e.date < W.start && !(e.weekly && e.weekly >= W.start)).reduce((a, e) => a + num(e.amount), 0);   // paid before the way out began
+    let n = 0; for (let x = ws; cycOf(x) === c; x = addDays(x, 7)) n++;
+    return Math.ceil(Math.max(0, M.min - cyc[key]) / Math.max(1, n));
+  };
+  const paid = (ws, card) => { const c = cycOf(ws); if (c) cyc[iso(c.S)] = (cyc[iso(c.S)] || 0) + got(ws, card); };
   for (let ws = pd(W.start), i = 0; i < 104; ws = addDays(ws, 7), i++){
-    const card = woCard(W, k), put = live && ws <= cur ? woPut(ws) : 0, jb = woR(accOut('joint', ws, addDays(ws, 6)).reduce((a, x) => a + x.amt, 0));   // bills paid from the Joint that week come first too
-    const w = {ws, k, card, put, jb, limit: woR(cap - card - put - jb), past: live && ws < cur, now: live && iso(ws) === iso(cur)};
+    const step = woCard(W, k), card = Math.max(step, minUp(ws, step)), put = live && ws <= cur ? woPut(ws) : 0, jb = woR(accOut('joint', ws, addDays(ws, 6)).reduce((a, x) => a + x.amt, 0));   // bills paid from the Joint that week come first too
+    const w = {ws, k, card, minUp: woR(card - step), put, jb, limit: woR(cap - card - put - jb), past: live && ws < cur, now: live && iso(ws) === iso(cur)};
+    paid(ws, card);
     if (live && ws <= cur){ w.real = woWeek(ws); w.slips = woSlips(w, w.real); w.clean = w.past && !w.slips.length; }
     weeks.push(w);
     if (w.past && w.clean && w.k === W.steps){ done = ws; break; }   // a clean week at the last step: the way out is done, the card keeps its agreed payment
@@ -54,9 +64,10 @@ function woTrack(W0){ return once(`woTrack|${W0 ? JSON.stringify(W0) : ''}`, () 
   }
   return {W, live, cap, weeks, done};
 }); }
-function woCardFor(ws, W){   // the card payment a week asks for: the way out's step while it runs, the plan's weekly amount otherwise
-  const T = W ? woTrack(W) : woPlan() ? woTrack() : null, w = T && iso(ws) >= T.W.start ? T.weeks.find(x => iso(x.ws) === iso(ws)) : null;
-  return w ? w.card : num(st().cardWeekly);
+function woCardFor(ws, W){   // the card payment a week asks for: the way out's step while it runs (its own payment once the steps are done), the plan's weekly amount otherwise
+  const T = W ? woTrack(W) : woPlan() ? woTrack() : null; if (!T || iso(ws) < T.W.start) return num(st().cardWeekly);
+  const w = T.weeks.find(x => iso(x.ws) === iso(ws));
+  return w ? w.card : num(T.W.cardTo);
 }
 function woState(W0){ return once(`woState|${W0 ? JSON.stringify(W0) : ''}`, () => {   // the track, with the top-ups still to make this week and ahead, ready to show
   const T = woTrack(W0), cur = weekStartOf(today()), need = essentialsLearned().amount;
@@ -109,7 +120,7 @@ function woAskBox(P){   // the decision, with Rory: ask him, his answer in his w
 const woStopBtn = label => S.canWrite ? `<div class="actions"><button class="linkbtn" data-act="woStop">${label}</button></div>` : '';
 function woStepRow(P, w, i){
   const cls = w.past ? (w.clean ? 'done' : 'slip') : w.now || (!P.live && i === 0) ? 'now' : 'later';
-  const sub = [`${money(w.limit)} to live on`, w.topUp ? `${money(w.topUp)} to the Bills Pocket` : '', w.jb ? `${money(w.jb)} of Joint bills` : '', w.real && w.real.emerg > .005 ? `${money(w.real.emerg)} real emergency, not counted` : '', w.past && !w.clean ? w.slips.map(s => WO_SLIP[s]).join(', ') : ''].filter(Boolean).join(' · ');
+  const sub = [`${money(w.limit)} to live on`, w.minUp > .005 ? `${money(w.minUp)} more to the card for the AIB minimum` : '', w.topUp ? `${money(w.topUp)} to the Bills Pocket` : '', w.jb ? `${money(w.jb)} of Joint bills` : '', w.real && w.real.emerg > .005 ? `${money(w.real.emerg)} real emergency, not counted` : '', w.past && !w.clean ? w.slips.map(s => WO_SLIP[s]).join(', ') : ''].filter(Boolean).join(' · ');
   return `<div class="rung ${cls}"><span class="rn">${w.past && w.clean ? '✓' : w.k}</span><div><b>Week of ${dshort(w.ws)}</b><p>${esc(sub)}</p></div><span class="rw">${m0(w.card)} → card</span></div>`;
 }
 function woStepsPanel(P){   // the steps: a bit less to live on each week, the same bit more to the card
