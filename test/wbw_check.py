@@ -369,7 +369,7 @@ with sync_playwright() as p:
         pays = ev(f"""() => {{ const ws = pd('{info['ws']}'), day = '{info['pay']}', w = S.weeks['{info['ws']}'] || {{}}, am = w.amounts || {{}};
             const c0 = sortedChecks().filter(c => ['joint','bills','vaults','ef','aib','card'].every(k => has(c[k]))).pop(); if (!c0 || c0.date >= day) return null;
             const inAt = h => reconcile(c0, {{date: day, at: `${{day}}T${{h}}:00:00.000Z`}}).inSum;
-            const due = ['rory', 'thiago'].filter(id => (w.transfers || {{}})[id] && payDate(id, ws) && iso(payDate(id, ws).d) === day);
+            const due = ['rory', 'thiago'].filter(id => (w.transfers || {{}})[id] && payDate(id, ws) && iso(payDate(id, ws).d) === day && (!(w.transfersAt || {{}})[id] || String((w.transfersAt || {{}})[id]).slice(0, 10) === day));   // a pay ticked on another day (an early Christmas payment) landed that day, not on its payday
             const want = due.reduce((t, id) => t + (am[id] && has(am[id].a) ? num(am[id].a) : am[id] && has(am[id].p) ? num(am[id].p) : toJointPay(id)), 0);
             return {{due, want: Math.round(want * 100) / 100, got: Math.round((inAt('20') - inAt('13')) * 100) / 100}}; }}""")
         if pays is None: notes['payTime'] = 'no complete money check before the payday'
@@ -1558,8 +1558,8 @@ with sync_playwright() as p:
         ev("() => { S.tab = 'money'; S.sub.money = 'year'; S.f.year.view = 'tax'; render(); }"); v = view()
         check('Tax: Money → Tax draws the year’s four numbers first, what’s next, says plainly it is not tax advice, and keeps the detail one tap away', f'{y}\nfor reference only' in v and 'Not tax advice' in v and 'What’s next' in v and ev("() => document.querySelectorAll('#view .ios-tile').length") == 4 and ev("() => document.querySelectorAll('#view .ios-list > details:not([open])').length") >= 5, v[:400])
         n0 = ev("() => S.changelog.length")
-        I = ev(f"""() => {{ const out = {{thiago: 0, rory: 0}};   // every pay ticked whose payday is in the year: what reached the Joint (the real amount, else the plan) plus what was kept
-            for (const [ws, w] of Object.entries(S.weeks)) for (const who of ['thiago', 'rory']) {{ if (!(w.transfers || {{}})[who]) continue; const pdx = payDate(who, pd(ws)), d = pdx ? pdx.d : addDays(pd(ws), 4); if (d.getFullYear() !== {y} || d > today()) continue;
+        I = ev(f"""() => {{ const out = {{thiago: 0, rory: 0}};   // every pay ticked whose payday is in the year (ticked early too): what reached the Joint (the real amount, else the plan) plus what was kept
+            for (const [ws, w] of Object.entries(S.weeks)) for (const who of ['thiago', 'rory']) {{ if (!(w.transfers || {{}})[who]) continue; const pdx = payDate(who, pd(ws)), d = pdx ? pdx.d : addDays(pd(ws), 4); if (d.getFullYear() !== {y}) continue;   // a pay ticked is money that came, even ahead of its payday (Christmas)
               const am = (w.amounts || {{}})[who], keep = num(st()[WHO_INC[who].keep]); out[who] += (am && has(am.a) ? num(am.a) : am && has(am.p) ? num(am.p) : Math.max(0, num(st()[WHO_INC[who].inc]) - keep)) + keep; }}
             const T = taxYear({y}); return {{want: out, got: {{thiago: T.inc.thiago.tot, rory: T.inc.rory.tot}}}}; }}""")
         check('Tax: each person’s income is every pay ticked in the year, at what really came plus what was kept', all(abs(I['want'][k] - I['got'][k]) < .01 for k in I['want']), I)
