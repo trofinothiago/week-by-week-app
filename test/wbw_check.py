@@ -1153,10 +1153,12 @@ with sync_playwright() as p:
         Mg = ev("""() => { const W = {...woProposal(), steps: 40}, T = woTrack(W), out = [];   // a slow plan (40 steps of €2): the AIB minimum still has to be in by its day
             for (const c of cardCycles().list.filter(c => c.D)){ const by = addDays(c.D, -6), ws = T.weeks.filter(w => cardPayday(w.ws) > c.S && cardPayday(w.ws) <= by);
               if (!ws.length || cardPayday(addDays(T.weeks[T.weeks.length - 1].ws, 7)) <= by) continue;   // only the statements the plan's weeks cover from start to end
-              const before = S.cardlog.filter(e => e.type === 'payment' && e.date > iso(c.S) && e.date < W.start).reduce((a, e) => a + num(e.amount), 0), min = cardMinFor(c).min;
-              out.push({S: iso(c.S), min, paid: Math.round((before + ws.reduce((a, w) => a + w.card, 0)) * 100) / 100}); }
+              const before = S.cardlog.filter(e => e.type === 'payment' && e.date > iso(c.S) && e.date < W.start).reduce((a, e) => a + num(e.amount), 0);
+              const e = S.cardlog.find(x => x.type === 'interest' && x.stmt === iso(c.S)), b = balanceAt(iso(c.S)), bal = Math.max(0, e && e.bal != null && e.bal !== '' ? num(e.bal) : b && c.S <= today() ? num(b.amount) : cardState().bal);   // the statement's own New balance when typed
+              const min = e && e.min != null && e.min !== '' ? num(e.min) : Math.ceil(bal * 5) / 100, ten = Math.ceil(bal * 10) / 100;
+              out.push({S: iso(c.S), min, ten, want: Math.max(min, ten), paid: Math.round((before + ws.reduce((a, w) => a + w.card, 0)) * 100) / 100}); }
             return out; }""")
-        check('Way out: whatever the steps, every AIB minimum payment is in by 6 days before its due date (5% of the balance unless the statement’s is typed)', Mg and all(x['paid'] >= x['min'] - .01 for x in Mg), Mg)
+        check('Way out: whatever the steps, every AIB statement gets at least 10% of its balance (or its minimum, if more) by 6 days before its due date', Mg and all(x['paid'] >= x['want'] - .01 for x in Mg), Mg)
         check('Way out: it starts with the first week whose card payment isn’t out yet', P['start'] == ((datetime.date.fromisoformat(P['ws']) + datetime.timedelta(days=7)).isoformat() if P['paid'] else P['ws']), P)
         ev("() => { S.tab = 'plan'; S.sub.plan = 'wayout'; render(); }")
         v = view(); fit0 = ev(PROBE)
@@ -1303,6 +1305,11 @@ with sync_playwright() as p:
         # typed again for the same statement: replaced, not doubled
         ev(f"() => {{ S.f.ci = {{stmt: '{stI}', amount: '19.50'}}; }}"); act('cardInt'); w(400)
         check('Card interest: typed again for the same statement, it replaces the first (never counted twice)', ev(f"() => S.cardlog.filter(e => e.type === 'interest' && e.stmt === '{stI}').length") == 1 and num(f"cardIntFor('{stI}').amount") == 19.5)
+        ev(f"() => {{ S.f.ci = {{stmt: '{stI}', amount: '19.50', bal: '2000', min: '100'}}; }}"); act('cardInt'); w(400)
+        M = ev(f"() => {{ const c = cardCycles().list.find(x => iso(x.S) === '{stI}'), M = cardMinFor(c); return {{bal: cardIntFor('{stI}').bal, min: M.min, ten: M.ten, due: M.due}}; }}")
+        ev(f"() => {{ S.f.ci = {{stmt: '{stI}', amount: '19.50', bal: '2000', min: '250'}}; }}"); act('cardInt'); w(400)
+        M2 = ev(f"() => {{ const c = cardCycles().list.find(x => iso(x.S) === '{stI}'); return cardMinFor(c).due; }}")
+        check('Card: a statement’s New balance is saved with its interest, and we pay 10% of it, or its minimum when that is more (2,000 with a 100 minimum: 200; with a 250 minimum: 250)', M['bal'] == 2000 and M['min'] == 100 and M['ten'] == 200 and M['due'] == 200 and M2 == 250, [M, M2])
         # self-check: two for the same statement
         ev(f"async () => {{ await S.db.collection('cardlog').add({{type: 'interest', stmt: '{stI}', date: iso(addDays(pd('{stI}'), 1)), amount: 1, at: '{stI}T00:00:00.000Z'}}); }}"); w(300)
         check('Card interest: the self-check flags interest logged twice for one statement', ev("() => { return selfCheck().items.some(x => /logged twice/.test(x.t)); }"))

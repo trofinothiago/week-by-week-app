@@ -196,13 +196,17 @@ function cardPayPanel(){
       that hasn't reached the card yet) are ticked, so what's saved is what we really owe. */
 const cardIntLog = () => S.cardlog.filter(e => e.type === 'interest' && pd(e.stmt)).sort((a, b) => a.stmt.localeCompare(b.stmt));
 const cardIntFor = sIso => cardIntLog().find(e => e.stmt === sIso) || null;
-/* the minimum payment: never missed (Thiago, 21 Dec 2026). AIB's is 5% of the statement balance (4 Dec 2026: €111.87 of €2,237.42); it must reach the card 4 working days before the due date */
+/* what each statement needs by its day: never just the minimum (Thiago, 21 and 22 Dec 2026: "eu não posso ter problema com o banco de jeito nenhum").
+   AIB's minimum is 5% of the statement balance (4 Dec 2026: €111.87 of €2,237.42); we pay at least 10% of it, or the minimum if that is more.
+   It must reach the card 4 working days before the due date. */
 const AIB_MIN_PCT = 5;
+const AIB_SAFE_PCT = 10;
 const AIB_CLEAR_DAYS = 6;
-function cardMinFor(c){   // a statement's minimum: typed from it, else 5% of what the card owed then (or owes now, for one still to come)
-  const e = cardIntFor(iso(c.S)); if (e && has(e.min)) return {min: num(e.min), real: true};
-  const b = c.S <= today() ? balanceAt(iso(c.S)) : null, bal = b ? num(b.amount) : (cardState() || {}).bal || 0;
-  return {min: Math.ceil(Math.max(0, bal) * AIB_MIN_PCT) / 100, real: false};
+function cardMinFor(c){   // a statement's minimum and our 10%: from what it says when typed (New balance, Current Minimum Payment), else from what the card owed then (or owes now, for one still to come)
+  const e = cardIntFor(iso(c.S)), b = !(e && has(e.bal)) && c.S <= today() ? balanceAt(iso(c.S)) : null;
+  const bal = Math.max(0, e && has(e.bal) ? num(e.bal) : b ? num(b.amount) : (cardState() || {}).bal || 0), real = !!(e && has(e.min));
+  const min = real ? num(e.min) : Math.ceil(bal * AIB_MIN_PCT) / 100, ten = Math.ceil(bal * AIB_SAFE_PCT) / 100;
+  return {min, ten, due: Math.max(min, ten), bal, real};
 }
 const cardMinBy = c => addDays(c.D, -AIB_CLEAR_DAYS);   // the last day a payment surely reaches the card in time
 const cardPaidIn = (c, z) => Math.round(S.cardlog.filter(e => e.type === 'payment' && e.date > iso(c.S) && e.date <= iso(z || c.D)).reduce((a, e) => a + num(e.amount), 0) * 100) / 100;   // paid to the card since a statement
@@ -232,7 +236,7 @@ function cardIntForm(){
   if (!f.stmt || !L.some(c => iso(c.S) === f.stmt)) f.stmt = iso((open[0] || L[0]).S);
   const done = cardIntLog().slice().reverse().slice(0, 3);
   return `<div class="formbox"><h3>Interest from the statement</h3><p class="mut fs90">AIB adds the month’s interest on the statement date. Type the “Interest Charged” amount from page 1 of the statement (0 if there was none). The real amount replaces the estimate everywhere.</p>
-    <div class="form">${field('ci', 'stmt', 'Statement of', {select: L.map(c => [iso(c.S), `${dlong(c.S)}${cardIntFor(iso(c.S)) ? ` · logged ${money(cardIntFor(iso(c.S)).amount)}` : ''}`])})}${field('ci', 'amount', 'Interest charged (€)', {money: true, ph: '19.52'})}${field('ci', 'min', 'Minimum payment (€)', {money: true, ph: '111.87', hint: '“Current Minimum Payment”, page 1'})}</div>
+    <div class="form">${field('ci', 'stmt', 'Statement of', {select: L.map(c => [iso(c.S), `${dlong(c.S)}${cardIntFor(iso(c.S)) ? ` · logged ${money(cardIntFor(iso(c.S)).amount)}` : ''}`])})}${field('ci', 'amount', 'Interest charged (€)', {money: true, ph: '19.52'})}${field('ci', 'bal', 'New balance (€)', {money: true, ph: '2,237.42', hint: '“New Balance”, page 1: we pay 10% of it'})}${field('ci', 'min', 'Minimum payment (€)', {money: true, ph: '111.87', hint: '“Current Minimum Payment”, page 1'})}</div>
     ${formEnd(S.errAt === 'ci', 'cardInt', 'Save the interest')}
     ${done.length ? `<div class="kv">${done.map(e => `<span>${dshort(pd(e.stmt))} statement</span><span>${money(e.amount)}</span>`).join('')}</div>` : ''}
     ${cardRateFromStmt() ? `<p class="mut fs85">Estimates for the next statements use what the last one really charged: about ${(cardRateY() * 100).toFixed(1)}% a year on the balance.</p>` : ''}</div>`;
@@ -244,15 +248,16 @@ async function cardIntSave(){
   if (!has(f.amount) || !(num(f.amount) >= 0) || !isFinite(num(f.amount))) return (S.err = 'Type the interest charged, in euros (0 if there was none).', render());
   if (num(f.amount) > 200) return (S.err = 'That looks too big for one month’s interest. Check the “Interest Charged” line on page 1.', render());
   if (has(f.min) && !(num(f.min) >= 0 && isFinite(num(f.min)))) return (S.err = 'Type the minimum payment in euros, or leave it empty.', render());
+  if (has(f.bal) && !(num(f.bal) >= 0 && isFinite(num(f.bal)))) return (S.err = 'Type the new balance in euros, or leave it empty.', render());
   if (!needDb()) return;
   S.err = '';
   const amount = Math.round(num(f.amount) * 100) / 100, sIso = iso(c.S), on = iso(addDays(c.S, 1)), old = cardIntFor(sIso);
   const b = balanceAt(sIso), base = b ? num(b.amount) : null, days = dayDiff(c.prev, c.S);   // no card balance logged by then (a statement from before the system): no base, so it isn't used for the rate
   const est = base != null ? Math.round(Math.max(0, base) * cardRateY() / 365 * days * 100) / 100 : null;   // the estimate the system was using: the rate of the last real statement (the APR before the first)
-  const doc = {type: 'interest', stmt: sIso, date: on, amount, ...(base != null ? {base: Math.round(base * 100) / 100} : {}), ...(has(f.min) ? {min: Math.round(num(f.min) * 100) / 100} : old && has(old.min) ? {min: num(old.min)} : {}), days, note: `Interest on the ${dshort(c.S)} statement`, at: `${on}T00:00:00.000Z`, loggedAt: new Date().toISOString()};   // at: the start of its day, so a money check that day already has it
+  const doc = {type: 'interest', stmt: sIso, date: on, amount, ...(base != null ? {base: Math.round(base * 100) / 100} : {}), ...(has(f.min) ? {min: Math.round(num(f.min) * 100) / 100} : old && has(old.min) ? {min: num(old.min)} : {}), ...(has(f.bal) ? {bal: Math.round(num(f.bal) * 100) / 100} : old && has(old.bal) ? {bal: num(old.bal)} : {}), days, note: `Interest on the ${dshort(c.S)} statement`, at: `${on}T00:00:00.000Z`, loggedAt: new Date().toISOString()};   // at: the start of its day, so a money check that day already has it
   try {
     if (old) await S.db.doc('cardlog/' + old.id).set(doc); else await S.db.collection('cardlog').add(doc);
-    await logChange('card', `AIB card interest on the ${dshort(c.S)} statement: ${money(amount)}, from the statement${old ? ` (was ${money(old.amount)})` : est != null ? ` (the estimate was about ${money(est)})` : ''}. It replaces the estimate in the card balance, the month result and the money check.${has(doc.min) ? ` Minimum payment ${money(doc.min)}, due ${dlong(c.D)}.` : ''}`, {tell: ''});
+    await logChange('card', `AIB card interest on the ${dshort(c.S)} statement: ${money(amount)}, from the statement${old ? ` (was ${money(old.amount)})` : est != null ? ` (the estimate was about ${money(est)})` : ''}. It replaces the estimate in the card balance, the month result and the money check.${has(doc.min) ? ` Minimum payment ${money(doc.min)}, due ${dlong(c.D)}.` : ''}${has(doc.bal) ? ` New balance ${money(doc.bal)}: we pay at least ${money(Math.max(has(doc.min) ? doc.min : 0, Math.ceil(doc.bal * AIB_SAFE_PCT) / 100))} by ${dlong(cardMinBy(c))}.` : ''}`, {tell: ''});
     S.f.ci = {}; toast('Interest saved'); render();
   } catch (e) { writeErr(e); }
 }
