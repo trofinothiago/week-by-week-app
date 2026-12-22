@@ -4431,7 +4431,7 @@ function woAskBox(P){   // the decision, with Rory: ask him, his answer in his w
 const woStopBtn = label => S.canWrite ? `<div class="actions"><button class="linkbtn" data-act="woStop">${label}</button></div>` : '';
 function woStepRow(P, w, i){
   const cls = w.past ? (w.clean ? 'done' : 'slip') : w.now || (!P.live && i === 0) ? 'now' : 'later';
-  const sub = [`${money(w.limit)} to live on`, w.minUp > .005 ? `${money(w.minUp)} more to the card: 10% of the AIB statement` : '', w.topUp ? `${money(w.topUp)} to the Bills Pocket` : '', w.jb ? `${money(w.jb)} of Joint bills` : '', w.real && w.real.emerg > .005 ? `${money(w.real.emerg)} real emergency, not counted` : '', w.past && !w.clean ? w.slips.map(s => WO_SLIP[s]).join(', ') : ''].filter(Boolean).join(' · ');
+  const sub = [`${money(w.limit)} to live on`, w.minUp > .005 ? `${money(w.minUp)} more for AIB’s 10%` : '', w.topUp ? `${money(w.topUp)} to the Bills Pocket` : '', w.jb ? `${money(w.jb)} of Joint bills` : '', w.real && w.real.emerg > .005 ? `${money(w.real.emerg)} real emergency, not counted` : '', w.past && !w.clean ? w.slips.map(s => WO_SLIP[s]).join(', ') : ''].filter(Boolean).join(' · ');
   return `<div class="rung ${cls}"><span class="rn">${w.past && w.clean ? '✓' : w.k}</span><div><b>Week of ${dshort(w.ws)}</b><p>${esc(sub)}</p></div><span class="rw">${m0(w.card)} → card</span></div>`;
 }
 function woStepsPanel(P){   // the steps: a bit less to live on each week, the same bit more to the card
