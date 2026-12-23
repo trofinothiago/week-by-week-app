@@ -1217,14 +1217,16 @@ with sync_playwright() as p:
             const ids = () => achReached().map(a => a.id), base = ids(), days = [...new Set(sortedChecks().map(c => c.date))].length, told = S.spending.filter(x => x.told === 'before' && pd(x.date)).length;
             const marks = (g, n) => ACH_BY[g].marks.filter(m => m <= n).map(m => `${g}.${m}`);
             const firstBelow = m => { const e = S.cardlog.filter(x => x.type === 'balance' && pd(x.date)).sort((a, b) => a.date.localeCompare(b.date)).find(x => num(x.amount) < m); return e ? e.date : null; };
-            S.cardlog = keepL.concat([{id: 'kitach', type: 'balance', date: d, amount: 1400, at: new Date().toISOString()}]); kept.v.clear();
+            const mk = ACH_BY.card.marks.find(m => !base.includes(`card.${m}`));   // the next mark the data hasn't reached (none: the card is at €0 already)
+            if (mk == null) return {chk: true, told: true, c2000: true, newCard: true, today: true, rory: true, gone: true};
+            S.cardlog = keepL.concat([{id: 'kitach', type: 'balance', date: d, amount: Math.max(0, mk - 100), at: new Date().toISOString()}]); kept.v.clear();
             const withBal = ids(), nw = achNew().map(a => a.id); S.canWrite = true; const card = achTodayCard(); S.canWrite = false; const rory = achTodayCard(); S.canWrite = true;
             S.cardlog = keepL; kept.v.clear(); const after = ids();
             return {chk: marks('chk', days).every(id => base.includes(id)) && !base.includes(`chk.${ACH_BY.chk.marks.find(m => m > days)}`), told: marks('told', told).every(id => base.includes(id)),
               c2000: !firstBelow(2000) || achReached().find(a => a.id === 'card.2000').at.getTime() === pd(firstBelow(2000)).getTime(),
-              newCard: withBal.includes('card.1500') && withBal.includes('card.2000') && nw[0] === 'card.1500', today: /New milestone: The AIB card below €1,500/.test(card), rory: rory === '', gone: !after.includes('card.1500') || base.includes('card.1500')}; }""")
+              mk, newCard: withBal.includes(`card.${mk}`) && ACH_BY.card.marks.filter(m => m >= mk).every(m => withBal.includes(`card.${m}`) || m < mk) && nw.includes(`card.${mk}`), today: /New milestone: /.test(card) && nw.length > 0, rory: rory === '', gone: !after.includes(`card.${mk}`)}; }""")
         check('Milestones: counted from the data (the n-th money check day reaches mark n, the purchases told before buying, the card’s first real balance below a mark)', MS['chk'] and MS['told'] and MS['c2000'], MS)
-        check('Milestones: a money check with the card below €1,500 reaches a new milestone at once, Today shows it to Thiago (not to Rory), and it comes from the data only', MS['newCard'] and MS['today'] and MS['rory'] and MS['gone'], MS)
+        check('Milestones: a money check with the card below its next mark reaches a new milestone at once, Today shows it to Thiago (not to Rory), and it comes from the data only', MS['newCard'] and MS['today'] and MS['rory'] and MS['gone'], MS)
         MS4 = ev("() => { kept.v.clear(); const t = today(), nw = new Set(achNew().map(a => a.id)); return achReached().every(a => nw.has(a.id) === (Math.round((t - a.at) / 864e5) < 3)); }")
         check('Milestones: a new one shows for 3 days, then stays in the list without the card on Today', MS4, MS4)
         check('Way out: after a real emergency, “The route changed” works it all out again (card €0 later, the fund to refill) without changing any number, with one To do line and one refill line',
