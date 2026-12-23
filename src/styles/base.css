@@ -161,6 +161,16 @@ p{margin:0}
 .cbar > i{display:block;height:100%;border-right:2px solid var(--sheet)}
 .cbar > i:last-child{border-right:0}
 .cbar > i.free{background:repeating-linear-gradient(135deg,var(--rule2) 0 6px,var(--sheet) 6px 9px)}
+.czone{margin:6px 0 12px}
+.czbar{position:relative;display:flex;height:8px}
+.czbar > i{display:block;height:100%}
+.czbar > i.ok{background:var(--ok);border-radius:4px 0 0 4px}
+.czbar > i.warn{background:var(--warn)}
+.czbar > i.bad{flex:1;background:var(--bad);border-radius:0 4px 4px 0}
+.czbar > b{position:absolute;top:-5px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--sheet)}
+.czlab{display:flex;font-size:.82rem;color:var(--muted);margin-top:5px;line-height:1.2}
+.czlab > span{flex:none;overflow:hidden;white-space:nowrap;padding-right:4px}
+.czlab > span:last-child{flex:1;padding-right:0}
 .clegend{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 14px;font-size:.92rem;align-items:center}
 .clegend .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px;background:var(--c)}
 .clegend .sw.free{background:repeating-linear-gradient(135deg,var(--rule) 0 3px,var(--sheet) 3px 5px);border:1px solid var(--rule)}

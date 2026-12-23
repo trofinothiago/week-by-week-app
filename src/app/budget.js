@@ -52,7 +52,13 @@ function commitReal(m0){   // what really happened in a month so far, in commitA
   return {a, z, income, got, g, committed, free: income - committed - g.personal - g.saving - g.other, pct: income > 0 ? committed / income : null};
 }
 const pctTxt = p => p == null ? '—' : `${Math.round(p * 100)}%`;
-const commitState = p => p == null ? 'idle' : p > .8 ? 'bad' : p > .65 ? 'warn' : 'ok';
+const COMMIT_OK = .65, COMMIT_TIGHT = .8;   // the safe limits: up to 65% of income promised is comfortable, 65–80% is tight, over 80% leaves no room for surprises
+const commitState = p => p == null ? 'idle' : p > COMMIT_TIGHT ? 'bad' : p > COMMIT_OK ? 'warn' : 'ok';
+function commitZones(c, tot){   // under the projected bar, on the same scale: where comfortable ends (65%) and where there's no room (80%), and where we are
+  const w = v => (v * c.income / tot * 100).toFixed(2), at = Math.min(100, c.committed / tot * 100).toFixed(2);
+  return `<div class="czone" role="img" aria-label="${pctTxt(c.pct)} committed. Comfortable up to 65%, tight to 80%, no room over 80%"><div class="czbar"><i class="ok" style="width:${w(COMMIT_OK)}%"></i><i class="warn" style="width:${w(COMMIT_TIGHT - COMMIT_OK)}%"></i><i class="bad"></i><b style="left:${at}%"></b></div>
+    <div class="czlab"><span style="width:${w(COMMIT_OK)}%">Comfortable · to 65%</span><span style="width:${w(COMMIT_TIGHT - COMMIT_OK)}%">Tight</span><span>No room</span></div></div>`;
+}
 function commitBar(c, real){   // the month as one bar: the projection (commitAt), or what really happened so far (commitReal)
   if (!(c.income > 0)) return '';
   const segs = BUD.map(([k, l, col]) => [k, l, col, c.g[k]]).filter(x => x[3] > 0), per = real ? 'so far' : 'a month';
@@ -60,7 +66,7 @@ function commitBar(c, real){   // the month as one bar: the projection (commitAt
   if (c.g.other > 0) segs.push(['other', 'Other purchases', 'var(--personal)', c.g.other]);
   if (c.g.saving > 0) segs.push(['saving', 'Emergency fund (saving)', SAVE_BG, c.g.saving]);
   const tot = Math.max(c.income, segs.reduce((a, x) => a + x[3], 0)), left = real ? (c.free < 0 ? 'More than the month’s income' : 'Not spent yet') : essentialsKnown() ? (c.free < 0 ? 'Short' : 'Free') : 'Left, before the shop, cigarettes and drinks';
-  return `<div class="cbar" role="img" aria-label="${pctTxt(c.pct)} of income ${real ? 'already gone to what’s committed' : 'committed'}">${segs.map(([k, l, col, v]) => `<i style="width:${(v / tot * 100).toFixed(2)}%;background:${col}" title="${esc(l)}: ${esc(money(v))} ${per}"></i>`).join('')}${c.free > 0 ? `<i class="free" style="width:${(c.free / tot * 100).toFixed(2)}%" title="${left}: ${esc(money(c.free))} ${per}"></i>` : ''}</div>
+  return `<div class="cbar" role="img" aria-label="${pctTxt(c.pct)} of income ${real ? 'already gone to what’s committed' : 'committed'}">${segs.map(([k, l, col, v]) => `<i style="width:${(v / tot * 100).toFixed(2)}%;background:${col}" title="${esc(l)}: ${esc(money(v))} ${per}"></i>`).join('')}${c.free > 0 ? `<i class="free" style="width:${(c.free / tot * 100).toFixed(2)}%" title="${left}: ${esc(money(c.free))} ${per}"></i>` : ''}</div>${real ? '' : commitZones(c, tot)}
     <div class="clegend">${segs.map(([k, l, col, v]) => `<span><i class="sw" style="--c:${col}"></i>${esc(l)}</span><span class="v">${money(v)}</span><span class="p">${pctTxt(v / c.income)}</span>`).join('')}
       ${c.g.back > .005 ? `<span><i class="sw" style="--c:var(--rule2)"></i>Taken back out of the Vault by hand (rule 2)</span><span class="v">−${money(c.g.back)}</span><span class="p">${pctTxt(-c.g.back / c.income)}</span>` : ''}
       <span><i class="sw free"></i><b>${left}</b></span><span class="v"><b>${money(c.free)}</b></span><span class="p">${pctTxt(c.free / c.income)}</span>
@@ -86,6 +92,7 @@ function commitTimeline(opt){
     ${yGrid(ticks, y, L, W, R)}
     ${bars}
     <line x1="${L}" x2="${W - R}" y1="${y(inc).toFixed(1)}" y2="${y(inc).toFixed(1)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4"/>
+    ${[[COMMIT_OK, 'var(--warn)', '65%'], [COMMIT_TIGHT, 'var(--bad)', '80%']].map(([f, col, t]) => `<line x1="${L}" x2="${W - R}" y1="${y(inc * f).toFixed(1)}" y2="${y(inc * f).toFixed(1)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="2 3"/>${monoText(L - 6, (y(inc * f) + 4).toFixed(1), t, col, {anchor: 'end'})}`).join('')}
     <text x="${W - R}" y="${(y(inc) - 5).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif">Income</text>
     ${cs.map(({m}, i) => i % (nw ? 6 : 3) === 0 ? monoText((L + i * (bw + gap) + gap / 2 + bw / 2).toFixed(1), H - 10, esc(fMY.format(m)), 'var(--muted)', {anchor: 'middle'}) : '').join('')}
   </svg>`;
