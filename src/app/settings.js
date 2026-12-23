@@ -118,7 +118,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.23-4';
+const APP_VERSION = '2026.12.23-5';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);
@@ -275,8 +275,8 @@ function backupPanel(){
     <div class="actions"><button class="btn strong" data-act="backup">⬇ Download a backup</button></div></section>`;
 }
 /* ---------- notifications on this phone (the app's data layer gives 'notify'; each of us chooses for ourselves) ---------- */
-const NTF_KINDS = {viewer: [['asks', 'Thiago is asking you'], ['decided', 'Decisions, and anything decided without you'], ['buys', 'Purchases and card charges'], ['shop', 'The shop, cigarettes and drinks'], ['pots', 'Bills Pocket, Vault or emergency fund used'], ['moves', 'Bills paid, transfers and money added'], ['edits', 'Anything changed, undone or deleted'], ['report', 'The weekly report']],
-  editor: [['answers', 'Rory’s answers'], ['weather', 'Orange and red weather warnings for Wexford'], ['system', 'Something in the app stopped working']]};
+const NTF_KINDS = {viewer: [['asks', 'Thiago is asking you'], ['decided', 'Decisions, and anything decided without you'], ['buys', 'Purchases and card charges'], ['shop', 'The shop, cigarettes and drinks'], ['pots', 'Bills Pocket, Vault or emergency fund used'], ['moves', 'Bills paid, transfers and money added'], ['edits', 'Anything changed, undone or deleted'], ['report', 'The weekly report'], ['wins', 'Milestones and surprises']],
+  editor: [['answers', 'Rory’s answers and cheers'], ['weather', 'Orange and red weather warnings for Wexford'], ['system', 'Something in the app stopped working']]};
 const NTF_STATE = {install: 'To get notifications, open Week by Week from its icon on the Home Screen (in Safari: Share → Add to Home Screen). The iPhone only allows them there, from iOS 16.4.',
   unsupported: 'This browser can’t show notifications from Week by Week.', blocked: 'Notifications are blocked for Week by Week on this phone. Turn them on in the iPhone’s Settings → Notifications → Week by Week, then come back here.',
   off: 'Off on this phone.', on: 'On for this phone.'};

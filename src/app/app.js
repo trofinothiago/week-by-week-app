@@ -144,6 +144,7 @@ function render(){
   if (iosOn){ iosCards(); iosFolds(); }
   if (fid){ const el = document.getElementById(fid); if (el && el !== document.activeElement){ el.focus({preventScroll:true}); if (s0 != null) el.setSelectionRange(s0, s1); } }
   const loaded = ['settings','plan','facts','bills','cardlog','spending','wishlist','changelog','weeks','wise','checks','klarna','loans','assets','moves'].every(k => S.got[k]);
+  if (loaded && S.canWrite) setTimeout(achAnnounce, 0);   // a new milestone or surprise: one History line for Rory's phone
   $('#sync').textContent = S.noDb ? 'Not connected.' : loaded ? `Saved · ${S.bills.length} bills · ${S.spending.length} purchases logged` : 'Loading…';
 }
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 2600); }
@@ -347,6 +348,7 @@ document.addEventListener('click', async e => {
     case 'planCancel': S.f.plan = null; S.err = ''; render(); break;
     case 'woAsk': case 'woStart': case 'woStop': await woAction(a); break;
     case 'rwUse': case 'rwUndo': if (needDb()) await rwAction(a, b.dataset.id); break;
+    case 'cheer': await roryCheer(b.dataset.id); break;
     case 'planTog': case 'planRule': case 'planInvest': case 'planExtra': case 'planEfToCard': case 'planCardToEf': await planAction(a, b); break;
     case 'setSave': setSave(); break;
     case 'ntfOn': ntfDo(n => n.on(S.canWrite ? 'Thiago’s phone' : 'Rory’s phone'), st => { S.ntf.state = st; return st === 'on' ? 'Notifications on for this phone' : ''; }); break;

@@ -63,7 +63,7 @@ function achPanel(){   // Plan → Way out: each group, the last mark reached an
   const A = achReached(), fresh = new Set(achNew().map(a => a.id));
   const rows = ACH_G.map(G => { const got = A.filter(a => a.g === G.g), last = got[got.length - 1], next = achNext(G.g);
     if (!last && !next) return '';
-    const sub = [last ? `${G.t} · ${dshort(last.at)}` : '', next ? `next: ${next.replace(/^(The|A) /, w => w.toLowerCase())}` : 'all done'].filter(Boolean).join(' · ');
+    const sub = [last ? `${G.t} · ${dshort(last.at)}${achCheer(last.id) ? ' · Rory cheered' : ''}` : '', next ? `next: ${next.replace(/^(The|A) /, w => w.toLowerCase())}` : 'all done'].filter(Boolean).join(' · ');
     return `<div class="ios-row"><span class="ios-chip ${last ? 'c-joint' : 'c-muted'}">${ico(last ? 'medal' : 'steps')}</span><span class="txt"><b>${esc(last ? last.t : G.t)}${last && fresh.has(last.id) ? ' <span class="chip ok">New</span>' : ''}</b><small>${esc(sub)}</small></span></div>`; }).join('');
   return `<section class="panel"><header><h2>Milestones</h2><span class="mut fs85">${A.length} reached</span></header>
     <div class="ios-list">${rows}</div><p class="mut fs85">A milestone never goes away: it counts the total, never a streak. Nothing resets, and nothing compares the two of us.</p></section>`;
@@ -129,4 +129,32 @@ async function rwAction(a, id){   // Done marks a reward as enjoyed; Undo takes 
   const used = {...(PL().rewardsUsed || {})}; if (a === 'rwUse') used[id] = iso(today()); else delete used[id];
   if (await planWrite({rewardsUsed: used}, [])) await logChange('plan', `${a === 'rwUse' ? 'Reward enjoyed' : 'Undone: reward enjoyed'}: ${r.t}`, {tell: ''});
   render();
+}
+/* ---------- Rory: he sees them, cheers a milestone with one tap, and his phone is told (step 3, with Rory's yes) ---------- */
+const ACH_RORY = 7;   // Rory's report shows the milestones and surprises of the last 7 days
+const achCheer = id => S.answers.find(a => a.kind === 'cheer' && a.ref === id) || null;
+function roryWinsCard(){   // Rory's report, live: what we've done lately, a cheer for each milestone
+  const t = today(), A = achReached().filter(a => dayDiff(a.at, t) < ACH_RORY).reverse(), R = rwData().filter(r => dayDiff(r.at, t) < ACH_RORY);
+  if (!A.length && !R.length) return '';
+  const row = (title, sub, cheer) => `<div class="brow"><span class="bi ok">✓</span><span><b>${esc(title)}</b><small>${esc(sub)}</small></span>${cheer}</div>`;
+  const cheer = a => { const c = achCheer(a.id); return c ? '<span class="bsmall">You cheered</span>' : S.canAnswer ? `<button type="button" class="btn small" data-act="cheer" data-id="${esc(a.id)}">Cheer</button>` : ''; };
+  return `<div class="board"><section class="bcard wide"><h3>Well done this week <span class="bh">milestones and surprises</span></h3><div class="blist">
+    ${A.map(a => row(a.t, `${ACH_BY[a.g].t} · ${dshort(a.at)}`, cheer(a))).join('')}${R.map(r => row(`Surprise: ${r.t}`, `${r.why}${r.used ? ' · enjoyed' : ''}`, '')).join('')}</div>
+    <p class="bsmall">The app counts these from what we do. They never reset.${S.canAnswer ? ' A cheer goes to Thiago’s phone.' : ''}</p></section></div>`;
+}
+async function roryCheer(id){   // from Rory's own account only: the database writes the History line and tells Thiago
+  const a = achReached().find(x => x.id === id); if (!S.db || !S.canAnswer || !a || achCheer(id)) return;
+  try { await S.db.collection('answers').add({kind: 'cheer', ref: id, asked: iso(a.at), answer: 'yes', said: 'Well done!', what: a.t}); toast('Sent to Thiago'); render(); } catch (e) { writeErr(e); }
+}
+let achSaying = false;
+async function achAnnounce(){   // Thiago's app: a new milestone or surprise gets one History line for Rory's phone, once (config/plan.achSaid)
+  if (achSaying || !S.canWrite || !S.db) return;
+  const said = PL().achSaid || {}, t = today();
+  const items = [...achNew().map(a => [a.id, `New milestone: ${a.t}`]), ...rwNew().map(r => [r.id, `Surprise unlocked: ${r.t}`])].filter(([id]) => !said[id]);
+  if (!items.length) return;
+  achSaying = true;
+  try { const keep = Object.fromEntries(Object.entries(said).filter(([, d]) => dayDiff(pd(d), t) < 60));
+    for (const [id] of items) keep[id] = iso(t);
+    if (await planWrite({achSaid: keep}, [])) await logChange('plan', items.map(([, x]) => x).join(' · '), {tell: 'wins'}); }
+  finally { achSaying = false; }
 }

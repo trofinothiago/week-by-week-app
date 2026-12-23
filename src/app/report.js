@@ -389,7 +389,7 @@ function vRory(){
   if (S.f.rory.tab === 'year'){ const ys = taxYears(), y = ys.includes(Number(S.f.rory.y)) ? Number(S.f.rory.y) : ys[0];
     const P = yearPick('rory', ys);
     return `<div class="stack">${tabs}${P.tabs ? `<div class="actions">${P.tabs}</div>` : ''}${P.older}${yearBoard(yearShown(y).Y, false)}${pdf(y)}</div>`; }
-  return `<div class="stack">${tabs}<div class="weeknav mid"><button class="btn small" data-act="wkPrev" aria-label="Previous week">←</button><b>${weekLabel(ws)}</b><button class="btn small" data-act="wkNext" aria-label="Next week"${isCur ? ' disabled' : ''}>→</button></div>${isCur ? roryAskCard() : ''}${reportFull(ws, reportData(ws))}${pdf(0)}${ntfRoryCard()}</div>`;
+  return `<div class="stack">${tabs}<div class="weeknav mid"><button class="btn small" data-act="wkPrev" aria-label="Previous week">←</button><b>${weekLabel(ws)}</b><button class="btn small" data-act="wkNext" aria-label="Next week"${isCur ? ' disabled' : ''}>→</button></div>${isCur ? roryAskCard() + roryWinsCard() : ''}${reportFull(ws, reportData(ws))}${pdf(0)}${ntfRoryCard()}</div>`;
 }
 /* ---------- PDF ---------- */
 function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); }); }

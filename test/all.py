@@ -14,10 +14,10 @@ def run(name, *cmd):
     return r.returncode == 0 and not bad
 what = sys.argv[1]
 if what == 'code':
-    sql = [f'supabase/{f}' for f in sorted(os.listdir('supabase')) if f.endswith('.sql')]; base = [f for f in sql if not f.startswith(('supabase/004', 'supabase/006'))]
+    sql = [f'supabase/{f}' for f in sorted(os.listdir('supabase')) if f.endswith('.sql')]; base = [f for f in sql if not f.startswith(('supabase/004', 'supabase/006', 'supabase/008'))] + ['supabase/008_cheers.sql']
     ok = [run('the built files match the source', 'bash', '-c', f'{PY} tools/build.py && git diff --exit-code --stat -- index.html import.html')]
     ok += [run(t, 'node', f'test/{t}_test.mjs', *base) for t in ('rls', 'answers', 'push', 'years')]
-    ok += [run('watch', 'node', 'test/watch_test.mjs', *base, 'supabase/006_watch.sql'), run('webpush', 'node', 'test/webpush_test.mjs'), run('sw', 'node', 'test/sw_test.mjs'), run('smoke', PY, 'test/smoke.py')]
+    ok += [run('watch', 'node', 'test/watch_test.mjs', *base[:-1], 'supabase/006_watch.sql', 'supabase/008_cheers.sql'), run('webpush', 'node', 'test/webpush_test.mjs'), run('sw', 'node', 'test/sw_test.mjs'), run('smoke', PY, 'test/smoke.py')]
 else:
     now = sys.argv[2] if len(sys.argv) > 2 else 'today'
     if now == 'today': now = datetime.datetime.now(zoneinfo.ZoneInfo('Europe/Dublin')).strftime('%Y-%m-%dT07:45')

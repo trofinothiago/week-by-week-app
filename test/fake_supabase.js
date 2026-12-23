@@ -18,7 +18,7 @@
   window.__store = new Proxy({}, {get: (_, c) => Object.fromEntries(Object.entries(store[c] || {}).map(([k, v]) => [k, v.data])), ownKeys: () => Object.keys(store), getOwnPropertyDescriptor: () => ({enumerable: true, configurable: true})});
   window.__writes = []; window.__saved = []; window.__calls = [];
   window.__pushDevices = {}; window.__pushPrefs = {}; window.__pushTests = [];
-  const PUSH_DEFAULTS = {buys: 'now', shop: 'evening', moves: 'now', pots: 'now', asks: 'now', decided: 'now', edits: 'now', report: 'now', answers: 'now', weather: 'now', system: 'now', digestAt: '21:00', quiet: {from: '23:00', to: '08:00'}};   // as private.push_prefs_of
+  const PUSH_DEFAULTS = {buys: 'now', shop: 'evening', moves: 'now', pots: 'now', asks: 'now', decided: 'now', edits: 'now', report: 'now', answers: 'now', weather: 'now', system: 'now', wins: 'now', digestAt: '21:00', quiet: {from: '23:00', to: '08:00'}};   // as private.push_prefs_of
 
   const b64 = o => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
   const unb64 = s => JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/')));
@@ -112,7 +112,15 @@
       if (m !== 'POST') return res(405, {message: 'answers are never changed or deleted'});
       if (role !== 'viewer') return denied();
       const d = body.data || {}, said = String(d.said || '').trim(), ts = now();
-      if (!['compare', 'wish', 'plan'].includes(d.kind) || !['yes', 'no'].includes(d.answer) || !d.ref || said.length < 2) return res(400, {code: '23514', message: 'check constraint'});
+      if (!['compare', 'wish', 'plan', 'cheer'].includes(d.kind) || !['yes', 'no'].includes(d.answer) || !d.ref || said.length < 2) return res(400, {code: '23514', message: 'check constraint'});
+      if (d.kind === 'cheer'){   // a cheer for a milestone (supabase/008_cheers.sql): a milestone's id, its day in the last 60 days, what it was; once each
+        const what = String(d.what || '').trim(), day = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Dublin'}).format(new Date(ts)), age = (Date.parse(day) - Date.parse(d.asked)) / 864e5;
+        if (!/^[a-z]{2,6}\.[A-Za-z0-9._-]{1,60}$/.test(d.ref) || !(age >= -1 && age <= 60) || what.length < 2) return res(400, {code: '22023', message: 'That isn\'t a milestone'});
+        if (Object.values(A).some(a => a.data.kind === 'cheer' && a.data.ref === d.ref)) return res(409, {code: '23505', message: 'Already cheered'});
+        const data = {...d, at: ts, said, what}; A[body.id] = {data, at: ts}; window.__writes.push(['answer', body.id]);
+        (store.changelog ||= {})['ans' + body.id] = {data: {at: ts, date: day, kind: 'plan', text: `Rory cheered, from his own account: ${what} (“${said}”).`, short: `Rory cheered: ${what} · “${said}”`, step: 'cheer', rory: 'cheer', tell: 'answers'}, at: ts};
+        return res(201, [pick({id: body.id, data, at: ts}, q.get('select'))]);
+      }
       const pl = d.kind === 'plan' ? ((store.config || {}).plan || {}).data || {} : null;   // the way out (supabase/007_way_out.sql): the question is config/plan.wayAsk
       const c = pl ? {data: pl.wayAsk} : (store[d.kind === 'compare' ? 'compare' : 'wishlist'] || {})[d.ref], qd = c && c.data;
       const open = d.kind === 'plan' ? qd && qd.ref === d.ref && qd.asked === d.asked && !(pl.wayOut && pl.wayOut.ref === d.ref)

@@ -4688,7 +4688,7 @@ function achPanel(){   // Plan → Way out: each group, the last mark reached an
   const A = achReached(), fresh = new Set(achNew().map(a => a.id));
   const rows = ACH_G.map(G => { const got = A.filter(a => a.g === G.g), last = got[got.length - 1], next = achNext(G.g);
     if (!last && !next) return '';
-    const sub = [last ? `${G.t} · ${dshort(last.at)}` : '', next ? `next: ${next.replace(/^(The|A) /, w => w.toLowerCase())}` : 'all done'].filter(Boolean).join(' · ');
+    const sub = [last ? `${G.t} · ${dshort(last.at)}${achCheer(last.id) ? ' · Rory cheered' : ''}` : '', next ? `next: ${next.replace(/^(The|A) /, w => w.toLowerCase())}` : 'all done'].filter(Boolean).join(' · ');
     return `<div class="ios-row"><span class="ios-chip ${last ? 'c-joint' : 'c-muted'}">${ico(last ? 'medal' : 'steps')}</span><span class="txt"><b>${esc(last ? last.t : G.t)}${last && fresh.has(last.id) ? ' <span class="chip ok">New</span>' : ''}</b><small>${esc(sub)}</small></span></div>`; }).join('');
   return `<section class="panel"><header><h2>Milestones</h2><span class="mut fs85">${A.length} reached</span></header>
     <div class="ios-list">${rows}</div><p class="mut fs85">A milestone never goes away: it counts the total, never a streak. Nothing resets, and nothing compares the two of us.</p></section>`;
@@ -4754,6 +4754,34 @@ async function rwAction(a, id){   // Done marks a reward as enjoyed; Undo takes 
   const used = {...(PL().rewardsUsed || {})}; if (a === 'rwUse') used[id] = iso(today()); else delete used[id];
   if (await planWrite({rewardsUsed: used}, [])) await logChange('plan', `${a === 'rwUse' ? 'Reward enjoyed' : 'Undone: reward enjoyed'}: ${r.t}`, {tell: ''});
   render();
+}
+/* ---------- Rory: he sees them, cheers a milestone with one tap, and his phone is told (step 3, with Rory's yes) ---------- */
+const ACH_RORY = 7;   // Rory's report shows the milestones and surprises of the last 7 days
+const achCheer = id => S.answers.find(a => a.kind === 'cheer' && a.ref === id) || null;
+function roryWinsCard(){   // Rory's report, live: what we've done lately, a cheer for each milestone
+  const t = today(), A = achReached().filter(a => dayDiff(a.at, t) < ACH_RORY).reverse(), R = rwData().filter(r => dayDiff(r.at, t) < ACH_RORY);
+  if (!A.length && !R.length) return '';
+  const row = (title, sub, cheer) => `<div class="brow"><span class="bi ok">✓</span><span><b>${esc(title)}</b><small>${esc(sub)}</small></span>${cheer}</div>`;
+  const cheer = a => { const c = achCheer(a.id); return c ? '<span class="bsmall">You cheered</span>' : S.canAnswer ? `<button type="button" class="btn small" data-act="cheer" data-id="${esc(a.id)}">Cheer</button>` : ''; };
+  return `<div class="board"><section class="bcard wide"><h3>Well done this week <span class="bh">milestones and surprises</span></h3><div class="blist">
+    ${A.map(a => row(a.t, `${ACH_BY[a.g].t} · ${dshort(a.at)}`, cheer(a))).join('')}${R.map(r => row(`Surprise: ${r.t}`, `${r.why}${r.used ? ' · enjoyed' : ''}`, '')).join('')}</div>
+    <p class="bsmall">The app counts these from what we do. They never reset.${S.canAnswer ? ' A cheer goes to Thiago’s phone.' : ''}</p></section></div>`;
+}
+async function roryCheer(id){   // from Rory's own account only: the database writes the History line and tells Thiago
+  const a = achReached().find(x => x.id === id); if (!S.db || !S.canAnswer || !a || achCheer(id)) return;
+  try { await S.db.collection('answers').add({kind: 'cheer', ref: id, asked: iso(a.at), answer: 'yes', said: 'Well done!', what: a.t}); toast('Sent to Thiago'); render(); } catch (e) { writeErr(e); }
+}
+let achSaying = false;
+async function achAnnounce(){   // Thiago's app: a new milestone or surprise gets one History line for Rory's phone, once (config/plan.achSaid)
+  if (achSaying || !S.canWrite || !S.db) return;
+  const said = PL().achSaid || {}, t = today();
+  const items = [...achNew().map(a => [a.id, `New milestone: ${a.t}`]), ...rwNew().map(r => [r.id, `Surprise unlocked: ${r.t}`])].filter(([id]) => !said[id]);
+  if (!items.length) return;
+  achSaying = true;
+  try { const keep = Object.fromEntries(Object.entries(said).filter(([, d]) => dayDiff(pd(d), t) < 60));
+    for (const [id] of items) keep[id] = iso(t);
+    if (await planWrite({achSaid: keep}, [])) await logChange('plan', items.map(([, x]) => x).join(' · '), {tell: 'wins'}); }
+  finally { achSaying = false; }
 }
 /* ==== electricity: the tariff, the readings, the next bill before it comes ==== */
 /* ---------- electricity: the smart tariff, the weekly readings from the Energia app, and the next bill before it comes ---------- */
@@ -6837,7 +6865,7 @@ function vRory(){
   if (S.f.rory.tab === 'year'){ const ys = taxYears(), y = ys.includes(Number(S.f.rory.y)) ? Number(S.f.rory.y) : ys[0];
     const P = yearPick('rory', ys);
     return `<div class="stack">${tabs}${P.tabs ? `<div class="actions">${P.tabs}</div>` : ''}${P.older}${yearBoard(yearShown(y).Y, false)}${pdf(y)}</div>`; }
-  return `<div class="stack">${tabs}<div class="weeknav mid"><button class="btn small" data-act="wkPrev" aria-label="Previous week">←</button><b>${weekLabel(ws)}</b><button class="btn small" data-act="wkNext" aria-label="Next week"${isCur ? ' disabled' : ''}>→</button></div>${isCur ? roryAskCard() : ''}${reportFull(ws, reportData(ws))}${pdf(0)}${ntfRoryCard()}</div>`;
+  return `<div class="stack">${tabs}<div class="weeknav mid"><button class="btn small" data-act="wkPrev" aria-label="Previous week">←</button><b>${weekLabel(ws)}</b><button class="btn small" data-act="wkNext" aria-label="Next week"${isCur ? ' disabled' : ''}>→</button></div>${isCur ? roryAskCard() + roryWinsCard() : ''}${reportFull(ws, reportData(ws))}${pdf(0)}${ntfRoryCard()}</div>`;
 }
 /* ---------- PDF ---------- */
 function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); }); }
@@ -7288,7 +7316,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.23-4';
+const APP_VERSION = '2026.12.23-5';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);
@@ -7445,8 +7473,8 @@ function backupPanel(){
     <div class="actions"><button class="btn strong" data-act="backup">⬇ Download a backup</button></div></section>`;
 }
 /* ---------- notifications on this phone (the app's data layer gives 'notify'; each of us chooses for ourselves) ---------- */
-const NTF_KINDS = {viewer: [['asks', 'Thiago is asking you'], ['decided', 'Decisions, and anything decided without you'], ['buys', 'Purchases and card charges'], ['shop', 'The shop, cigarettes and drinks'], ['pots', 'Bills Pocket, Vault or emergency fund used'], ['moves', 'Bills paid, transfers and money added'], ['edits', 'Anything changed, undone or deleted'], ['report', 'The weekly report']],
-  editor: [['answers', 'Rory’s answers'], ['weather', 'Orange and red weather warnings for Wexford'], ['system', 'Something in the app stopped working']]};
+const NTF_KINDS = {viewer: [['asks', 'Thiago is asking you'], ['decided', 'Decisions, and anything decided without you'], ['buys', 'Purchases and card charges'], ['shop', 'The shop, cigarettes and drinks'], ['pots', 'Bills Pocket, Vault or emergency fund used'], ['moves', 'Bills paid, transfers and money added'], ['edits', 'Anything changed, undone or deleted'], ['report', 'The weekly report'], ['wins', 'Milestones and surprises']],
+  editor: [['answers', 'Rory’s answers and cheers'], ['weather', 'Orange and red weather warnings for Wexford'], ['system', 'Something in the app stopped working']]};
 const NTF_STATE = {install: 'To get notifications, open Week by Week from its icon on the Home Screen (in Safari: Share → Add to Home Screen). The iPhone only allows them there, from iOS 16.4.',
   unsupported: 'This browser can’t show notifications from Week by Week.', blocked: 'Notifications are blocked for Week by Week on this phone. Turn them on in the iPhone’s Settings → Notifications → Week by Week, then come back here.',
   off: 'Off on this phone.', on: 'On for this phone.'};
@@ -7646,6 +7674,7 @@ function render(){
   if (iosOn){ iosCards(); iosFolds(); }
   if (fid){ const el = document.getElementById(fid); if (el && el !== document.activeElement){ el.focus({preventScroll:true}); if (s0 != null) el.setSelectionRange(s0, s1); } }
   const loaded = ['settings','plan','facts','bills','cardlog','spending','wishlist','changelog','weeks','wise','checks','klarna','loans','assets','moves'].every(k => S.got[k]);
+  if (loaded && S.canWrite) setTimeout(achAnnounce, 0);   // a new milestone or surprise: one History line for Rory's phone
   $('#sync').textContent = S.noDb ? 'Not connected.' : loaded ? `Saved · ${S.bills.length} bills · ${S.spending.length} purchases logged` : 'Loading…';
 }
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 2600); }
@@ -7849,6 +7878,7 @@ document.addEventListener('click', async e => {
     case 'planCancel': S.f.plan = null; S.err = ''; render(); break;
     case 'woAsk': case 'woStart': case 'woStop': await woAction(a); break;
     case 'rwUse': case 'rwUndo': if (needDb()) await rwAction(a, b.dataset.id); break;
+    case 'cheer': await roryCheer(b.dataset.id); break;
     case 'planTog': case 'planRule': case 'planInvest': case 'planExtra': case 'planEfToCard': case 'planCardToEf': await planAction(a, b); break;
     case 'setSave': setSave(); break;
     case 'ntfOn': ntfDo(n => n.on(S.canWrite ? 'Thiago’s phone' : 'Rory’s phone'), st => { S.ntf.state = st; return st === 'on' ? 'Notifications on for this phone' : ''; }); break;

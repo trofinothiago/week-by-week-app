@@ -99,6 +99,28 @@ if (process.argv.some(f => f.endsWith('007_way_out.sql'))){
   await as('authenticated', T, `delete from docs where coll = 'config' and id = 'plan'`);
 }
 
+// cheers (supabase/008_cheers.sql): Rory cheers a milestone the app worked out, from his own account, once
+if (process.argv.some(f => f.endsWith('008_cheers.sql'))){
+  const day = new Date().toISOString().slice(0, 10), C = {kind: 'cheer', ref: 'clean.1', asked: day, answer: 'yes', said: 'Well done!', what: '1 clean week'};
+  r = await as('authenticated', T, ...ans('c0', C));
+  ok('cheers: Thiago cannot cheer for Rory', r.err === '42501', r.err);
+  r = await as('authenticated', R, ...ans('c1', {...C, ref: 'not a milestone'}));
+  ok('cheers: only a milestone’s id', r.err === '22023', r.err);
+  r = await as('authenticated', R, ...ans('c2', {...C, asked: '2020-01-01'}));
+  ok('cheers: not for something long ago', r.err === '22023', r.err);
+  r = await as('authenticated', R, ...ans('c3', {...C, what: ''}));
+  ok('cheers: says what it was', !!r.err, r.err);
+  r = await as('authenticated', R, ...ans('c4', C));
+  ok('cheers: Rory cheers from his own account', !r.err, r.msg);
+  r = await as('authenticated', T, `select data from docs where coll = 'changelog' and id = 'ansc4'`);
+  ok('… and its History line tells Thiago, outside the decisions', r.rows && r.rows[0] && r.rows[0].data.tell === 'answers' && r.rows[0].data.kind === 'plan' && r.rows[0].data.rory === 'cheer' && /Rory cheered, from his own account: 1 clean week \(“Well done!”\)/.test(r.rows[0].data.text), JSON.stringify(r.rows && r.rows[0]));
+  r = await as('authenticated', R, ...ans('c5', {...C, said: 'Again!'}));
+  ok('cheers: once for each milestone', r.err === '23505', r.err);
+  r = await as('authenticated', R, `update answers set data = data || '{"said":"x"}' where id = 'c4'`);
+  ok('cheers: never changed', r.err || r.n === 0, r.err);
+  await db.exec(`delete from public.answers; delete from public.docs`);
+}
+
 // the import brings answers back into their own table, as they were, with no new History line
 r = await as('authenticated', T, `select doc_import($1::jsonb) n`, [JSON.stringify([
   {coll: 'compare', id: 'c1', data: {name: 'Apple One', status: 'open', rory: {plan: 'p2', planName: 'Family', asked: ASK}}},

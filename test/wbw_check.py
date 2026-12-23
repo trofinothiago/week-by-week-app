@@ -515,7 +515,7 @@ with sync_playwright() as p:
 
     def f_load():   # what's read when the app opens, when the phone wakes up, and when older History is asked for
         load(NOW); first = ev("() => S.db.history.from()"); want = (NOW.replace(day=1) - datetime.timedelta(days=1)).replace(day=1).date().isoformat()
-        old = [k for k, c in seed['changelog'].items() if c['date'] < want and not c.get('rory')]; n = ev("() => S.changelog.length")
+        old = [k for k, c in seed['changelog'].items() if c['date'] < want and not c.get('rory')]; n = ev("() => S.changelog.filter(x => x.tell !== 'wins').length")   # the app's own line for a new milestone or surprise, written on opening, is new
         check('opening: History comes from last month on, with every decision; nothing else is left out', first == want and n == len(seed['changelog']) - len(old) and ev("() => DATA_COLLS.filter(k => k !== 'changelog').every(k => Object.keys(S[k] || {}).length === Object.keys(window.__store[k] || {}).length)"), [first, want, n, len(old)])
         wake = lambda: (ev("() => { window.__calls.length = 0; window.dispatchEvent(new Event('online')); }"), w(500), ev("() => window.__calls.filter(x => /docs/.test(x)).length"))[2]
         ev("() => { window.__b = {bills: S.bills, spending: S.spending, checks: S.checks}; }")
@@ -1243,6 +1243,21 @@ with sync_playwright() as p:
             ev(f"async () => {{ await rwAction('rwUndo', '{RK}'); await S.db.doc('cardlog/kitrw').delete(); }}"); w(600)
             R3 = ev(f"() => {{ kept.v.clear(); return {{back: !(PL().rewardsUsed || {{}})['{RK}'], gone: !rwData().some(x => x.id === '{RK}')}}; }}")
             check('Rewards: a milestone that holds a surprise unlocks it at once and Today shows it; Done keeps it as enjoyed with a quiet History line; Undo takes it back', R1['r'] and R1['nw'] and R1['today'] and R2['used'] and R2['quiet'] and R2['still'] and R3['back'] and R3['gone'], [R1, R2, R3])
+        # step 3 (with Rory's yes): Thiago's app tells Rory's phone once about a new milestone or surprise; Rory sees them and cheers a milestone from his own account
+        ev("() => { kept.v.clear(); render(); }"); w(800)
+        AN = ev("() => { const ids = [...achNew().map(a => a.id), ...rwNew().map(r => r.id)], said = PL().achSaid || {}; return {ids, said: ids.every(id => said[id]), lines: S.changelog.filter(x => x.tell === 'wins').length}; }")
+        ev("() => { render(); }"); w(800); AN2 = ev("() => S.changelog.filter(x => x.tell === 'wins').length")
+        check('Milestones: a new milestone or surprise gets one History line for Rory’s phone (tell wins), and opening again doesn’t repeat it', (not AN['ids'] or (AN['said'] and AN['lines'] >= 1)) and AN2 == AN['lines'], [AN, AN2])
+        CH = ev("() => { kept.v.clear(); const a = achReached().filter(x => Math.round((today() - x.at) / 864e5) <= 60).pop(); return a ? {id: a.id, recent: Math.round((today() - a.at) / 864e5) < 7} : null; }")
+        if CH:
+            rv0 = ev("() => { window.__as = 'viewer'; S.canWrite = false; S.canAnswer = true; render(); return {t: document.getElementById('view').innerText, card: roryWinsCard()}; }")
+            ev(f"async () => {{ await roryCheer('{CH['id']}'); }}"); w(800)
+            ev(f"async () => {{ await roryCheer('{CH['id']}'); }}"); w(400)
+            rv1 = ev("() => { render(); return roryWinsCard(); }")
+            ev("() => { window.__as = null; S.canWrite = true; S.canAnswer = false; render(); }"); w(300)
+            C2 = ev(f"() => {{ const h = S.changelog.filter(x => x.rory === 'cheer'); return {{ans: S.answers.filter(a => a.kind === 'cheer' && a.ref === '{CH['id']}').length, tell: h[0] && h[0].tell, kind: h[0] && h[0].kind, lines: h.length, panel: /Rory cheered/.test(achPanel()) || !achReached().filter(a => a.g === '{CH['id'].split('.')[0]}').pop() || achReached().filter(a => a.g === '{CH['id'].split('.')[0]}').pop().id !== '{CH['id']}'}}; }}")
+            recent_ok = ('Well done this week' in rv0['t'] and 'Cheer' in rv0['t'] and 'You cheered' in rv1) if CH['recent'] else (rv0['card'] == '' or 'Well done this week' in rv0['t'])
+            check('Rory: his report shows the week’s milestones with a Cheer; his cheer comes from his own account, once, and tells Thiago (Rory cheered on the milestone)', recent_ok and C2['ans'] == 1 and C2['lines'] == 1 and C2['tell'] == 'answers' and C2['kind'] == 'plan' and C2['panel'], [CH, C2])
         check('Way out: after a real emergency, “The route changed” works it all out again (card €0 later, the fund to refill) without changing any number, with one To do line and one refill line',
               not RC['none'] and abs(RC['c1'] - RC['c0'] - 300) < .01 and abs(RC['c2'] - RC['c1']) < .01 and RC['card'] == 300 and RC['fund'] == 40 and RC['later'] >= 1 and RC['box'] and RC['route'] == 1 and RC['refill'] <= 1, RC)
         check('Way out: a refund takes its purchase back', abs(E['e2']['spent'] - max(0, E['base']['spent'] - 4)) < .01, E['e2'])
@@ -1529,8 +1544,8 @@ with sync_playwright() as p:
         check('Tell: a bill decided without Rory is a decision, with the short line he reads', Lb.get('tell') == 'decided' and Lb.get('rory') == 'no' and Lb.get('short') == 'Added Kit ntf bill', Lb)
         act('wkSent'); w(300)
         check('Tell: the weekly report marked as sent tells Rory it’s ready', last().get('tell') == 'report', last())
-        TELLS = {'buys', 'shop', 'moves', 'pots', 'asks', 'decided', 'edits', 'report', 'answers'}
-        bad = ev("() => S.changelog.filter(x => x.tell && !['buys', 'shop', 'moves', 'pots', 'asks', 'decided', 'edits', 'report', 'answers'].includes(x.tell)).map(x => x.text.slice(0, 60))")
+        TELLS = {'buys', 'shop', 'moves', 'pots', 'asks', 'decided', 'edits', 'report', 'answers', 'wins'}
+        bad = ev("() => S.changelog.filter(x => x.tell && !['buys', 'shop', 'moves', 'pots', 'asks', 'decided', 'edits', 'report', 'answers', 'wins'].includes(x.tell)).map(x => x.text.slice(0, 60))")
         quiet = ev("() => S.changelog.filter(x => x.tell && /^(Electricity reading|Money check|Backup downloaded|AIB card interest)/.test(x.text)).map(x => x.text.slice(0, 60))")
         check('Tell: every tell is one the database knows (an empty one tells nobody); readings, money checks, backups and statement interest tell nobody', not bad and not quiet, bad + quiet)
         # Thiago's phone, in Settings → Setup

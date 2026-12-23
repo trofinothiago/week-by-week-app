@@ -43,6 +43,14 @@ ok('a line without a tell tells nobody', (await box()).length === 1);
 await line('l3', {kind: 'bill', text: 'Added Netflix €12.99 · Rory not asked yet', short: 'Added Netflix €12.99', rory: 'no', tell: 'decided'});
 q = await box(`ref = 'l3'`);
 ok('decided without Rory: its own title, and the short line he reads', q.length === 1 && q[0].title === 'Decided without you' && q[0].body === 'Added Netflix €12.99', JSON.stringify(q));
+if (process.argv.some(f => f.endsWith('008_cheers.sql'))){   // milestones and surprises tell Rory, with their own title
+  await line('lw', {kind: 'plan', text: 'New milestone: 1 clean week', tell: 'wins'});
+  q = await box(`ref = 'lw'`);
+  ok('a new milestone tells Rory, titled Well done', q.length === 1 && q[0].user_id === R && q[0].tell === 'wins' && q[0].title === 'Well done', JSON.stringify(q));
+  await line('lc', {kind: 'plan', text: 'Rory cheered, from his own account: 1 clean week (“Well done!”).', short: 'Rory cheered: 1 clean week', rory: 'cheer', tell: 'answers'});
+  q = await box(`ref = 'lc'`);
+  ok('Rory’s cheer tells Thiago, titled Rory cheered you on', q.length === 1 && q[0].user_id === T && q[0].title === 'Rory cheered you on', JSON.stringify(q));
+}
 await line('l4', {kind: 'spending', text: 'Purchase (one receipt at Aldi, €64.15): Groceries €52.15, Drinks €12.00', tell: 'shop', cats: {Groceries: 52.15, Drinks: 12}});
 q = await box(`ref = 'l4'`);
 ok('a shop line keeps its totals for the evening summary', q.length === 1 && q[0].cats && q[0].cats.Groceries === 52.15);
