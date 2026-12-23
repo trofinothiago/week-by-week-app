@@ -648,11 +648,13 @@ a.ios-row{text-decoration:none}
 .ios-hero .hn > b{font:700 var(--fs-hero)/1.05 var(--f-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .ios-hero .hs{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:var(--col);border-top:.5px solid var(--rule);padding-top:var(--pad)}
 .ios-hero .hs button > b{font:700 var(--fs-head) var(--f-display);font-variant-numeric:tabular-nums}
-.ios-go{display:flex;align-items:center;gap:var(--col);width:100%;border:0;border-radius:var(--r);background:var(--accent);color:#fff;padding:14px var(--pad);min-height:64px;text-align:left;font:inherit;cursor:pointer}
+.ios-go,.ios-win{display:flex;align-items:center;gap:var(--col);width:100%;border:0;border-radius:var(--r);background:var(--accent);color:#fff;padding:14px var(--pad);min-height:64px;text-align:left;font:inherit;cursor:pointer}
 .ios-go.ok{background:var(--ok-t);color:var(--ok);cursor:default}
-.ios-go .c{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,currentColor 18%,transparent)}
-.ios-go svg{width:20px;height:20px;flex:none}.ios-go > svg{width:14px;height:14px;opacity:.8}
-.ios-go .txt{flex:1;min-width:0;display:grid;gap:2px}.ios-go b{font-weight:600;font-size:var(--fs-row);line-height:1.25;text-wrap:pretty}.ios-go small{font-size:var(--fs-note);line-height:1.35;opacity:.92;text-wrap:pretty}
+.ios-win{background:var(--ok-t);color:var(--ink)}
+.ios-go .c,.ios-win .c{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,currentColor 18%,transparent)}
+.ios-go svg,.ios-win svg{width:20px;height:20px;flex:none}.ios-go > svg,.ios-win > svg{width:14px;height:14px;opacity:.8}
+.ios-go .txt,.ios-win .txt{flex:1;min-width:0;display:grid;gap:2px}.ios-go b,.ios-win b{font-weight:600;font-size:var(--fs-row);line-height:1.25;text-wrap:pretty}.ios-go small,.ios-win small{font-size:var(--fs-note);line-height:1.35;opacity:.92;text-wrap:pretty}
+.ios-win > .c{background:var(--ok);color:#fff}
 .gobtn{flex:none;border:0;border-radius:999px;background:#fff;color:var(--accent);font:600 var(--fs-text) var(--f-body);min-height:44px;padding:0 var(--pad);cursor:pointer}
 .ios-chip{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--ct,var(--fill));color:var(--c,var(--muted))}
 .ios-chip svg{width:19px;height:19px}
@@ -1910,14 +1912,16 @@ async function lnSave(){
 function sortedCardlog(){ return S.cardlog.slice().sort((x, y) => (x.date || '').localeCompare(y.date || '') || (x.at || '').localeCompare(y.at || '')); }
 /* ---------- AIB billing cycle ---------- */
 function dayIn(y, m, d){ const b = new Date(y, m, 1); return new Date(b.getFullYear(), b.getMonth(), Math.min(d, dim(b.getFullYear(), b.getMonth()))); }
+function cardCycleAt(y, m){   // the statement of a month (y, m: a JavaScript month, any number) and its due date; estimated from the due day when the statement day isn't set
+  const s = st(), due = Math.round(num(s.cardDueDay)), sdSet = Math.round(num(s.cardStatementDay));
+  if (!(sdSet >= 1 && sdSet <= 31)){ const D = dayIn(y, m, due); return {S: addDays(D, -25), D}; }
+  const S0 = dayIn(y, m, sdSet); let D = null; for (let j = 0; j <= 2 && !D; j++){ const c = dayIn(S0.getFullYear(), S0.getMonth() + j, due); if (c > addDays(S0, 14)) D = c; }
+  return {S: S0, D};
+}
 function cardCycles(){ return once('cardCycles', () => {
   const s = st(), due = Math.round(num(s.cardDueDay)); if (!(due >= 1 && due <= 31)) return null;
-  const sdSet = Math.round(num(s.cardStatementDay)), estimated = !(sdSet >= 1 && sdSet <= 31);
-  const t = today(), out = [];
-  for (let k = -3; k <= 5; k++){
-    if (estimated){ const D = dayIn(t.getFullYear(), t.getMonth() + k, due); out.push({S: addDays(D, -25), D}); }
-    else { const S = dayIn(t.getFullYear(), t.getMonth() + k, sdSet); let D = null; for (let j = 0; j <= 2 && !D; j++){ const c = dayIn(S.getFullYear(), S.getMonth() + j, due); if (c > addDays(S, 14)) D = c; } out.push({S, D}); }
-  }
+  const sdSet = Math.round(num(s.cardStatementDay)), estimated = !(sdSet >= 1 && sdSet <= 31), t = today(), out = [];
+  for (let k = -3; k <= 5; k++) out.push(cardCycleAt(t.getFullYear(), t.getMonth() + k));
   return {list: out.sort((a, b) => a.S - b.S), estimated, due, sd: estimated ? null : sdSet};
 }); }
 function cycleFor(p){ const cc = cardCycles(); if (!cc) return null; const c = cc.list.find(x => x.S >= p); return c ? {...c, days: dayDiff(p, c.D)} : null; }
@@ -4423,7 +4427,7 @@ function vWayOut(){
   const fl = flow();
   if (!fl.configured || !essentialsKnown()) return `<div class="stack"><section class="panel"><header><h2>Our way out</h2></header>${emptyBox('It needs both incomes in Settings and two weeks of purchases logged. Then it works out the steps from them.', 'goSetup', 'Open Settings')}</section></div>`;
   const P = woState(), Y = woWhy(), AD = P.live ? advisor() : null;
-  return `<div class="stack">${woHeadPanel(P, Y)}${woRoutePanel(P)}${AD ? advWeek(MODE[AD.mode], AD) : ''}${woCoverPanel(P)}${woStepsPanel(P)}${woWherePanel(P, Y)}${woHowPanel(P)}</div>`;
+  return `<div class="stack">${woHeadPanel(P, Y)}${woRoutePanel(P)}${AD ? advWeek(MODE[AD.mode], AD) : ''}${woCoverPanel(P)}${woStepsPanel(P)}${woWherePanel(P, Y)}${achPanel()}${woHowPanel(P)}</div>`;
 }
 function woHeadPanel(P, Y){   // where we are: why we're stuck and Rory's yes, or this week's step
   if (P.live && P.done) return `<section class="panel"><header><h2>Our way out</h2><span class="chip ok">✓ Done</span></header><p class="pos"><b>Every step is done.</b> The card gets ${money(P.W.cardTo)} a week until it’s at €0, and nothing more goes on it.</p>${woStopBtn('Close the way out')}</section>`;
@@ -4618,6 +4622,74 @@ async function woAction(a){
     if (await planWrite({wayOut: null, wayAsk: null}, [])) await logChange('decision', W ? txt : 'Undid: the question to Rory about the way out was taken back.', W ? {wo: W.ref, step: 'stop', tell: 'decided', short: 'The way out was stopped'} : {wo: q ? q.ref : ''});
     toast(W ? 'Stopped' : 'Taken back'); render();
   }
+}
+/* ==== milestones: what we've done, counted from what the app already keeps (asked by Thiago, 23 Dec 2026; built like Puff by Puff and Bite by Bite) ==== */
+/* the rules: the total counts, never a streak; nothing resets; each one is worked out from the data, nobody claims one by hand.
+   A milestone is new for ACH_NEW days after the day it was reached: Today shows the newest one, once a day at most */
+const ACH_NEW = 3;
+const ACH_G = [   // each group: its marks, and how one mark is said
+  {g: 'clean', t: 'Clean weeks', marks: [1, 2, 4, 8, 12, 26, 52], say: n => `${n} clean week${n > 1 ? 's' : ''}`},
+  {g: 'step', t: 'The way out’s steps', marks: [], say: n => n === 1 ? 'The way out began' : n === 99 ? 'Every step done' : `Step ${n} reached`},
+  {g: 'card', t: 'The card coming down', marks: [2000, 1500, 1000, 500, 250, 0], say: n => n ? `The AIB card below ${m0(n)}` : 'The AIB card at €0'},
+  {g: 'ten', t: 'AIB’s 10% in on time', marks: [1, 3, 6, 12, 24], say: n => n === 1 ? 'A statement’s 10% in on time' : `${n} statements’ 10% in on time`},
+  {g: 'ef', t: 'Emergency fund', marks: [250, 500, 750, 1000], say: n => n >= 1000 ? `The starter fund: ${m0(n)}` : `The emergency fund at ${m0(n)}`},
+  {g: 'chk', t: 'Money checks', marks: [1, 4, 12, 26, 52, 104], say: n => `${n} money check${n > 1 ? 's' : ''} done`},
+  {g: 'told', t: 'Told Rory first', marks: [10, 25, 50, 100, 250, 500], say: n => `${n} purchases told before buying`},
+  {g: 'debt', t: 'Debts paid', marks: [], say: n => n}];
+const ACH_BY = Object.fromEntries(ACH_G.map(x => [x.g, x]));
+function achData(){ return once('achData', () => {   // every milestone reached so far ({id, g, n, at, t}, oldest first) and how many times each counted thing happened
+  const out = [], cnt = {}, t = today(), push = (g, n, at, title) => { if (at && at <= t) out.push({id: `${g}.${n}`, g, n, at, t: title || ACH_BY[g].say(n)}); };
+  const nth = (g, dates) => { cnt[g] = dates.length; for (const n of ACH_BY[g].marks) if (dates.length >= n) push(g, n, dates[n - 1]); };   // the n-th time something happened reaches mark n
+  if (woPlan()){ const T = woTrack(), live = T.weeks.filter(w => w.past || w.now), seen = new Set();
+    nth('clean', T.weeks.filter(w => w.clean).map(w => addDays(w.ws, 6)));
+    for (const w of live) if (!seen.has(w.k)){ seen.add(w.k); push('step', w.k, w.ws); }
+    if (T.done) push('step', 99, addDays(T.done, 6)); }
+  { const bals = S.cardlog.filter(e => e.type === 'balance' && pd(e.date)).sort((a, b) => a.date.localeCompare(b.date));   // the card's real balance, from the money checks
+    for (const m of ACH_BY.card.marks){ const e = bals.find(x => m ? num(x.amount) < m : num(x.amount) <= .005); if (e) push('card', m, pd(e.date)); } }
+  { const s0 = pd(st().startedOn), done = [];   // each statement since we started: its 10% (or its minimum, if more) in by six days before the due date
+    if (s0 && cardCycles()) for (let m = s0.getFullYear() * 12 + s0.getMonth(); m <= t.getFullYear() * 12 + t.getMonth(); m++){
+      const c = cardCycleAt(Math.floor(m / 12), m % 12); if (c.S < s0 || c.S >= t) continue;
+      const due = cardMinFor(c).due, by = cardMinBy(c); let sum = 0;
+      for (const e of S.cardlog.filter(x => x.type === 'payment' && x.date > iso(c.S) && x.date <= iso(by)).sort((a, b) => a.date.localeCompare(b.date))){ sum += num(e.amount); if (sum >= due - .005){ done.push(pd(e.date)); break; } }
+    }
+    nth('ten', done.sort((a, b) => a - b)); }
+  { const vals = sortedChecks().filter(c => has(c.ef));   // the emergency fund, from the money checks
+    for (const m of ACH_BY.ef.marks){ const c = vals.find(x => num(x.ef) >= m - .005); if (c) push('ef', m, pd(c.date)); } }
+  nth('chk', [...new Set(sortedChecks().map(c => c.date))].map(pd));
+  nth('told', S.spending.filter(x => x.told === 'before' && pd(x.date)).sort((a, b) => a.date.localeCompare(b.date) || (a.at || '').localeCompare(b.at || '')).map(x => pd(x.date)));
+  { const ends = [];   // a loan paid off on its last instalment; every debt at €0 once the card is too
+    for (const l of S.loans){ const ks = loanInst(l), last = ks[ks.length - 1]; if (last && last.paid){ ends.push(last.d); push('debt', `l-${l.id}`, last.d, `${l.lender ? l.lender + ' · ' : ''}${l.what || 'Loan'} paid off`); } }
+    const card0 = out.find(x => x.id === 'card.0'), dz = debts();
+    if (card0 && dz.total <= .005) push('debt', 'all', [card0.at, ...ends].reduce((a, d) => d > a ? d : a), 'Every debt at €0'); }
+  return {list: out.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id)), cnt};
+}); }
+const achReached = () => achData().list;
+const achNew = () => achReached().filter(a => dayDiff(a.at, today()) < ACH_NEW).reverse();   // newest first
+function achNext(g){   // how far the next mark is: a short line, or '' when there's none
+  const got = new Set(achReached().filter(a => a.g === g).map(a => a.n)), G = ACH_BY[g], m = G.marks.find(x => !got.has(x));
+  const T = woPlan() ? woTrack() : null, cs = cardState();
+  const left = m == null ? 0 : m - (achData().cnt[g] || 0);
+  if (g === 'clean') return T && m != null ? `${G.say(m)} · ${left} to go` : '';
+  if (g === 'step'){ if (!T || T.done) return ''; const w = T.weeks.find(x => x.now); return w && w.k < T.W.steps ? `step ${w.k + 1} after a clean week` : w ? 'every step done after a clean week' : ''; }
+  if (g === 'card') return m == null || !cs ? '' : `${G.say(m)} · ${money(Math.max(0, cs.bal - m))} to go`;
+  if (g === 'ef') return m == null ? '' : `${G.say(m)} · ${money(Math.max(0, m - planState().sim.e0.amount))} to go`;
+  if (['chk', 'told', 'ten'].includes(g)) return m == null ? '' : `${G.say(m)} · ${left} to go`;
+  if (g === 'debt'){ const L = S.loans.map(l => ({l, ks: loanInst(l)})).filter(x => x.ks.some(k => !k.paid)).sort((a, b) => a.ks[a.ks.length - 1].d - b.ks[b.ks.length - 1].d)[0]; return L ? `${L.l.lender || L.l.what}: last payment ${dlong(L.ks[L.ks.length - 1].d)}` : ''; }
+  return '';
+}
+/* ---------- where they show ---------- */
+function achTodayCard(){   // Today: the newest milestone, for ACH_NEW days, a tap opens them all
+  const a = S.canWrite ? achNew()[0] : null; if (!a) return '';
+  return `<button type="button" class="ios-win" data-act="tab" data-to="wayout"><span class="c">${ico('medal')}</span><span class="txt"><b>New milestone: ${esc(a.t)}</b><small>${esc(dlong(a.at))}. It counts the total: it never resets.</small></span>${ico('chev')}</button>`;
+}
+function achPanel(){   // Plan → Way out: each group, the last mark reached and how far the next one is
+  const A = achReached(), fresh = new Set(achNew().map(a => a.id));
+  const rows = ACH_G.map(G => { const got = A.filter(a => a.g === G.g), last = got[got.length - 1], next = achNext(G.g);
+    if (!last && !next) return '';
+    const sub = [last ? `${G.t} · ${dshort(last.at)}` : '', next ? `next: ${next.replace(/^(The|A) /, w => w.toLowerCase())}` : 'all done'].filter(Boolean).join(' · ');
+    return `<div class="ios-row"><span class="ios-chip ${last ? 'c-joint' : 'c-muted'}">${ico(last ? 'medal' : 'steps')}</span><span class="txt"><b>${esc(last ? last.t : G.t)}${last && fresh.has(last.id) ? ' <span class="chip ok">New</span>' : ''}</b><small>${esc(sub)}</small></span></div>`; }).join('');
+  return `<section class="panel"><header><h2>Milestones</h2><span class="mut fs85">${A.length} reached</span></header>
+    <div class="ios-list">${rows}</div><p class="mut fs85">A milestone never goes away: it counts the total, never a streak. Nothing resets, and nothing compares the two of us.</p></section>`;
 }
 /* ==== electricity: the tariff, the readings, the next bill before it comes ==== */
 /* ---------- electricity: the smart tariff, the weekly readings from the Energia app, and the next bill before it comes ---------- */
@@ -6929,7 +7001,7 @@ function vTodayIOS(){   // how much there is, the one thing to do, and the rest 
   const items = billsInRange(t, we), fD = new Intl.DateTimeFormat('en-IE', {weekday: 'short'}), left = items.filter(it => !itemPaid(it)), still = left.reduce((a, it) => a + itemAmt(it), 0);
   const outRow = it => { const paid = itemPaid(it), acc = it.b ? ACC[it.b.account]?.short || '' : it.kl ? 'Klarna' : it.ln ? 'Finance' : it.due ? 'AIB card' : 'Card'; return `<div class="ios-row${paid ? ' done' : ''}"><span class="ios-day"><small>${esc(fD.format(it.d))}</small><b>${it.d.getDate()}</b></span><span class="txt">${esc(String(itemName(it)))}<small>${esc(acc)}${paid ? ' · paid' : ''}</small></span><span class="end">${paid ? ico('check') : ''}${it.due ? 'Pay' : `${it.b && it.b.variable && !paid ? '≈ ' : ''}${money(itemAmt(it))}`}</span></div>`; };
   const bad = rest.filter(x => x.st === 'bad').length, open = S.wishlist.filter(w => w.status === 'waiting').length;
-  return `<div class="stack">${hero}${nx.html}<div class="ios-list folds">
+  return `<div class="stack">${hero}${nx.html}${achTodayCard()}<div class="ios-list folds">
     ${rest.length ? foldRow('today:todo', 'check', 'c-joint', 'To do', bad ? `${bad} need${bad === 1 ? 's' : ''} attention` : 'When you have a minute', `${shown.map(todoRow).join('')}${rest.length > 4 ? `<button class="ios-more" data-act="todoAll">${S.todoAll ? 'Show less' : `Show all ${rest.length}`}</button>` : ''}`, rest.length) : ''}
     ${foldRow('today:out', 'week', 'c-bills', 'Going out this week', left[0] ? `Next: ${esc(String(itemName(left[0])))}, ${fD.format(left[0].d)} ${left[0].d.getDate()}` : 'Nothing else goes out', items.map(outRow).join('') || '<p class="mut">Nothing else goes out this week.</p>', money(still))}
     ${open ? foldRow('today:more', 'leaf', 'c-pocket', 'Wishlist', `${open} waiting`, wishPanel(AD, {compact: true})) : ''}</div></div>`;
@@ -7152,7 +7224,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.23-2';
+const APP_VERSION = '2026.12.23-3';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);
@@ -7367,6 +7439,7 @@ function vHistory(){
 /* ==== the frame: titles, tabs, drawing the screen, writing to the database, every tap, the start ==== */
 /* ---------- the new look (iOS-like): the same engine, drawn the way the iPhone draws things ---------- */
 const ICO = {
+  medal: '<circle cx="12" cy="15" r="5.5"/><path d="M8.6 10.7 6 3h4l2 4.5L14 3h4l-2.6 7.7M12 12.6v4.8"/>',
   trash: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
   today: '<path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/>',
   week: '<rect x="3" y="4.5" width="18" height="16.5" rx="3.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',

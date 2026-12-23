@@ -2,14 +2,16 @@
 function sortedCardlog(){ return S.cardlog.slice().sort((x, y) => (x.date || '').localeCompare(y.date || '') || (x.at || '').localeCompare(y.at || '')); }
 /* ---------- AIB billing cycle ---------- */
 function dayIn(y, m, d){ const b = new Date(y, m, 1); return new Date(b.getFullYear(), b.getMonth(), Math.min(d, dim(b.getFullYear(), b.getMonth()))); }
+function cardCycleAt(y, m){   // the statement of a month (y, m: a JavaScript month, any number) and its due date; estimated from the due day when the statement day isn't set
+  const s = st(), due = Math.round(num(s.cardDueDay)), sdSet = Math.round(num(s.cardStatementDay));
+  if (!(sdSet >= 1 && sdSet <= 31)){ const D = dayIn(y, m, due); return {S: addDays(D, -25), D}; }
+  const S0 = dayIn(y, m, sdSet); let D = null; for (let j = 0; j <= 2 && !D; j++){ const c = dayIn(S0.getFullYear(), S0.getMonth() + j, due); if (c > addDays(S0, 14)) D = c; }
+  return {S: S0, D};
+}
 function cardCycles(){ return once('cardCycles', () => {
   const s = st(), due = Math.round(num(s.cardDueDay)); if (!(due >= 1 && due <= 31)) return null;
-  const sdSet = Math.round(num(s.cardStatementDay)), estimated = !(sdSet >= 1 && sdSet <= 31);
-  const t = today(), out = [];
-  for (let k = -3; k <= 5; k++){
-    if (estimated){ const D = dayIn(t.getFullYear(), t.getMonth() + k, due); out.push({S: addDays(D, -25), D}); }
-    else { const S = dayIn(t.getFullYear(), t.getMonth() + k, sdSet); let D = null; for (let j = 0; j <= 2 && !D; j++){ const c = dayIn(S.getFullYear(), S.getMonth() + j, due); if (c > addDays(S, 14)) D = c; } out.push({S, D}); }
-  }
+  const sdSet = Math.round(num(s.cardStatementDay)), estimated = !(sdSet >= 1 && sdSet <= 31), t = today(), out = [];
+  for (let k = -3; k <= 5; k++) out.push(cardCycleAt(t.getFullYear(), t.getMonth() + k));
   return {list: out.sort((a, b) => a.S - b.S), estimated, due, sd: estimated ? null : sdSet};
 }); }
 function cycleFor(p){ const cc = cardCycles(); if (!cc) return null; const c = cc.list.find(x => x.S >= p); return c ? {...c, days: dayDiff(p, c.D)} : null; }

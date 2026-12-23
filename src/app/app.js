@@ -1,6 +1,7 @@
 /* ==== the frame: titles, tabs, drawing the screen, writing to the database, every tap, the start ==== */
 /* ---------- the new look (iOS-like): the same engine, drawn the way the iPhone draws things ---------- */
 const ICO = {
+  medal: '<circle cx="12" cy="15" r="5.5"/><path d="M8.6 10.7 6 3h4l2 4.5L14 3h4l-2.6 7.7M12 12.6v4.8"/>',
   trash: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
   today: '<path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/>',
   week: '<rect x="3" y="4.5" width="18" height="16.5" rx="3.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
