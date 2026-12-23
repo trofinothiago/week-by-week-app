@@ -79,7 +79,7 @@ function debtSeries(D){
 }
 function incomeSegs(c, C){
   return [
-    {label: 'Bills and Vaults', v: c.g.bills + c.g.reserve + c.g.vaults, c: C.s1},
+    {label: 'Bills and Vaults', v: c.g.bills + c.g.reserve + (c.g.extra || 0) + c.g.vaults, c: C.s1},   // with what really goes to the Bills Pocket and the Vault above the bills' average
     {label: 'Shop, cigarettes and drinks', v: essSum(c.g), c: C.s2},
     {label: 'Kept by each of us', v: c.g.personal, c: C.s3},
     {label: 'Debt payments', v: c.g.debts + c.g.card, c: C.s4},

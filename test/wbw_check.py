@@ -1557,6 +1557,8 @@ with sync_playwright() as p:
             other: [r0.g.other, r1.g.other], onCard: [r0.g.onCard, r1.g.onCard], back: [r0.g.back, r1.g.back], rfree: [r0.free, r1.free]}; }""")
         check('Budget: the projected card payment is the month’s weeks at their own payment (the way out’s steps, AIB’s 10%), and what really goes to the Bills Pocket and the Vault above the bills’ average is promised too',
               abs(G['card'] - G['want']) < .01 and abs(G['extra'] - G['wantX']) < .01 and abs(G['free'] - G['freeW']) < .01, G)
+        IS = ev("() => { const c = commitAt(monthStart(today())); return {sum: incomeSegs(c, RC_LIVE).reduce((a, x) => a + x.v, 0), inc: c.income, free: c.free}; }")
+        check('Rory’s report: the month’s money adds up to the income (bills and Vaults include what really goes to the Bills Pocket and the Vault)', IS['free'] < 0 or abs(IS['sum'] - IS['inc']) < .01, IS)
         check('Budget: in the real month a purchase on the card isn’t counted twice (it counts as the card payment), and Vault money taken out by hand comes off what went in',
               abs(G['other'][1] - G['other'][0]) < .01 and abs(G['onCard'][1] - G['onCard'][0] - 40) < .01 and abs(G['back'][1] - G['back'][0] - 30) < .01 and abs(G['rfree'][1] - G['rfree'][0] - 30) < .01, G)
         check('Budget: the real month shows each of the shop, cigarettes and drinks at what was really bought this month', all(abs(R['g'][k] - R['by'].get(c, 0)) < .01 for k, c in [('groceries', 'Groceries'), ('cigarettes', 'Cigarettes'), ('drinks', 'Drinks')]), R)
