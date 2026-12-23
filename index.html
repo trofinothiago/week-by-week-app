@@ -2811,13 +2811,13 @@ function reviewLine(icon){
 /* ==== the month: income promised to bills, month by month, what if ==== */
 /* ---------- budget commitments ---------- */
 const SAVE_BG = 'var(--pocket)';
-const BUD = [['bills', 'Bills', 'var(--s1)'], ['reserve', 'Reserve for bills not listed yet', 'var(--bills)'], ['vaults', 'Vaults (yearly and 2-monthly bills)', 'var(--s2)'], ...ESS_BUD.map(([k, , l, col]) => [k, l, col]), ['debts', 'Loans and Klarna', 'var(--s4)'], ['card', 'Credit card payment', 'var(--s5)'], ['personal', 'Kept by each of us', 'var(--s6)']];
+const BUD = [['bills', 'Bills', 'var(--s1)'], ['reserve', 'Reserve for bills not listed yet', 'var(--bills)'], ['extra', 'More to the Bills Pocket and the Vault than the bills’ average', 'color-mix(in srgb,var(--s1) 45%,var(--s2))'], ['vaults', 'Vaults (yearly and 2-monthly bills)', 'var(--s2)'], ...ESS_BUD.map(([k, , l, col]) => [k, l, col]), ['debts', 'Loans and Klarna', 'var(--s4)'], ['card', 'Credit card payment', 'var(--s5)'], ['personal', 'Kept by each of us', 'var(--s6)']];
 const monthStart = d => new Date(d.getFullYear(), d.getMonth(), 1);
 const monthEnd = d => new Date(d.getFullYear(), d.getMonth() + 1, 0);
 const instMonthly = (amt, every) => every === 'week' ? amt * 52 / 12 : every === '2w' ? amt * 26 / 12 : amt;
 function commitAt(m0, opt = {}){
   const m1 = monthEnd(m0), s = st(), mo = w => w * 52 / 12, rm = new Set(opt.remove || []);
-  const g = {bills: 0, reserve: 0, vaults: 0, ...Object.fromEntries(ESS_BUD.map(([k]) => [k, 0])), debts: 0, card: 0, personal: mo(keepWeekly('thiago') + keepWeekly('rory')), whatif: 0, saving: opt.noSaving ? 0 : mo(Math.max(0, num((S.plan || {}).efWeekly)))};
+  const g = {bills: 0, reserve: 0, extra: 0, vaults: 0, ...Object.fromEntries(ESS_BUD.map(([k]) => [k, 0])), debts: 0, card: 0, personal: mo(keepWeekly('thiago') + keepWeekly('rory')), whatif: 0, saving: opt.noSaving ? 0 : mo(Math.max(0, num((S.plan || {}).efWeekly)))};
   const income = mo(incWeekly('thiago') + incWeekly('rory'));
   for (const b of activeBills()){
     if (rm.has('b:' + b.id) || b.account === 'rory' || b.account === 'thiago') continue;
@@ -2826,17 +2826,21 @@ function commitAt(m0, opt = {}){
   { const L = essentialsLearned(), by = Object.values(L.by).reduce((t, v) => t + v, 0);   // what the shop, cigarettes and drinks really cost, each on its own line: their weekly total (rounded up to €5) shared by what each really costs
     if (L.amount && by > 0) for (const [k, cat] of ESS_BUD) g[k] = L.amount * 52 / 12 * (L.by[cat] || 0) / by; }
   if (s.holdBills && !rm.has('reserve')){ const f0 = flow(); g.reserve = Math.max(0, f0.tB - f0.needBills) * 52 / 12; }   // the Bills Pocket reserve for bills not in the system yet is money already promised
+  if (!rm.has('extra')){ const f0 = flowIn(), cur = m0 <= today() && today() <= m1;   // what really goes to the Bills Pocket and the Vault each week is promised too, not only the bills' average: the Pocket's cushion, and the Vault catching up (this month only: it eases as the Vault fills)
+    g.extra = (s.holdBills ? 0 : mo(Math.max(0, f0.tB - f0.needBills))) + (cur ? Math.max(0, mo(f0.tV) - g.vaults) : 0); }
   for (const l of S.loans){ if (rm.has('l:' + l.id)) continue; const ks = loanInst(l); if (ks.length && ks[0].d <= m1 && ks[ks.length - 1].d >= m0) g.debts += instMonthly(num(l.instalment), l.every); }
   for (const p of S.klarna.filter(x => x.paidFrom === 'joint')){ const ks = klarnaInst(p); if (ks.length && ks[0].d <= m1 && ks[ks.length - 1].d >= m0) g.debts += instMonthly(num(p.total) / ks.length, p.every === '2w' ? '2w' : 'month'); }
-  const cw = woCardFor(weekStartOf(m0 > today() ? m0 : today())); if (cw > 0 && !rm.has('card') && !(opt.payoff && opt.payoff < m0)) g.card = mo(cw);
+  if (!rm.has('card') && !(opt.payoff && opt.payoff < m0)){   // the card: every week of the month at its own payment (the way out's step, or more for AIB's 10%), none after the card is paid off
+    const ws = []; for (let w = weekStartOf(m0) < m0 ? addDays(weekStartOf(m0), 7) : weekStartOf(m0); w <= m1; w = addDays(w, 7)) ws.push(w);
+    const pays = ws.map(w => opt.payoff && w > opt.payoff ? 0 : woCardFor(w)); g.card = pays.length ? mo(pays.reduce((a, v) => a + v, 0) / pays.length) : 0; }
   const x = opt.extra;
   if (x && x.monthly > 0 && x.start){ const end = addMonthsClamp(x.start, Math.max(1, x.months || 1) - 1); if (m0 >= monthStart(x.start) && m0 <= end) g.whatif = x.monthly; }
-  const committed = g.bills + g.reserve + g.vaults + essSum(g) + g.debts + g.card + g.whatif;
+  const committed = g.bills + g.reserve + g.extra + g.vaults + essSum(g) + g.debts + g.card + g.whatif;
   return {income, g, committed, free: income - committed - g.personal - g.saving, pct: income > 0 ? committed / income : null};
 }
 function commitReal(m0){   // what really happened in a month so far, in commitAt's groups, against the month's income: the real twin of the projected bar (the 1st's bills are paid from what the Bills Pocket saved before, so money in so far alone would read as a loss)
   const t = today(), s0 = pd(st().startedOn), a0 = monthStart(m0), a = s0 && s0 > a0 ? s0 : a0, z = monthEnd(m0) < t ? monthEnd(m0) : t, inM = d => !!d && d >= a && d <= z;
-  const g = {bills: 0, reserve: 0, vaults: 0, ...Object.fromEntries(ESS_BUD.map(([k]) => [k, 0])), other: 0, debts: 0, card: 0, personal: 0, whatif: 0, saving: 0};
+  const g = {bills: 0, reserve: 0, extra: 0, vaults: 0, ...Object.fromEntries(ESS_BUD.map(([k]) => [k, 0])), other: 0, debts: 0, card: 0, personal: 0, whatif: 0, saving: 0, back: 0, onCard: 0};
   const income = commitAt(m0).income; if (z < a) return {a, z, income, got: 0, g, committed: 0, free: income, pct: 0};
   const pays = paydayRows(addDays(a, -1), z), ins = flowRows(addDays(a, -1), z, 0).filter(r => r.kind === 'in');
   let got = ins.reduce((x, r) => x + r.amt, 0) - pays.reduce((x, r) => x + r.amt, 0);   // money added, refunds and savings interest
@@ -2846,13 +2850,15 @@ function commitReal(m0){   // what really happened in a month so far, in commitA
   for (const k of S.klarna.flatMap(klarnaInst)) if (k.p.paidFrom === 'joint' && inM(k.d)) g.debts += k.amount;
   for (const e of S.cardlog) if (e.type === 'payment' && inM(pd(e.date))) g.card += num(e.amount);
   for (const x of S.spending){ if (!inM(pd(x.date))) continue; const e = ESS_BUD.find(y => y[1] === x.cat);   // the shop, cigarettes and drinks from any account (as they're learned); other purchases from our shared money
-    if (e) g[e[0]] += num(x.amount); else if (['joint', 'card', 'bills', 'cash'].includes(x.paidFrom)) g.other += num(x.amount); }
+    if (x.paidFrom === 'card'){ g.onCard += num(x.amount); continue; }   // on the card it isn't income spent yet: it goes out of the income as the card payment, counted above (never twice)
+    if (e) g[e[0]] += num(x.amount); else if (['joint', 'bills', 'cash'].includes(x.paidFrom)) g.other += num(x.amount); }
   for (const [wsI, wk] of Object.entries(S.weeks)){ const tr = wk.transfers || {};   // the weekly transfers into the Vault and the emergency fund, at what they really moved
     for (const x of transferSteps()) if (tr[x.id] && (x.id === 'ef' || x.id.startsWith('vault')) && inM(localDay(stepStamp(wk, wsI, x.id)))) g[x.id === 'ef' ? 'saving' : 'vaults'] += stepSent(wsI, x); }
   for (const m of S.moves){ if (!inM(pd(m.date)) || m.from === 'cash' || m.to === 'cash') continue;   // money moved by hand into or out of the emergency fund, or into the Vault (cash at home stays part of the fund)
     if (m.to === 'ef') g.saving += num(m.amount); else if (m.from === 'ef') g.saving -= num(m.amount);
-    if (m.to === 'vaults' && m.from !== 'vaults') g.vaults += num(m.amount); }
-  const committed = g.bills + g.vaults + essSum(g) + g.debts + g.card;
+    if (m.to === 'vaults' && m.from !== 'vaults') g.vaults += num(m.amount);
+    if (m.from === 'vaults' && m.to !== 'vaults' && !m.bill) g.back += num(m.amount); }   // Vault money taken out by hand for something else (rule 2): what it paid is counted where it went, so it comes off what went in
+  const committed = g.bills + g.vaults - g.back + essSum(g) + g.debts + g.card;
   return {a, z, income, got, g, committed, free: income - committed - g.personal - g.saving - g.other, pct: income > 0 ? committed / income : null};
 }
 const pctTxt = p => p == null ? '—' : `${Math.round(p * 100)}%`;
@@ -2863,9 +2869,10 @@ function commitBar(c, real){   // the month as one bar: the projection (commitAt
   if (c.g.whatif > 0) segs.push(['whatif', 'What if (new payment)', 'var(--ink)', c.g.whatif]);
   if (c.g.other > 0) segs.push(['other', 'Other purchases', 'var(--personal)', c.g.other]);
   if (c.g.saving > 0) segs.push(['saving', 'Emergency fund (saving)', SAVE_BG, c.g.saving]);
-  const tot = Math.max(c.income, segs.reduce((a, x) => a + x[3], 0)), left = real ? 'Not spent yet' : essentialsKnown() ? 'Free' : 'Left, before the shop, cigarettes and drinks';
+  const tot = Math.max(c.income, segs.reduce((a, x) => a + x[3], 0)), left = real ? (c.free < 0 ? 'More than the month’s income' : 'Not spent yet') : essentialsKnown() ? (c.free < 0 ? 'Short' : 'Free') : 'Left, before the shop, cigarettes and drinks';
   return `<div class="cbar" role="img" aria-label="${pctTxt(c.pct)} of income ${real ? 'already gone to what’s committed' : 'committed'}">${segs.map(([k, l, col, v]) => `<i style="width:${(v / tot * 100).toFixed(2)}%;background:${col}" title="${esc(l)}: ${esc(money(v))} ${per}"></i>`).join('')}${c.free > 0 ? `<i class="free" style="width:${(c.free / tot * 100).toFixed(2)}%" title="${left}: ${esc(money(c.free))} ${per}"></i>` : ''}</div>
     <div class="clegend">${segs.map(([k, l, col, v]) => `<span><i class="sw" style="--c:${col}"></i>${esc(l)}</span><span class="v">${money(v)}</span><span class="p">${pctTxt(v / c.income)}</span>`).join('')}
+      ${c.g.back > .005 ? `<span><i class="sw" style="--c:var(--rule2)"></i>Taken back out of the Vault by hand (rule 2)</span><span class="v">−${money(c.g.back)}</span><span class="p">${pctTxt(-c.g.back / c.income)}</span>` : ''}
       <span><i class="sw free"></i><b>${left}</b></span><span class="v"><b>${money(c.free)}</b></span><span class="p">${pctTxt(c.free / c.income)}</span>
       <span class="tot">Income</span><span class="v tot">${money(c.income)}</span><span class="p tot">100%</span></div>`;
 }
@@ -2879,7 +2886,7 @@ function commitTimeline(opt){
   const keys = BUD.map(b => b[0]).concat('whatif', 'saving'), col = Object.fromEntries(BUD.map(b => [b[0], b[2]]).concat([['whatif', 'var(--ink)'], ['saving', 'var(--pocket)']]));
   const bars = cs.map(({m, c}, i) => {
     let acc = 0; const x = L + i * (bw + gap) + gap / 2;
-    const order = ['bills', 'reserve', 'vaults', ...ESS_BUD.map(([k]) => k), 'debts', 'card', 'whatif', 'personal', 'saving'];
+    const order = ['bills', 'reserve', 'extra', 'vaults', ...ESS_BUD.map(([k]) => k), 'debts', 'card', 'whatif', 'personal', 'saving'];
     const rects = order.filter(k => c.g[k] > 0).map(k => { const y0 = y(acc), y1 = y(acc + c.g[k]); acc += c.g[k]; return `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, y0 - y1 - 1).toFixed(1)}" fill="${col[k]}"${k === 'whatif' ? ' fill-opacity=".75"' : ''}/>`; }).join('');
     const free = c.free > 0 ? `<rect x="${x.toFixed(1)}" y="${y(acc + c.free).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, y(acc) - y(acc + c.free) - 1).toFixed(1)}" fill="var(--rule2)" stroke="var(--rule)" stroke-width="1"/>` : '';
     return `<g><title>${esc(fMY.format(m))}: ${pctTxt(c.pct)} committed · free ${esc(money(c.free))} a month</title>${rects}${free}<rect x="${x.toFixed(1)}" y="${T}" width="${bw.toFixed(1)}" height="${H - T - B}" fill="transparent"/></g>`;
@@ -2910,7 +2917,7 @@ function budgetNow(now, stt, R){
     <div class="bighead"><b>${pctTxt(now.pct)}</b><span>of our income is committed ${sigChip(stt)}</span><span class="mut">Free: <b class="mono">${money(now.free)}</b> a month · ${money(now.free * 12 / 52)} a week</span></div>
     <h3>Projected, the whole month</h3>${commitBar(now)}
     <h3>Real so far · ${dshort(R.a)}–${dshort(R.z)}</h3><p class="mut fs85">Our whole pay so far: <b class="mono">${money(R.got)}</b> of ${money(R.income)} · pays ticked, with what each of us keeps</p>${commitBar(R, true)}
-    <p class="mut fs85">What really went out of the month’s income: bills on their dates, money put in the Vault, every purchase, loans and Klarna, the card payments, the emergency fund, and what each of us kept from the pays that came.</p>
+    <p class="mut fs85">What really went out of the month’s income: bills on their dates, money put in the Vault (less what was taken back out by hand), every purchase, loans and Klarna, the card payments, the emergency fund, and what each of us kept from the pays that came.${R.g.onCard > .005 ? ` ${money(R.g.onCard)} went on the AIB card this month: it counts when the card is paid, not twice.` : ''}</p>
     <p class="mut fs85">Committed means already promised: bills, Vaults, the weekly shop and cigarettes, loans, Klarna paid from the Joint account and the card payment. Under 65% is comfortable, 65–80% is tight, over 80% leaves no room for surprises. What each of you keeps is shown separately and isn’t counted as committed.</p></section>`;
 }
 function budgetNext(base, now, fr){
@@ -3843,7 +3850,7 @@ function efInterestBetween(a, z){   // interest paid into the emergency fund aft
 }
 function efInterestAhead(days){ const e = efSeries(); return e.known ? Math.max(0, e.amount) * (Math.pow(1 + efDayRate(iso(today())), Math.max(0, days)) - 1) : 0; }
 function essentialsMonthly(){
-  const c = commitAt(monthStart(today()), {remove: ['card'], noSaving: true});
+  const c = commitAt(monthStart(today()), {remove: ['card', 'extra'], noSaving: true});
   return c.g.bills + c.g.reserve + c.g.vaults + essSum(c.g) + c.g.debts;
 }
 const EF_MONTHS = [3, 6, 9, 12];
@@ -3889,7 +3896,7 @@ function planState(){ return once('planState', () => {
   const cardWants = S.spending.filter(x => x.paidFrom === 'card' && x.kind !== 'need' && inR(x)).length;
   const base = [
     {ok: fl.configured && (!(fl.needBills > 0) || fl.bufBills >= 0), t: 'The Bills Pocket covers every direct debit'},
-    {ok: fl.configured && fl.free >= 0, t: 'The weekly plan fits inside what comes in'},
+    {ok: fl.configured && fl.free >= 0 && !(woPlan() && woState().needFrom), t: 'The weekly plan fits inside what comes in'},   // the way out's weeks ahead too: a step that leaves less than the shop needs doesn't fit
     {ok: cardWants === 0, t: 'No wants on the credit card in the last 4 weeks'},
     {ok: slips4 === 0, t: 'No hidden or impulse buys in the last 4 weeks'}];
   { const r = latestRec(); if (r) base.push({ok: r.ok || !!r.note, t: 'The last money check adds up, or the difference is explained'}); }
@@ -7128,7 +7135,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.23';
+const APP_VERSION = '2026.12.23-2';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);

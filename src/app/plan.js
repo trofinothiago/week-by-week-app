@@ -60,7 +60,7 @@ function efInterestBetween(a, z){   // interest paid into the emergency fund aft
 }
 function efInterestAhead(days){ const e = efSeries(); return e.known ? Math.max(0, e.amount) * (Math.pow(1 + efDayRate(iso(today())), Math.max(0, days)) - 1) : 0; }
 function essentialsMonthly(){
-  const c = commitAt(monthStart(today()), {remove: ['card'], noSaving: true});
+  const c = commitAt(monthStart(today()), {remove: ['card', 'extra'], noSaving: true});
   return c.g.bills + c.g.reserve + c.g.vaults + essSum(c.g) + c.g.debts;
 }
 const EF_MONTHS = [3, 6, 9, 12];
@@ -106,7 +106,7 @@ function planState(){ return once('planState', () => {
   const cardWants = S.spending.filter(x => x.paidFrom === 'card' && x.kind !== 'need' && inR(x)).length;
   const base = [
     {ok: fl.configured && (!(fl.needBills > 0) || fl.bufBills >= 0), t: 'The Bills Pocket covers every direct debit'},
-    {ok: fl.configured && fl.free >= 0, t: 'The weekly plan fits inside what comes in'},
+    {ok: fl.configured && fl.free >= 0 && !(woPlan() && woState().needFrom), t: 'The weekly plan fits inside what comes in'},   // the way out's weeks ahead too: a step that leaves less than the shop needs doesn't fit
     {ok: cardWants === 0, t: 'No wants on the credit card in the last 4 weeks'},
     {ok: slips4 === 0, t: 'No hidden or impulse buys in the last 4 weeks'}];
   { const r = latestRec(); if (r) base.push({ok: r.ok || !!r.note, t: 'The last money check adds up, or the difference is explained'}); }

@@ -1543,12 +1543,25 @@ with sync_playwright() as p:
         P = ev("""() => { const c = commitAt(monthStart(today())), L = essentialsLearned(); return {ess: essSum(c.g), want: L.amount ? L.amount * 52 / 12 : 0, keys: ESS_BUD.map(([k]) => c.g[k] || 0), seg: incomeSegs(c, RC_LIVE).find(x => x.label === 'Shop, cigarettes and drinks').v}; }""")
         check('Budget: Groceries, Cigarettes and Drinks each have their own line in the projected month', all(x in v for x in ['Projected, the whole month', 'Groceries (the shop)', 'Cigarettes', 'Drinks']) and 'Shop, cigarettes and drinks' not in v.split('The next 24 months')[0], v[:600])
         check('Budget: the three projected lines add up to what the shop, cigarettes and drinks really cost (the total and the % don’t change)', abs(P['ess'] - P['want']) < .01 and abs(P['seg'] - P['ess']) < .01 and (P['want'] == 0 or all(k > 0 for k in P['keys'])), P)
-        R = ev("""() => { const r = commitReal(monthStart(today())), a = iso(r.a), z = iso(r.z), by = {}; for (const x of S.spending) if (x.date >= a && x.date <= z && ESS_CATS.includes(x.cat)) by[x.cat] = (by[x.cat] || 0) + num(x.amount);
+        R = ev("""() => { const r = commitReal(monthStart(today())), a = iso(r.a), z = iso(r.z), by = {}; for (const x of S.spending) if (x.date >= a && x.date <= z && ESS_CATS.includes(x.cat) && x.paidFrom !== 'card') by[x.cat] = (by[x.cat] || 0) + num(x.amount);
           const pays = paydayRows(addDays(r.a, -1), r.z).filter(x => x.done), paid = S.cardlog.filter(e => e.type === 'payment' && e.date >= a && e.date <= z).reduce((t, e) => t + num(e.amount), 0);
           return {g: r.g, by, inc: r.income, month: commitAt(monthStart(today())).income, got: r.got, pays: pays.reduce((t, x) => t + x.amt + keepPay(x.who), 0), paid, free: r.free, sum: r.committed + r.g.personal + r.g.saving + r.g.other + r.free}; }""")
+        G = ev("""() => { const pr = project(0), base = {payoff: pr && pr.payoff}, m0 = monthStart(today()), m1 = monthEnd(m0), c = commitAt(m0, base), f = flowIn(), ws = [];
+          for (let w = weekStartOf(m0) < m0 ? addDays(weekStartOf(m0), 7) : weekStartOf(m0); w <= m1; w = addDays(w, 7)) ws.push(pr && pr.payoff && w > pr.payoff ? 0 : woCardFor(w));
+          const card = ws.reduce((a, v) => a + v, 0) / ws.length * 52 / 12, extra = (st().holdBills ? 0 : Math.max(0, f.tB - f.needBills) * 52 / 12) + Math.max(0, f.tV * 52 / 12 - c.g.vaults);
+          const keepS = S.spending, keepM = S.moves, d = iso(today()), r0 = commitReal(m0);
+          S.spending = keepS.concat([{id: 'kitgc', date: d, what: 'Kit gear card', amount: 40, cat: 'Games', paidFrom: 'card', who: 'both', kind: 'want', told: 'before', at: new Date().toISOString()}]);
+          S.moves = keepM.concat([{id: 'kitgv', date: d, at: new Date().toISOString(), from: 'vaults', to: 'joint', amount: 30, note: 'Kit gear vault'}]); kept.v.clear();
+          const r1 = commitReal(m0); S.spending = keepS; S.moves = keepM; kept.v.clear();
+          return {card: c.g.card, want: card, extra: c.g.extra, wantX: extra, free: c.free, freeW: c.income - c.committed - c.g.personal - c.g.saving,
+            other: [r0.g.other, r1.g.other], onCard: [r0.g.onCard, r1.g.onCard], back: [r0.g.back, r1.g.back], rfree: [r0.free, r1.free]}; }""")
+        check('Budget: the projected card payment is the month’s weeks at their own payment (the way out’s steps, AIB’s 10%), and what really goes to the Bills Pocket and the Vault above the bills’ average is promised too',
+              abs(G['card'] - G['want']) < .01 and abs(G['extra'] - G['wantX']) < .01 and abs(G['free'] - G['freeW']) < .01, G)
+        check('Budget: in the real month a purchase on the card isn’t counted twice (it counts as the card payment), and Vault money taken out by hand comes off what went in',
+              abs(G['other'][1] - G['other'][0]) < .01 and abs(G['onCard'][1] - G['onCard'][0] - 40) < .01 and abs(G['back'][1] - G['back'][0] - 30) < .01 and abs(G['rfree'][1] - G['rfree'][0] - 30) < .01, G)
         check('Budget: the real month shows each of the shop, cigarettes and drinks at what was really bought this month', all(abs(R['g'][k] - R['by'].get(c, 0)) < .01 for k, c in [('groceries', 'Groceries'), ('cigarettes', 'Cigarettes'), ('drinks', 'Drinks')]), R)
         check('Budget: the real month counts the pays that came (ticked), the card payments made, and is measured against the month’s income', R['got'] >= R['pays'] - .01 and abs(R['g']['card'] - R['paid']) < .01 and abs(R['inc'] - R['month']) < .01 and abs(R['sum'] - R['inc']) < .01, R)
-        check('Budget: the real bar is drawn under the projected one, with the money in so far', 'Real so far' in v and 'Our whole pay so far' in v and 'Not spent yet' in v, v[:900])
+        check('Budget: the real bar is drawn under the projected one, with the money in so far', 'Real so far' in v and 'Our whole pay so far' in v and ('Not spent yet' in v or 'More than the month’s income' in v), v[:900])
         d0 = R['g']['drinks']
         ev(f"() => {{ S.f.spend = {{date: '{NOW.date()}', what: 'Kit budget drinks', amount: '7.77', cat: 'Drinks', paidFrom: 'joint', who: 'both', kind: 'planned', told: 'before', note: ''}}; }}"); ev("async () => { await spendSave(); }"); w()
         d1 = ev("() => commitReal(monthStart(today())).g.drinks")
@@ -1709,7 +1722,7 @@ with sync_playwright() as p:
             if js: at(NOW + datetime.timedelta(days=7))
             C = ev("""() => { const r2 = v => v == null ? null : Math.round(v * 100) / 100, t = today(), ws = weekStartOf(t), D = reportData(ws), J = jointShow(ws), cs = cardState(), A = advisor(), Y = yearData(t.getFullYear()), m = monthResult(t), P = planState(), B = balanceSheet();
                 const a = iso(monthStart(t)), z = iso(t), shared = S.spending.filter(x => sharedBuy(x) && x.date >= a && x.date <= z && (!m || x.date >= iso(m.a))).reduce((v, x) => v + num(x.amount), 0), cr = commitReal(monthStart(t));
-                const ess = c => S.spending.filter(x => x.cat === c && x.date >= iso(cr.a) && x.date <= iso(cr.z)).reduce((v, x) => v + num(x.amount), 0);
+                const ess = c => S.spending.filter(x => x.cat === c && x.paidFrom !== 'card' && x.date >= iso(cr.a) && x.date <= iso(cr.z)).reduce((v, x) => v + num(x.amount), 0);   // on the card it counts as the card payment
                 return {joint: [r2(J.now), r2(D.jointW.now), r2(jointNow().now)], card: [r2(cs && cs.bal), r2(D.cardNow), r2(Y.end && Y.end.card), r2(A.bal)], ef: [r2(efEstimate().amount), r2(P && P.ef), r2(Y.end && Y.end.ef)],
                   monthBuys: [r2(m ? -m.spendSum : 0), r2(shared)], ess: [[r2(cr.g.groceries || 0), r2(ess('Groceries'))], [r2(cr.g.cigarettes || 0), r2(ess('Cigarettes'))], [r2(cr.g.drinks || 0), r2(ess('Drinks'))]], wants: [r2(A.allowance), r2(prepGate().wants)],
                   payIn: [r2(cr.got), r2((m ? m.inSum - m.rows.filter(r => r.kind === 'in' && /not ticked yet/.test(r.name)).reduce((v, r) => v + r.amt, 0) : 0) + cr.g.personal)],
