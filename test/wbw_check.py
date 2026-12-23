@@ -1204,6 +1204,16 @@ with sync_playwright() as p:
             const todo = todoList().some(x => /extra came in/.test(x.txt)); S.spending = keepS; S.moves = keepM;
             return {base, e1, e2, X: X && {left: X.left, plan: X.plan.map(p => [p.name, p.amt])}, todo}; }""")
         check('Way out: a real emergency on the card isn’t a slip and isn’t in the limit; it shows apart', E['e1']['card'] == E['base']['card'] and E['e1']['spent'] == E['base']['spent'] and E['e1']['emerg'] == 50 and E['e1']['emergCard'] == 50, E)
+        # the route changed (22 Dec 2026, asked by Thiago): after a real emergency the app works the route out again and says so, in one place, with one refill line
+        RC = ev("""() => { const keepS = S.spending, keepM = S.moves, d = iso(today()); kept.v.clear(); const c0 = cardState().bal, none = woRoute();
+            S.spending = keepS.concat([{id: 'kitrc', date: d, what: 'Kit route treatment', amount: 300, cat: 'Health', paidFrom: 'card', who: 'rory', kind: 'need', told: 'before', emergency: true, at: new Date().toISOString()}]);
+            S.moves = keepM.concat([{id: 'kitrcm', date: d, at: new Date().toISOString(), from: 'ef', to: 'joint', amount: 40, note: 'Kit route fund'}]); kept.v.clear();
+            const c1 = cardState().bal, R = woRoute(), c2 = cardState().bal, html = woRoutePanel(woState()), todo = todoList().map(x => x.txt);
+            S.spending = keepS; S.moves = keepM; kept.v.clear();
+            return {none: !!none, c0, c1, c2, card: R && R.card, fund: R && R.fund, later: R && R.weeksLater, box: /The route changed/.test(html) && /AIB card at €0/.test(html),
+              route: todo.filter(t => /The route changed/.test(t)).length, refill: todo.filter(t => /Refill the emergency fund/.test(t)).length}; }""")
+        check('Way out: after a real emergency, “The route changed” works it all out again (card €0 later, the fund to refill) without changing any number, with one To do line and one refill line',
+              not RC['none'] and abs(RC['c1'] - RC['c0'] - 300) < .01 and abs(RC['c2'] - RC['c1']) < .01 and RC['card'] == 300 and RC['fund'] == 40 and RC['later'] >= 1 and RC['box'] and RC['route'] == 1 and RC['refill'] <= 1, RC)
         check('Way out: a refund takes its purchase back', abs(E['e2']['spent'] - max(0, E['base']['spent'] - 4)) < .01, E['e2'])
         order = ['the emergency fund', 'the Bills Pocket', 'the Vault', 'the AIB card']
         check('Extra money: never money to live on; it goes to the emergency fund it refills, then what’s owed to the Bills Pocket and the Vault, then the card', E['X'] and E['X']['left'] == 100 and abs(sum(p[1] for p in E['X']['plan']) - 100) < .01 and [p[0] for p in E['X']['plan']] == [n for n in order if n in [p[0] for p in E['X']['plan']]] and E['todo'], E['X'])

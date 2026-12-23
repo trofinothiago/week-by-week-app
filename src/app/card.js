@@ -72,11 +72,11 @@ function balanceAt(dateIso){ // latest recorded balance on or before a date
   const snaps = sortedCardlog().filter(e => e.type === 'balance' && e.date <= dateIso);
   return snaps.length ? snaps[snaps.length - 1] : null;
 }
-function project(extra, payOverride, W){ return once(`project|${extra || 0}|${payOverride ?? ''}|${W ? JSON.stringify(W) : ''}`, () => {   // W: a way out to test
+function project(extra, payOverride, W, less){ return once(`project|${extra || 0}|${payOverride ?? ''}|${W ? JSON.stringify(W) : ''}|${less || 0}`, () => {   // W: a way out to test; less: the card as if that much had never gone on it
   const cs = cardState(); if (!cs) return null;
   const payFor = wk => (payOverride != null ? payOverride : woCardFor(addDays(wk, -7), W)) + (extra || 0);   // each week's payment: the way out's step while it runs
   const apr = cardRateY();
-  let bal = cs.bal, d = today(), peak = bal, interest = 0;
+  let bal = cs.bal - (less || 0), d = today(), peak = bal, interest = 0;
   const pts = [{d, bal: Math.max(bal, 0)}];
   const fut = cs.future.map(e => ({d: pd(e.date), a: num(e.amount)})).filter(f => f.d);
   for (const b of billsTimeline().filter(x => x.account === 'card' && !x.vault)) for (const o of billDays(b, addDays(d, 1), addDays(d, 730))) fut.push({d: o.d, a: num(b.amount), rec: true});   // a monthly bill on the card is paid by the weekly payment; it doesn't stop the card reaching €0

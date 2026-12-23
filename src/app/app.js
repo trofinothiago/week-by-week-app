@@ -79,7 +79,7 @@ function iosFolds(){   // in Week and every section: the first card with a title
   const where = `${S.tab}/${S.sub[S.tab] || ''}`, root = document.querySelector('#view > .stack'); if (!root || S.tab === 'today') return;
   [...root.children].filter(p => p.matches('section.panel') && p.querySelector(':scope > header h2')).slice(1).forEach(p => {
     const h = p.querySelector(':scope > header'), t = h && h.querySelector('h2'); if (!t) return;
-    const key = `fold:${where}:${t.textContent.trim().slice(0, 40)}`, busy = !!p.querySelector('.err'), out = q => [...h.querySelectorAll(q)].find(x => !t.contains(x)), chip = out('.chip'), small = out('.mut, .mono'), open = (S.eOpen || {})[key] ?? busy;
+    const key = `fold:${where}:${t.textContent.trim().slice(0, 40)}`, busy = !!p.querySelector('.err'), out = q => [...h.querySelectorAll(q)].find(x => !t.contains(x)), chip = out('.chip'), small = out('.mut, .mono'), open = (S.eOpen || {})[key] ?? (busy || p.dataset.open === '1');
     const d = document.createElement('details'), sm = document.createElement('summary'); d.className = 'fold'; d.dataset.fold = key; d.open = open;
     t.querySelector('.stepn')?.remove(); sm.innerHTML = `<span class="txt"><b>${t.innerHTML}</b>${small && small.textContent.length < 70 ? `<small>${small.innerHTML}</small>` : ''}</span>${chip ? chip.outerHTML : ''}${ico('chev')}`;
     for (const x of [t, chip, small]) if (x) x.classList.add('said'); if ([...h.children].every(x => x.matches('.said'))) h.classList.add('said');   // the line already says it

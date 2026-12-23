@@ -71,7 +71,8 @@ function todoBills({t}, add){   // will every bill find its money, is there room
 }
 function todoPots({t}, add){   // money taken from the emergency fund, the Bills Pocket or the Vault: put it back
   { const e = efSeries();   // the emergency fund: refill what was taken, and count its interest
-    for (const o of e.outs) if (dayDiff(pd(o.day), t) <= 365 && e.amount < o.before - .5) add('warn', `Refill the emergency fund: ${money(-o.v)} was taken out on ${dshort(pd(o.day))}${o.m && o.m.note ? ` (${o.m.note})` : ''}. It’s ${money(o.before - e.amount)} short of where it was.`, 'transfers', 'Log a move');
+    const os = e.outs.filter(o => dayDiff(pd(o.day), t) <= 365 && e.amount < o.before - .5), o = os[os.length - 1];   // one line, however many times it was used
+    if (o) add('warn', `Refill the emergency fund: it’s ${money(efOwed())} short of where it was${os.length > 1 ? ` (used ${os.length} times, the last on ${dshort(pd(o.day))}${o.m && o.m.note ? `: ${o.m.note}` : ''})` : `, after ${money(-o.v)} was taken out on ${dshort(pd(o.day))}${o.m && o.m.note ? ` (${o.m.note})` : ''}`}. Its weekly transfer refills it first (rule 8).`, 'transfers', 'Log a move');
     for (const [acc, rule, nm] of [['bills', 1, 'the Bills Pocket'], ['vaults', 2, 'the Vault']]){   // money taken from a pot by hand: put it back
       const {took, from, owe} = potOwed(acc), T = acc === 'bills' && pocketTop();
       if (owe > 0.5 && !(T && dayDiff(t, T.first.d) <= 45)) add('warn', `Put ${money(owe)} back in ${nm}: ${(() => { const g = [...new Map(took.map(x => [x.receipt || x.id, x])).values()], buys = g.filter(x => x.what), nm = x => String(x.what).split(' · ')[0];
