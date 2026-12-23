@@ -346,6 +346,7 @@ document.addEventListener('click', async e => {
     case 'planSave': planSave(); break;
     case 'planCancel': S.f.plan = null; S.err = ''; render(); break;
     case 'woAsk': case 'woStart': case 'woStop': await woAction(a); break;
+    case 'rwUse': case 'rwUndo': if (needDb()) await rwAction(a, b.dataset.id); break;
     case 'planTog': case 'planRule': case 'planInvest': case 'planExtra': case 'planEfToCard': case 'planCardToEf': await planAction(a, b); break;
     case 'setSave': setSave(); break;
     case 'ntfOn': ntfDo(n => n.on(S.canWrite ? 'Thiago’s phone' : 'Rory’s phone'), st => { S.ntf.state = st; return st === 'on' ? 'Notifications on for this phone' : ''; }); break;

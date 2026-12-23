@@ -4427,7 +4427,7 @@ function vWayOut(){
   const fl = flow();
   if (!fl.configured || !essentialsKnown()) return `<div class="stack"><section class="panel"><header><h2>Our way out</h2></header>${emptyBox('It needs both incomes in Settings and two weeks of purchases logged. Then it works out the steps from them.', 'goSetup', 'Open Settings')}</section></div>`;
   const P = woState(), Y = woWhy(), AD = P.live ? advisor() : null;
-  return `<div class="stack">${woHeadPanel(P, Y)}${woRoutePanel(P)}${AD ? advWeek(MODE[AD.mode], AD) : ''}${woCoverPanel(P)}${woStepsPanel(P)}${woWherePanel(P, Y)}${achPanel()}${woHowPanel(P)}</div>`;
+  return `<div class="stack">${woHeadPanel(P, Y)}${woRoutePanel(P)}${AD ? advWeek(MODE[AD.mode], AD) : ''}${woCoverPanel(P)}${woStepsPanel(P)}${woWherePanel(P, Y)}${achPanel()}${rwPanel()}${woHowPanel(P)}</div>`;
 }
 function woHeadPanel(P, Y){   // where we are: why we're stuck and Rory's yes, or this week's step
   if (P.live && P.done) return `<section class="panel"><header><h2>Our way out</h2><span class="chip ok">✓ Done</span></header><p class="pos"><b>Every step is done.</b> The card gets ${money(P.W.cardTo)} a week until it’s at €0, and nothing more goes on it.</p>${woStopBtn('Close the way out')}</section>`;
@@ -4678,9 +4678,11 @@ function achNext(g){   // how far the next mark is: a short line, or '' when the
   return '';
 }
 /* ---------- where they show ---------- */
-function achTodayCard(){   // Today: the newest milestone, for ACH_NEW days, a tap opens them all
-  const a = S.canWrite ? achNew()[0] : null; if (!a) return '';
-  return `<button type="button" class="ios-win" data-act="tab" data-to="wayout"><span class="c">${ico('medal')}</span><span class="txt"><b>New milestone: ${esc(a.t)}</b><small>${esc(dlong(a.at))}. It counts the total: it never resets.</small></span>${ico('chev')}</button>`;
+function achTodayCard(){   // Today: a new surprise first, else the newest milestone, for ACH_NEW days; a tap opens them all
+  if (!S.canWrite) return '';
+  const r = rwNew()[0], a = r ? null : achNew()[0]; if (!r && !a) return '';
+  const [t1, t2] = r ? [`Surprise unlocked: ${r.t}`, `${r.why}. Enjoy it, then tap Done in Plan → Way out.`] : [`New milestone: ${a.t}`, `${dlong(a.at)}. It counts the total: it never resets.`];
+  return `<button type="button" class="ios-win" data-act="tab" data-to="wayout"><span class="c">${ico('medal')}</span><span class="txt"><b>${esc(t1)}</b><small>${esc(t2)}</small></span>${ico('chev')}</button>`;
 }
 function achPanel(){   // Plan → Way out: each group, the last mark reached and how far the next one is
   const A = achReached(), fresh = new Set(achNew().map(a => a.id));
@@ -4690,6 +4692,68 @@ function achPanel(){   // Plan → Way out: each group, the last mark reached an
     return `<div class="ios-row"><span class="ios-chip ${last ? 'c-joint' : 'c-muted'}">${ico(last ? 'medal' : 'steps')}</span><span class="txt"><b>${esc(last ? last.t : G.t)}${last && fresh.has(last.id) ? ' <span class="chip ok">New</span>' : ''}</b><small>${esc(sub)}</small></span></div>`; }).join('');
   return `<section class="panel"><header><h2>Milestones</h2><span class="mut fs85">${A.length} reached</span></header>
     <div class="ios-list">${rows}</div><p class="mut fs85">A milestone never goes away: it counts the total, never a streak. Nothing resets, and nothing compares the two of us.</p></section>`;
+}
+/* ---------- rewards (option A, Thiago 23 Dec 2026): free only until the card is at €0, and a surprise: the list stays hidden, each one shows when it's unlocked ---------- */
+const RW_FROM = '2026-12-23';   // milestones reached from here on unlock a reward (the older ones were done before the rewards)
+const RW_KEEP = 14;   // a week's surprise not enjoyed within 14 days quietly goes
+const RW_WEEK = [   // after each clean week, one of these, drawn from the week (the same on both phones)
+  'Film night: one of you picks the film, the other makes the popcorn from the week’s shop',
+  'A lie-in: the other one does the morning',
+  'Breakfast in bed, made from what’s already in the fridge',
+  'The other one does tonight’s dishes and the tidy-up',
+  'Pick the music for the whole evening',
+  'A games night together, phones in another room',
+  'A 15-minute shoulder massage from the other one',
+  'An evening walk somewhere you both like, phones in pockets',
+  'One evening with no chores at all for either of you',
+  'Choose Sunday’s dinner: the other one cooks it from the week’s shop'];
+const RW_ACH = {   // a bigger surprise at some milestones
+  'clean.1': 'A Sunday film double bill: blankets, two films, no chores',
+  'clean.2': 'A day out on foot: a beach or forest walk with a packed lunch from the week’s shop',
+  'clean.4': 'A lazy day: no plans, no chores, and the other one cooks',
+  'clean.8': 'A games tournament night: the loser does the dishes for a week',
+  'clean.12': 'A free day trip on foot or by bike, a packed lunch, and a photo for the fridge',
+  'clean.26': 'Half a year of clean weeks: a whole free weekend together, planned your way',
+  'step.99': 'Every step done: write each other a short thank-you note and read it out',
+  'card.1500': 'A home cinema night: the best film on the shelf, lights off, the room set up properly',
+  'card.1000': 'One wish each: something free the other one does for you this weekend',
+  'card.500': 'Restaurant night at home: cook together from the week’s shop and set the table properly',
+  'card.0': 'The card is at €0: a day to celebrate together. From now on a reward can cost a little money, if you both agree',
+  'ef.250': 'A slow morning: a long breakfast together, no screens',
+  'ef.500': 'A sunset walk on the beach with a flask of tea from home',
+  'ef.1000': 'The starter fund is full: a picnic day wherever you like, from the week’s shop',
+  'ten.3': 'Three statements paid on time: the one who did the money checks gets a lie-in',
+  'chk.26': 'Pick the theme of the next film night: the other one has to go along with it',
+  'chk.52': 'A year of money checks: a night looking back at the year’s photos together'};
+const rwHash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+function rwData(){ return once('rwData', () => {   // the rewards unlocked so far, newest first: {id, t, why, at, used}
+  const used = PL().rewardsUsed || {}, out = [], t = today(), from = pd(RW_FROM);
+  for (const a of achReached()) if (RW_ACH[a.id] && a.at >= from) out.push({id: a.id, t: RW_ACH[a.id], why: a.t, at: a.at, used: used[a.id] || null});
+  if (woPlan()){ let prev = -1;
+    for (const w of woTrack().weeks.filter(x => x.clean && x.ws >= addDays(from, -6))){ let i = rwHash(iso(w.ws)) % RW_WEEK.length; if (i === prev) i = (i + 1) % RW_WEEK.length; prev = i;   // never the same twice in a row
+      const id = `wk.${iso(w.ws)}`, at = addDays(w.ws, 7);
+      if (at <= t && (used[id] || dayDiff(at, t) <= RW_KEEP)) out.push({id, t: RW_WEEK[i], why: `A clean week (${dshort(w.ws)})`, at, used: used[id] || null}); } }
+  return out.sort((a, b) => b.at - a.at || a.id.localeCompare(b.id));
+}); }
+const rwNew = () => rwData().filter(r => !r.used && dayDiff(r.at, today()) < ACH_NEW);
+function rwNextAt(){   // where the next surprises are: a clean week, and the nearest milestones that hold one (never what they are)
+  const got = new Set(achReached().map(a => a.id)), seen = new Set(), out = [];
+  for (const id of Object.keys(RW_ACH)){ const g = id.split('.')[0]; if (got.has(id) || seen.has(g)) continue; seen.add(g);
+    const n = id.split('.')[1]; out.push(g === 'step' ? 'every step done' : ACH_BY[g].say(n === '0' ? 0 : +n).replace(/^(The|A) /, w => w.toLowerCase())); }
+  return out.slice(0, 3);
+}
+function rwPanel(){   // Plan → Way out: the surprises unlocked, each with Done; the next ones, never what they are
+  const R = rwData(), open = R.filter(r => !r.used), done = R.filter(r => r.used), nx = rwNextAt();
+  const row = r => `<div class="ios-row"><span class="ios-chip ${r.used ? 'c-muted' : 'c-joint'}">${ico(r.used ? 'check' : 'medal')}</span><span class="txt"><b>${esc(r.t)}</b><small>${esc(r.why)} · ${dshort(r.at)}${r.used ? ` · enjoyed ${dshort(pd(r.used))}` : ''}</small></span>${S.canWrite ? `<span class="end"><button type="button" class="linkbtn" data-act="${r.used ? 'rwUndo' : 'rwUse'}" data-id="${esc(r.id)}">${r.used ? 'Undo' : 'Done'}</button></span>` : ''}</div>`;
+  return `<section class="panel"><header><h2>Rewards</h2><span class="mut fs85">${open.length ? `${open.length} to enjoy` : 'free, and a surprise'}</span></header>
+    ${R.length ? `<div class="ios-list">${open.concat(done.filter(r => dayDiff(pd(r.used), today()) < 7)).map(row).join('')}</div>` : ''}
+    <p class="mut fs90">A surprise after every clean week, and a bigger one at some milestones${nx.length ? `: next at ${esc(nx.join(', '))}` : ''}. What it is shows only when it’s unlocked. Free until the card is at €0.</p></section>`;
+}
+async function rwAction(a, id){   // Done marks a reward as enjoyed; Undo takes it back
+  const r = rwData().find(x => x.id === id); if (!r) return;
+  const used = {...(PL().rewardsUsed || {})}; if (a === 'rwUse') used[id] = iso(today()); else delete used[id];
+  if (await planWrite({rewardsUsed: used}, [])) await logChange('plan', `${a === 'rwUse' ? 'Reward enjoyed' : 'Undone: reward enjoyed'}: ${r.t}`, {tell: ''});
+  render();
 }
 /* ==== electricity: the tariff, the readings, the next bill before it comes ==== */
 /* ---------- electricity: the smart tariff, the weekly readings from the Energia app, and the next bill before it comes ---------- */
@@ -7224,7 +7288,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.23-3';
+const APP_VERSION = '2026.12.23-4';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);
@@ -7784,6 +7848,7 @@ document.addEventListener('click', async e => {
     case 'planSave': planSave(); break;
     case 'planCancel': S.f.plan = null; S.err = ''; render(); break;
     case 'woAsk': case 'woStart': case 'woStop': await woAction(a); break;
+    case 'rwUse': case 'rwUndo': if (needDb()) await rwAction(a, b.dataset.id); break;
     case 'planTog': case 'planRule': case 'planInvest': case 'planExtra': case 'planEfToCard': case 'planCardToEf': await planAction(a, b); break;
     case 'setSave': setSave(); break;
     case 'ntfOn': ntfDo(n => n.on(S.canWrite ? 'Thiago’s phone' : 'Rory’s phone'), st => { S.ntf.state = st; return st === 'on' ? 'Notifications on for this phone' : ''; }); break;

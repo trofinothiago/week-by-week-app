@@ -1224,11 +1224,25 @@ with sync_playwright() as p:
             S.cardlog = keepL; kept.v.clear(); const after = ids();
             return {chk: marks('chk', days).every(id => base.includes(id)) && !base.includes(`chk.${ACH_BY.chk.marks.find(m => m > days)}`), told: marks('told', told).every(id => base.includes(id)),
               c2000: !firstBelow(2000) || achReached().find(a => a.id === 'card.2000').at.getTime() === pd(firstBelow(2000)).getTime(),
-              mk, newCard: withBal.includes(`card.${mk}`) && ACH_BY.card.marks.filter(m => m >= mk).every(m => withBal.includes(`card.${m}`) || m < mk) && nw.includes(`card.${mk}`), today: /New milestone: /.test(card) && nw.length > 0, rory: rory === '', gone: !after.includes(`card.${mk}`)}; }""")
+              mk, newCard: withBal.includes(`card.${mk}`) && ACH_BY.card.marks.filter(m => m >= mk).every(m => withBal.includes(`card.${m}`) || m < mk) && nw.includes(`card.${mk}`), today: /New milestone: |Surprise unlocked: /.test(card) && nw.length > 0, rory: rory === '', gone: !after.includes(`card.${mk}`)}; }""")
         check('Milestones: counted from the data (the n-th money check day reaches mark n, the purchases told before buying, the card’s first real balance below a mark)', MS['chk'] and MS['told'] and MS['c2000'], MS)
         check('Milestones: a money check with the card below its next mark reaches a new milestone at once, Today shows it to Thiago (not to Rory), and it comes from the data only', MS['newCard'] and MS['today'] and MS['rory'] and MS['gone'], MS)
         MS4 = ev("() => { kept.v.clear(); const t = today(), nw = new Set(achNew().map(a => a.id)); return achReached().every(a => nw.has(a.id) === (Math.round((t - a.at) / 864e5) < 3)); }")
         check('Milestones: a new one shows for 3 days, then stays in the list without the card on Today', MS4, MS4)
+        # rewards (option A, 23 Dec 2026): a surprise, free; the list stays hidden until a reward is unlocked; Done and Undo keep it in config/plan with a quiet History line
+        ev("() => { S.tab = 'plan'; S.sub.plan = 'wayout'; S.canWrite = true; render(); document.querySelectorAll('#view details').forEach(d => d.open = true); }")
+        RH = ev("() => { const v = document.getElementById('view').innerText, open = new Set(rwData().map(r => r.t)); return Object.values(RW_ACH).concat(RW_WEEK).filter(t => !open.has(t) && v.includes(t)); }")
+        check('Rewards: the list stays a surprise: no reward that isn’t unlocked shows anywhere on the way out', RH == [], RH)
+        RK = ev("() => { const base = achReached().map(a => a.id); return ['card.1500', 'card.1000', 'card.500', 'card.0'].find(id => !base.includes(id)) || null; }")
+        if RK:
+            mk = int(RK.split('.')[1])
+            ev(f"async () => {{ await S.db.doc('cardlog/kitrw').set({{type: 'balance', date: iso(today()), amount: {max(0, mk - 100)}, at: new Date().toISOString()}}); }}"); w(600)
+            R1 = ev(f"() => {{ kept.v.clear(); const r = rwData().find(x => x.id === '{RK}'); S.canWrite = true; return {{r: r && r.t === RW_ACH['{RK}'], nw: rwNew().some(x => x.id === '{RK}'), today: /Surprise unlocked: /.test(achTodayCard())}}; }}")
+            ev(f"async () => {{ await rwAction('rwUse', '{RK}'); }}"); w(600)
+            R2 = ev(f"() => {{ kept.v.clear(); const h = S.changelog.filter(x => /Reward enjoyed: /.test(x.text || '')).pop(); return {{used: !!(PL().rewardsUsed || {{}})['{RK}'], quiet: !!h && !h.tell, still: rwData().some(x => x.id === '{RK}' && x.used)}}; }}")
+            ev(f"async () => {{ await rwAction('rwUndo', '{RK}'); await S.db.doc('cardlog/kitrw').delete(); }}"); w(600)
+            R3 = ev(f"() => {{ kept.v.clear(); return {{back: !(PL().rewardsUsed || {{}})['{RK}'], gone: !rwData().some(x => x.id === '{RK}')}}; }}")
+            check('Rewards: a milestone that holds a surprise unlocks it at once and Today shows it; Done keeps it as enjoyed with a quiet History line; Undo takes it back', R1['r'] and R1['nw'] and R1['today'] and R2['used'] and R2['quiet'] and R2['still'] and R3['back'] and R3['gone'], [R1, R2, R3])
         check('Way out: after a real emergency, “The route changed” works it all out again (card €0 later, the fund to refill) without changing any number, with one To do line and one refill line',
               not RC['none'] and abs(RC['c1'] - RC['c0'] - 300) < .01 and abs(RC['c2'] - RC['c1']) < .01 and RC['card'] == 300 and RC['fund'] == 40 and RC['later'] >= 1 and RC['box'] and RC['route'] == 1 and RC['refill'] <= 1, RC)
         check('Way out: a refund takes its purchase back', abs(E['e2']['spent'] - max(0, E['base']['spent'] - 4)) < .01, E['e2'])
