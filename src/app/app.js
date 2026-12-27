@@ -137,10 +137,10 @@ function render(){
   keptFresh(); drawing = true;
   { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) { console.error(e); } nb.innerHTML = [['today', 'Today'], ['week', 'Week'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'week' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); }
     const nv = document.getElementById('iosnav'); if (nv) nv.textContent = iosName(); }
-  try { html += !S.canWrite && !S.noDb ? vRory() : `${iosTitle()}${VIEWS[S.tab]()}${iosSheet()}`; } catch (e) { console.error(e); html += `<div class="banner">Something went wrong drawing this tab: ${esc(e.message)}</div>`; }
+  try { html += !S.canWrite && !S.noDb ? vRory() : `${iosTitle()}${VIEWS[S.tab]()}${iosSheet()}${qcCard()}`; } catch (e) { console.error(e); html += `<div class="banner">Something went wrong drawing this tab: ${esc(e.message)}</div>`; }
   drawing = false;
   $('#view').innerHTML = html;
-  document.body.classList.toggle('sheet-open', !!document.querySelector('.ios-sheet'));
+  document.body.classList.toggle('sheet-open', !!document.querySelector('.ios-sheet')); document.body.classList.toggle('qc-open', !!document.querySelector('.ios-qc'));
   if (iosOn){ iosCards(); iosFolds(); }
   if (fid){ const el = document.getElementById(fid); if (el && el !== document.activeElement){ el.focus({preventScroll:true}); if (s0 != null) el.setSelectionRange(s0, s1); } }
   const loaded = ['settings','plan','facts','bills','cardlog','spending','wishlist','changelog','weeks','wise','checks','klarna','loans','assets','moves'].every(k => S.got[k]);
@@ -149,7 +149,7 @@ function render(){
 }
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 2600); }
 /* ---------- writes ---------- */
-async function logChange(kind, text, extra){ if (!S.db) return; const x = {...(extra || {})}, tell = tellOf(kind, text, x); delete x.tell; try { await S.db.collection('changelog').add({at: new Date().toISOString(), date: iso(today()), kind, text, ...x, ...(tell ? {tell} : {})}); } catch (e) { console.warn(e); } }   // extra: {rory, cmp, step, short} for Rory's "Decisions" card; {tell, cats} for the phones
+async function logChange(kind, text, extra){ if (!S.db) return; if (kind === 'check') S.qc = null; else if (S.qcFrom && ['spending', 'transfer', 'bill', 'card'].includes(kind)) S.qc = S.qc && S.qc.day === iso(today()) ? {...S.qc, open: false} : {from: S.qcFrom, day: iso(today())}; const x = {...(extra || {})}, tell = tellOf(kind, text, x); delete x.tell; try { await S.db.collection('changelog').add({at: new Date().toISOString(), date: iso(today()), kind, text, ...x, ...(tell ? {tell} : {})}); } catch (e) { console.warn(e); } }   // extra: {rory, cmp, step, short} for Rory's "Decisions" card; {tell, cats} for the phones
 /* who is told on the phone (the app's notifications): each History line carries its kind (tell) and the database tells the right person:
    Rory everything below, Thiago Rory's answers (the database writes those). An explicit tell wins ('' tells nobody). */
 const TELL = {spending: 'buys', transfer: 'moves', card: 'moves', bill: 'moves', loan: 'decided', decision: 'decided'};
@@ -167,7 +167,7 @@ document.addEventListener('input', e => {
   if (form === 'plan' && !S.f.plan) S.f.plan = planFormFrom(PL());
   const val = t.type === 'checkbox' ? t.checked : t.value;
   (S.f[form] ||= {})[k] = val;
-  if (t.tagName === 'SELECT' || t.type === 'checkbox' || form === 'check' || form === 'what' || form === 'chk' || form === 'bal' || form === 'bill' || form === 'kl' || form === 'ln' || form === 'wi' || form === 'pe' || form === 'vbf' || form === 'mv' || form === 'cmp' || form === 'cmpmin' || form.startsWith('cp_') || (form === 'spend' && S.f.spend && S.f.spend.split && /^(amount|s[A-Z])/.test(k))) sched();
+  if (t.tagName === 'SELECT' || t.type === 'checkbox' || form === 'check' || form === 'what' || form === 'chk' || form === 'qc' || form === 'bal' || form === 'bill' || form === 'kl' || form === 'ln' || form === 'wi' || form === 'pe' || form === 'vbf' || form === 'mv' || form === 'cmp' || form === 'cmpmin' || form.startsWith('cp_') || (form === 'spend' && S.f.spend && S.f.spend.split && /^(amount|s[A-Z])/.test(k))) sched();
 });
 document.addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.fold) { (S.eOpen ||= {})[e.target.dataset.fold] = e.target.open; if (e.target.open && 'later' in e.target.dataset) render(); } if (e.target.id === 'wishForm') S.wishOpen = e.target.open; }, true);
 document.addEventListener('change', e => {   // controls whose action runs when their value changes (a tick, a choice from a list)
@@ -178,6 +178,7 @@ document.addEventListener('change', e => {   // controls whose action runs when 
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b || b.matches('input, select')) return;   // ticks and lists act on change, above
   const a = b.dataset.act;
+  if (S.canWrite && !['tab', 'hub', 'sub', 'todayOpen'].includes(a)) S.qcFrom = qcNow();   // before the tap changes anything: the quick check compares with it
   switch (a){
     case 'tab': go(b.dataset.to); break;
     case 'hub': S.tab = b.dataset.to; S.sub[S.tab] = ''; S.err = ''; render(); window.scrollTo({top: 0}); break;   // the tab's overview: a tile for each section
@@ -202,6 +203,7 @@ document.addEventListener('click', async e => {
     case 'cardInt': await cardIntSave(); break;
     case 'cardPay': cardAdd(b.dataset.type, 'pay'); break;
     case 'cardSch': cardAdd('scheduled', 'sch'); break;
+    case 'qcOk': case 'qcOpen': case 'qcClose': case 'qcFix': qcAction(a, b); break;
     case 'mvSave': moveSave(); break;
     case 'addSave': await addSave(); break;
     case 'screenCheck': S._sc = screenCheck(); render(); break;

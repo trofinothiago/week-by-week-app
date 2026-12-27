@@ -80,6 +80,17 @@ function jointStart(){ return once('jointStart', () => {   // the Joint account 
       } }
     return [ins, outs]; });
 }); }
+function vaultStart(){ return once('vaultStart', () => {   // the Vault today: its last money check, the weekly transfers, and what left for its bills (a move logged for a bill is already counted as a move)
+  const moved = new Set(S.moves.filter(m => m.due).map(m => m.due.id));
+  return sinceCheck('vaults', after => { let ins = 0, outs = 0;
+    for (const [wsI, wk] of Object.entries(S.weeks)) for (const [id, on] of Object.entries(wk.transfers || {})){
+      if (!on || !after(stepStamp(wk, wsI, id))) continue;
+      const x = transferSteps().find(y => y.id === id), due = /^due-(.+)-(\d{4}-\d\d-\d\d)$/.exec(id), b = due && !moved.has(id) && S.bills.find(y => y.id === due[1] && y.vault);
+      if (x && (id === 'vaults' || id.startsWith('vault-'))) ins += stepSent(wsI, x);
+      else if (b) outs += vaultAmt(b, pd(due[2]));
+    }
+    return [ins, outs]; });
+}); }
 function jointSim(opt = {}){   // from today: each pay on its real day, the weekly transfers and the shop out, Joint bills on their dates
   if (!flow().configured) return null;
   const t = today(), z = addDays(t, opt.days || 91), s0 = jointStart(), ev = [];

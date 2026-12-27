@@ -320,6 +320,27 @@ with sync_playwright() as p:
         check('deleting it puts Joint back', abs(num('jointStart().v') - j0) < .01)
     step('purchase', f_purchase)
 
+    # ---- 2b. the quick check: after an entry, the accounts it changed, against the bank ----
+    def f_quick():
+        load(NOW); Q = "() => { const q = document.querySelector('.ios-qc'); return q ? q.innerText : ''; }"
+        check('Quick check: nothing is asked before an entry', ev(Q) == '')
+        j0, v0, n0 = num('jointStart().v'), num('vaultStart().v'), ev("() => S.changelog.length")
+        ev(f"() => {{ S.f.spend = {{date: '{NOW.date()}', what: 'Kit quick', amount: '5', cat: 'Groceries', paidFrom: 'joint', who: 'both', kind: 'need', told: 'before', note: ''}}; }}"); act('spendSave')
+        t = ev(Q); check('Quick check: a purchase asks about the Joint only, at what it should hold now', 'Joint' in t and 'Vault' not in t and 'Bills Pocket' not in t and ev(f"() => document.querySelector('.ios-qc .qr b').textContent === money({j0 - 5})"), t)
+        act('qcOpen'); ev(f"() => {{ S.f.qc = {{joint: String({j0 - 5 - 4.5:.2f})}}; render(); }}")
+        check('Quick check: a lower real amount says what isn’t logged', '€4.50 left' in ev(Q), ev(Q))
+        ev("() => document.querySelector('[data-act=qcFix]').click()"); w(300)
+        check('Quick check: “Log a purchase” opens the form with the missing amount and account', ev("() => S.todayOpen === 'log' && S.f.spend.amount === '4.50' && S.f.spend.paidFrom === 'joint'") and ev(Q) == '')
+        ev("() => { S.todayOpen = ''; render(); }")
+        ev(f"() => {{ S.f.mv = {{date: '{NOW.date()}', from: 'joint', to: 'vaults', amount: '3', note: 'kit quick', kind: 'extra', bill: ''}}; }}"); act('mvSave')
+        check('Quick check: a move asks about both accounts, and the Vault holds it', all(x in ev(Q) for x in ('Joint', 'Vault')) and abs(num('vaultStart().v') - v0 - 3) < .01, ev(Q))
+        n1 = ev("() => S.changelog.length"); act('qcOk'); check('Quick check: “It matches” closes it and writes nothing', ev(Q) == '' and ev("() => S.changelog.length") == n1)
+        ev("() => { S.canWrite = false; S.qc = {from: {joint: 0}, day: iso(today())}; render(); }"); check('Quick check: Rory never sees it', ev(Q) == ''); ev("() => { S.canWrite = true; S.qc = null; render(); }")
+        for x in ev("() => S.moves.filter(m => m.note === 'kit quick').map(m => m.id)"): act('mvUndo', id=x)
+        sid = ev("() => S.spending.find(x => x.what === 'Kit quick').id"); act('spendDel', id=sid); act('spendDel', id=sid)
+        check('Quick check: undoing it all leaves every account as it was', abs(num('jointStart().v') - j0) < .01 and abs(num('vaultStart().v') - v0) < .01)
+    step('quick check', f_quick)
+
     # ---- 3. Add money, and undo ----
     def f_add():
         load(NOW); j0 = num('jointStart().v'); ws = "weekStartOf(today())"

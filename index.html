@@ -591,6 +591,11 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 /* tab bar */
 [data-look="ios"] .iostabs{display:flex;position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:var(--pad);right:calc(72px + var(--pad));z-index:45;padding:5px;border-radius:999px;background:color-mix(in srgb,var(--sheet) 90%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 6px 24px rgba(0,0,0,.13),0 0 0 .5px var(--rule)}
 [data-look="ios"] .toast{bottom:calc(75px + env(safe-area-inset-bottom,0px));z-index:61}   /* above the tab bar (63px) and over an open sheet, never under them */
+.ios-qc{position:fixed;left:var(--pad);right:var(--pad);bottom:calc(82px + env(safe-area-inset-bottom,0px));z-index:50;max-width:688px;margin:0 auto;display:grid;gap:10px;padding:14px var(--pad);border-radius:var(--r);background:var(--sheet);box-shadow:0 8px 30px rgba(0,0,0,.22),0 0 0 .5px var(--rule)}
+.qh,.qr{display:flex;align-items:center;justify-content:space-between;gap:12px}.qh b{font-size:var(--fs-row);font-weight:600}.qh button{border:0;background:none;color:var(--accent);font:400 var(--fs-text) var(--f-body);min-height:44px;margin:-10px 0;padding:0;cursor:pointer}
+.qr{font-size:var(--fs-text)}.qr b{font:600 1.05rem var(--f-mono)}.qr small,.qf label small{color:var(--muted);font-size:var(--fs-note)}
+.qa{display:grid;grid-template-columns:1fr 1fr;gap:10px}.qa .btn{min-height:44px;width:100%}.qf{display:grid;gap:6px}.qf .btn{justify-self:start;min-height:44px}
+[data-look="ios"] body.qc-open #view{padding-bottom:220px}[data-look="ios"] body.qc-open .toast{bottom:auto;top:calc(60px + env(safe-area-inset-top,0px))}
 [data-look="ios"] body.rorymode .iostabs,[data-look="ios"] body.rorymode .ios-nav{display:none}
 [data-look="ios"] body:not(.rorymode)::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(84px + env(safe-area-inset-bottom,0px));z-index:43;pointer-events:none;background:linear-gradient(to top,var(--bg) 45%,transparent)}   /* what scrolls by fades out under the tab bar */
 [data-look="ios"] .sync{font-size:var(--fs-note);margin-top:var(--gap)}
@@ -2619,6 +2624,17 @@ function jointStart(){ return once('jointStart', () => {   // the Joint account 
       } }
     return [ins, outs]; });
 }); }
+function vaultStart(){ return once('vaultStart', () => {   // the Vault today: its last money check, the weekly transfers, and what left for its bills (a move logged for a bill is already counted as a move)
+  const moved = new Set(S.moves.filter(m => m.due).map(m => m.due.id));
+  return sinceCheck('vaults', after => { let ins = 0, outs = 0;
+    for (const [wsI, wk] of Object.entries(S.weeks)) for (const [id, on] of Object.entries(wk.transfers || {})){
+      if (!on || !after(stepStamp(wk, wsI, id))) continue;
+      const x = transferSteps().find(y => y.id === id), due = /^due-(.+)-(\d{4}-\d\d-\d\d)$/.exec(id), b = due && !moved.has(id) && S.bills.find(y => y.id === due[1] && y.vault);
+      if (x && (id === 'vaults' || id.startsWith('vault-'))) ins += stepSent(wsI, x);
+      else if (b) outs += vaultAmt(b, pd(due[2]));
+    }
+    return [ins, outs]; });
+}); }
 function jointSim(opt = {}){   // from today: each pay on its real day, the weekly transfers and the shop out, Joint bills on their dates
   if (!flow().configured) return null;
   const t = today(), z = addDays(t, opt.days || 91), s0 = jointStart(), ev = [];
@@ -3808,6 +3824,37 @@ async function gapAction(a, b){
     const t = String((S.f.gap || {})[r.c1.id] ?? '').trim(); if (!t){ toast('Write the explanation first.'); return; }
     try { await S.db.doc('checks/' + r.c1.id).update({gapNote: t, gapAt: new Date().toISOString()}); await logChange('check', `Money check of ${dshort(r.z)}: ${money(Math.abs(r.gap))} ${r.gap < 0 ? 'missing' : 'extra'}, explained: ${t}`); delete S.f.gap[r.c1.id]; toast('Explanation saved'); } catch (e) { writeErr(e); }
   }
+}
+/* ---------- the quick check: after an entry, does each account it changed match the bank? ---------- */
+/* S.qc = {from, day, open}: what every account held before the first entry not checked yet. The amounts shown are always worked out from the data, nothing is stored and no balance changes here. */
+const qcNow = () => { const v = x => x && x.known !== false ? x.v : null, e = efSeries(), c = cardState(); return {joint: v(jointStart()), bills: v(pocketStart()), vaults: v(vaultStart()), ef: e.known ? e.amount : null, card: c ? c.bal : null}; };
+const qcRows = () => { if (!S.qc || S.qc.day !== iso(today())) return []; const n = qcNow(); return Object.keys(n).filter(k => n[k] != null && S.qc.from[k] != null && Math.abs(n[k] - S.qc.from[k]) >= .005).map(k => ({k, v: Math.round(n[k] * 100) / 100})); };
+function qcLine(r){   // the real amount typed against ours: what's different, and the one thing to do about it
+  const x = (S.f.qc || {})[r.k]; if (!has(x)) return '';
+  const d = Math.round((r.k === 'card' ? r.v - num(x) : num(x) - r.v) * 100) / 100, m = money(Math.abs(d));   // below zero: money left without being logged
+  if (Math.abs(d) < .005) return '<p class="pos">✓ It matches.</p>';
+  const buy = d < 0 && ['joint', 'card'].includes(r.k), add = d > 0 && r.k !== 'card' && r.k !== 'vaults';
+  return `<p class="neg">${m} ${d < 0 ? 'left and isn’t logged' : 'more than we logged'}.</p><button type="button" class="btn small" data-act="qcFix" data-k="${r.k}" data-v="${buy ? 'log' : add ? 'add' : 'move'}" data-amt="${Math.abs(d).toFixed(2)}">${buy ? 'Log a purchase' : add ? 'Log money added' : 'Log a move'}</button>`;
+}
+function qcCard(){
+  const rows = S.canWrite && !S.todayOpen ? qcRows() : []; if (!rows.length) return '';
+  const open = S.qc.open;
+  return `<div class="ios-qc" role="region" aria-label="Quick check"><div class="qh"><b>Does it match the bank?</b><button type="button" data-act="qcClose">Not now</button></div>
+    ${rows.map(r => open ? `<div class="qf">${field('qc', r.k, `${mvShort(r.k)}${r.k === 'card' ? ' owes' : ''} <small>we have ${money(r.v)}</small>`, {money: true, ph: 'In the bank app'})}${qcLine(r)}</div>`
+      : `<div class="qr"><span>${mvShort(r.k)}${r.k === 'card' ? ' owes <small>pending included</small>' : ''}</span><b>${money(r.v)}</b></div>`).join('')}
+    ${open ? '' : `<div class="qa"><button type="button" class="btn" data-act="qcOk">✓ It matches</button><button type="button" class="btn" data-act="qcOpen">It’s different</button></div>`}</div>`;
+}
+function qcAction(a, b){
+  if (a === 'qcOpen'){ S.qc.open = true; S.f.qc = {}; render(); return; }
+  const k = b.dataset.k, amt = b.dataset.amt; S.qc = null; S.f.qc = {};
+  if (a === 'qcOk') toast('Good, it matches');
+  if (a === 'qcFix' && b.dataset.v === 'move'){ S.f.mv = {...S.f.mv, date: iso(today()), amount: amt}; goMove(); return; }
+  if (a === 'qcFix'){
+    if (b.dataset.v === 'log') S.f.spend = {date: iso(today()), what: '', amount: amt, cat: '', paidFrom: k, who: '', kind: 'need', told: 'after', note: ''};
+    else S.f.add = {date: iso(today()), amount: amt, to: k, who: '', how: '', note: ''};
+    S.tab = 'today'; S.todayOpen = b.dataset.v; S.err = ''; S.sheetEnter = true;
+  }
+  render();
 }
 /* ==== the plan's 6 stages, the emergency fund, the road to our first million ==== */
 /* ---------- financial plan ---------- */
@@ -7316,7 +7363,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.23-5';
+const APP_VERSION = '2026.12.27';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);
@@ -7667,10 +7714,10 @@ function render(){
   keptFresh(); drawing = true;
   { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) { console.error(e); } nb.innerHTML = [['today', 'Today'], ['week', 'Week'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'week' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); }
     const nv = document.getElementById('iosnav'); if (nv) nv.textContent = iosName(); }
-  try { html += !S.canWrite && !S.noDb ? vRory() : `${iosTitle()}${VIEWS[S.tab]()}${iosSheet()}`; } catch (e) { console.error(e); html += `<div class="banner">Something went wrong drawing this tab: ${esc(e.message)}</div>`; }
+  try { html += !S.canWrite && !S.noDb ? vRory() : `${iosTitle()}${VIEWS[S.tab]()}${iosSheet()}${qcCard()}`; } catch (e) { console.error(e); html += `<div class="banner">Something went wrong drawing this tab: ${esc(e.message)}</div>`; }
   drawing = false;
   $('#view').innerHTML = html;
-  document.body.classList.toggle('sheet-open', !!document.querySelector('.ios-sheet'));
+  document.body.classList.toggle('sheet-open', !!document.querySelector('.ios-sheet')); document.body.classList.toggle('qc-open', !!document.querySelector('.ios-qc'));
   if (iosOn){ iosCards(); iosFolds(); }
   if (fid){ const el = document.getElementById(fid); if (el && el !== document.activeElement){ el.focus({preventScroll:true}); if (s0 != null) el.setSelectionRange(s0, s1); } }
   const loaded = ['settings','plan','facts','bills','cardlog','spending','wishlist','changelog','weeks','wise','checks','klarna','loans','assets','moves'].every(k => S.got[k]);
@@ -7679,7 +7726,7 @@ function render(){
 }
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 2600); }
 /* ---------- writes ---------- */
-async function logChange(kind, text, extra){ if (!S.db) return; const x = {...(extra || {})}, tell = tellOf(kind, text, x); delete x.tell; try { await S.db.collection('changelog').add({at: new Date().toISOString(), date: iso(today()), kind, text, ...x, ...(tell ? {tell} : {})}); } catch (e) { console.warn(e); } }   // extra: {rory, cmp, step, short} for Rory's "Decisions" card; {tell, cats} for the phones
+async function logChange(kind, text, extra){ if (!S.db) return; if (kind === 'check') S.qc = null; else if (S.qcFrom && ['spending', 'transfer', 'bill', 'card'].includes(kind)) S.qc = S.qc && S.qc.day === iso(today()) ? {...S.qc, open: false} : {from: S.qcFrom, day: iso(today())}; const x = {...(extra || {})}, tell = tellOf(kind, text, x); delete x.tell; try { await S.db.collection('changelog').add({at: new Date().toISOString(), date: iso(today()), kind, text, ...x, ...(tell ? {tell} : {})}); } catch (e) { console.warn(e); } }   // extra: {rory, cmp, step, short} for Rory's "Decisions" card; {tell, cats} for the phones
 /* who is told on the phone (the app's notifications): each History line carries its kind (tell) and the database tells the right person:
    Rory everything below, Thiago Rory's answers (the database writes those). An explicit tell wins ('' tells nobody). */
 const TELL = {spending: 'buys', transfer: 'moves', card: 'moves', bill: 'moves', loan: 'decided', decision: 'decided'};
@@ -7697,7 +7744,7 @@ document.addEventListener('input', e => {
   if (form === 'plan' && !S.f.plan) S.f.plan = planFormFrom(PL());
   const val = t.type === 'checkbox' ? t.checked : t.value;
   (S.f[form] ||= {})[k] = val;
-  if (t.tagName === 'SELECT' || t.type === 'checkbox' || form === 'check' || form === 'what' || form === 'chk' || form === 'bal' || form === 'bill' || form === 'kl' || form === 'ln' || form === 'wi' || form === 'pe' || form === 'vbf' || form === 'mv' || form === 'cmp' || form === 'cmpmin' || form.startsWith('cp_') || (form === 'spend' && S.f.spend && S.f.spend.split && /^(amount|s[A-Z])/.test(k))) sched();
+  if (t.tagName === 'SELECT' || t.type === 'checkbox' || form === 'check' || form === 'what' || form === 'chk' || form === 'qc' || form === 'bal' || form === 'bill' || form === 'kl' || form === 'ln' || form === 'wi' || form === 'pe' || form === 'vbf' || form === 'mv' || form === 'cmp' || form === 'cmpmin' || form.startsWith('cp_') || (form === 'spend' && S.f.spend && S.f.spend.split && /^(amount|s[A-Z])/.test(k))) sched();
 });
 document.addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.fold) { (S.eOpen ||= {})[e.target.dataset.fold] = e.target.open; if (e.target.open && 'later' in e.target.dataset) render(); } if (e.target.id === 'wishForm') S.wishOpen = e.target.open; }, true);
 document.addEventListener('change', e => {   // controls whose action runs when their value changes (a tick, a choice from a list)
@@ -7708,6 +7755,7 @@ document.addEventListener('change', e => {   // controls whose action runs when 
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b || b.matches('input, select')) return;   // ticks and lists act on change, above
   const a = b.dataset.act;
+  if (S.canWrite && !['tab', 'hub', 'sub', 'todayOpen'].includes(a)) S.qcFrom = qcNow();   // before the tap changes anything: the quick check compares with it
   switch (a){
     case 'tab': go(b.dataset.to); break;
     case 'hub': S.tab = b.dataset.to; S.sub[S.tab] = ''; S.err = ''; render(); window.scrollTo({top: 0}); break;   // the tab's overview: a tile for each section
@@ -7732,6 +7780,7 @@ document.addEventListener('click', async e => {
     case 'cardInt': await cardIntSave(); break;
     case 'cardPay': cardAdd(b.dataset.type, 'pay'); break;
     case 'cardSch': cardAdd('scheduled', 'sch'); break;
+    case 'qcOk': case 'qcOpen': case 'qcClose': case 'qcFix': qcAction(a, b); break;
     case 'mvSave': moveSave(); break;
     case 'addSave': await addSave(); break;
     case 'screenCheck': S._sc = screenCheck(); render(); break;

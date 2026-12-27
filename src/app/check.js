@@ -155,3 +155,34 @@ async function gapAction(a, b){
     try { await S.db.doc('checks/' + r.c1.id).update({gapNote: t, gapAt: new Date().toISOString()}); await logChange('check', `Money check of ${dshort(r.z)}: ${money(Math.abs(r.gap))} ${r.gap < 0 ? 'missing' : 'extra'}, explained: ${t}`); delete S.f.gap[r.c1.id]; toast('Explanation saved'); } catch (e) { writeErr(e); }
   }
 }
+/* ---------- the quick check: after an entry, does each account it changed match the bank? ---------- */
+/* S.qc = {from, day, open}: what every account held before the first entry not checked yet. The amounts shown are always worked out from the data, nothing is stored and no balance changes here. */
+const qcNow = () => { const v = x => x && x.known !== false ? x.v : null, e = efSeries(), c = cardState(); return {joint: v(jointStart()), bills: v(pocketStart()), vaults: v(vaultStart()), ef: e.known ? e.amount : null, card: c ? c.bal : null}; };
+const qcRows = () => { if (!S.qc || S.qc.day !== iso(today())) return []; const n = qcNow(); return Object.keys(n).filter(k => n[k] != null && S.qc.from[k] != null && Math.abs(n[k] - S.qc.from[k]) >= .005).map(k => ({k, v: Math.round(n[k] * 100) / 100})); };
+function qcLine(r){   // the real amount typed against ours: what's different, and the one thing to do about it
+  const x = (S.f.qc || {})[r.k]; if (!has(x)) return '';
+  const d = Math.round((r.k === 'card' ? r.v - num(x) : num(x) - r.v) * 100) / 100, m = money(Math.abs(d));   // below zero: money left without being logged
+  if (Math.abs(d) < .005) return '<p class="pos">✓ It matches.</p>';
+  const buy = d < 0 && ['joint', 'card'].includes(r.k), add = d > 0 && r.k !== 'card' && r.k !== 'vaults';
+  return `<p class="neg">${m} ${d < 0 ? 'left and isn’t logged' : 'more than we logged'}.</p><button type="button" class="btn small" data-act="qcFix" data-k="${r.k}" data-v="${buy ? 'log' : add ? 'add' : 'move'}" data-amt="${Math.abs(d).toFixed(2)}">${buy ? 'Log a purchase' : add ? 'Log money added' : 'Log a move'}</button>`;
+}
+function qcCard(){
+  const rows = S.canWrite && !S.todayOpen ? qcRows() : []; if (!rows.length) return '';
+  const open = S.qc.open;
+  return `<div class="ios-qc" role="region" aria-label="Quick check"><div class="qh"><b>Does it match the bank?</b><button type="button" data-act="qcClose">Not now</button></div>
+    ${rows.map(r => open ? `<div class="qf">${field('qc', r.k, `${mvShort(r.k)}${r.k === 'card' ? ' owes' : ''} <small>we have ${money(r.v)}</small>`, {money: true, ph: 'In the bank app'})}${qcLine(r)}</div>`
+      : `<div class="qr"><span>${mvShort(r.k)}${r.k === 'card' ? ' owes <small>pending included</small>' : ''}</span><b>${money(r.v)}</b></div>`).join('')}
+    ${open ? '' : `<div class="qa"><button type="button" class="btn" data-act="qcOk">✓ It matches</button><button type="button" class="btn" data-act="qcOpen">It’s different</button></div>`}</div>`;
+}
+function qcAction(a, b){
+  if (a === 'qcOpen'){ S.qc.open = true; S.f.qc = {}; render(); return; }
+  const k = b.dataset.k, amt = b.dataset.amt; S.qc = null; S.f.qc = {};
+  if (a === 'qcOk') toast('Good, it matches');
+  if (a === 'qcFix' && b.dataset.v === 'move'){ S.f.mv = {...S.f.mv, date: iso(today()), amount: amt}; goMove(); return; }
+  if (a === 'qcFix'){
+    if (b.dataset.v === 'log') S.f.spend = {date: iso(today()), what: '', amount: amt, cat: '', paidFrom: k, who: '', kind: 'need', told: 'after', note: ''};
+    else S.f.add = {date: iso(today()), amount: amt, to: k, who: '', how: '', note: ''};
+    S.tab = 'today'; S.todayOpen = b.dataset.v; S.err = ''; S.sheetEnter = true;
+  }
+  render();
+}
