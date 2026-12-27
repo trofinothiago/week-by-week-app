@@ -95,7 +95,7 @@ const ROUTE = {wayout: ['plan', 'wayout'], year: ['money', 'year'], tax: ['money
 function normTab(){ const r = ROUTE[S.tab]; if (r){ S.tab = r[0]; if (r[1]) S.sub[r[0]] = r[1]; } if (!NAV.some(n => n[0] === S.tab)) S.tab = 'today'; }
 function go(t){ if (t === 'plan'){ S.tab = 'plan'; S.sub.plan = 'plan'; } else { S.tab = t; normTab(); } S.err = ''; render(); window.scrollTo({top: 0}); }
 const HUB = {   // each section's one number and one line, for its tile on the overview (the same numbers the section itself shows)
-  balance: () => { const B = balanceSheet(); return B ? ['money', 'c-joint', `${B.net < 0 ? '−' : ''}${m0(Math.abs(B.net))}`, 'accounts less debts'] : ['money', 'c-joint', '—', 'do a money check']; },
+  balance: () => { const B = balanceSheet(liveCheck()); return B ? ['money', 'c-joint', `${B.net < 0 ? '−' : ''}${m0(Math.abs(B.net))}`, 'accounts less debts'] : ['money', 'c-joint', '—', 'do a money check']; },
   bills: () => { const n = payNext()[0]; return ['pay', 'c-bills', String(activeBills().length), n ? `next: ${n.name}` : 'nothing soon']; },
   energy: () => { const F = enForecast(); return ['bolt', 'c-personal', `≈ ${m0(F.cost)}`, `next bill · ${dshort(F.payDate)}`]; },
   debts: () => { const d = debts(), p = project(0); return ['card', 'c-card', m0(d.total), p && p.payoff ? `card €0 by ${fMYL.format(p.payoff)}` : 'everything we owe']; },
@@ -118,7 +118,13 @@ function hubView(k){   // Money and Plan as tiles, Settings as a list: a tap ope
   return `<div class="ios-grid">${SUBS[k].map(([v, l], i) => { const [ic, col, big, sm] = safe(v); return `<button type="button" class="ios-tile hub${i === SUBS[k].length - 1 && i % 2 === 0 ? ' fullrow' : ''}" ${open(v)}><span class="t"><span class="ios-chip ${col}">${ico(ic)}</span>${l}</span><b>${esc(big)}</b><small>${esc(sm)}</small></button>`; }).join('')}</div>`;
 }
 /* ---------- Money, Plan, Settings ---------- */
-function vMoney(){ const k = S.sub.money; return `${!k ? hubView('money') : k === 'debts' ? vCard() : k === 'spending' ? vSpending() : k === 'bills' ? vBills() : k === 'energy' ? vEnergy() : k === 'transfers' ? vTransfersPage() : k === 'year' ? vYear() : vBalance()}`; }
+function accList(){   // every account now, on top of Money: a tap opens the screen that explains it
+  const n = accNow(), c = lastCheck(); if (!c) return '';
+  const wait = k => ['joint', 'bills'].includes(k) ? vaultWaiting(k) : 0;
+  return `<section class="panel acclist"><header><h2>Every account now</h2></header><div class="ledger">${Object.entries(ACC_NOW).filter(([k]) => n[k] != null).map(([k, [name, to]]) => `<button type="button" class="lrow" data-act="tab" data-to="${to}"><span class="n">${name}${wait(k) > .005 ? ` <small>${money(wait(k))} from the Vault, for a bill</small>` : ''}</span><span class="a${n[k] < 0 || k === 'card' && n[k] > 0 ? ' neg' : ''}">${n[k] < 0 ? '−' : ''}${money(Math.abs(n[k]))}</span></button>`).join('')}</div>
+    <p class="mut fs85">Checked against the banks on ${dshort(pd(c.date))}, plus everything logged since.</p>${S.canWrite ? '<div class="actions"><button class="btn" data-act="qcAll">Compare with the banks</button></div>' : ''}</section>`;
+}
+function vMoney(){ const k = S.sub.money; return `${!k ? `<div class="stack">${accList()}${hubView('money')}</div>` : k === 'debts' ? vCard() : k === 'spending' ? vSpending() : k === 'bills' ? vBills() : k === 'energy' ? vEnergy() : k === 'transfers' ? vTransfersPage() : k === 'year' ? vYear() : vBalance()}`; }
 function vPlanTab(){ const k = S.sub.plan; return `${!k ? hubView('plan') : k === 'wayout' ? vWayOut() : k === 'budget' ? vBudget() : k === 'compare' ? vCompare() : k === 'ready' ? vReady() : vPlan()}`; }
 function vSettings(){ const k = S.sub.settings; return `${!k ? hubView('settings') : k === 'history' ? vHistory() : k === 'rules' ? vRules() : k === 'health' ? vHealth() : `<div class="stack">${vSetup()}${planSettingsPanel()}${S.canWrite ? backupPanel() : ''}${ntfPanel()}</div>`}`; }
 const VIEWS = {today:vTodayIOS, week:vWeek, money:vMoney, plan:vPlanTab, settings:vSettings};
@@ -167,7 +173,7 @@ document.addEventListener('input', e => {
   if (form === 'plan' && !S.f.plan) S.f.plan = planFormFrom(PL());
   const val = t.type === 'checkbox' ? t.checked : t.value;
   (S.f[form] ||= {})[k] = val;
-  if (t.tagName === 'SELECT' || t.type === 'checkbox' || form === 'check' || form === 'what' || form === 'chk' || form === 'qc' || form === 'bal' || form === 'bill' || form === 'kl' || form === 'ln' || form === 'wi' || form === 'pe' || form === 'vbf' || form === 'mv' || form === 'cmp' || form === 'cmpmin' || form.startsWith('cp_') || (form === 'spend' && S.f.spend && S.f.spend.split && /^(amount|s[A-Z])/.test(k))) sched();
+  if (t.tagName === 'SELECT' || t.type === 'checkbox' || form === 'check' || form === 'what' || form === 'chk' || form === 'qc' || form === 'wise' || form === 'bal' || form === 'bill' || form === 'kl' || form === 'ln' || form === 'wi' || form === 'pe' || form === 'vbf' || form === 'mv' || form === 'cmp' || form === 'cmpmin' || form.startsWith('cp_') || (form === 'spend' && S.f.spend && S.f.spend.split && /^(amount|s[A-Z])/.test(k))) sched();
 });
 document.addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.fold) { (S.eOpen ||= {})[e.target.dataset.fold] = e.target.open; if (e.target.open && 'later' in e.target.dataset) render(); } if (e.target.id === 'wishForm') S.wishOpen = e.target.open; }, true);
 document.addEventListener('change', e => {   // controls whose action runs when their value changes (a tick, a choice from a list)
@@ -178,7 +184,7 @@ document.addEventListener('change', e => {   // controls whose action runs when 
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b || b.matches('input, select')) return;   // ticks and lists act on change, above
   const a = b.dataset.act;
-  if (S.canWrite && !['tab', 'hub', 'sub', 'todayOpen'].includes(a)) S.qcFrom = qcNow();   // before the tap changes anything: the quick check compares with it
+  if (S.canWrite && !['tab', 'hub', 'sub', 'todayOpen'].includes(a)) S.qcFrom = accNow();   // before the tap changes anything: the quick check compares with it
   switch (a){
     case 'tab': go(b.dataset.to); break;
     case 'hub': S.tab = b.dataset.to; S.sub[S.tab] = ''; S.err = ''; render(); window.scrollTo({top: 0}); break;   // the tab's overview: a tile for each section
@@ -203,7 +209,7 @@ document.addEventListener('click', async e => {
     case 'cardInt': await cardIntSave(); break;
     case 'cardPay': cardAdd(b.dataset.type, 'pay'); break;
     case 'cardSch': cardAdd('scheduled', 'sch'); break;
-    case 'qcOk': case 'qcOpen': case 'qcClose': case 'qcFix': qcAction(a, b); break;
+    case 'qcOk': case 'qcAll': case 'qcOpen': case 'qcClose': case 'qcFix': qcAction(a, b); break;
     case 'mvSave': moveSave(); break;
     case 'addSave': await addSave(); break;
     case 'screenCheck': S._sc = screenCheck(); render(); break;

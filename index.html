@@ -591,7 +591,8 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 /* tab bar */
 [data-look="ios"] .iostabs{display:flex;position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:var(--pad);right:calc(72px + var(--pad));z-index:45;padding:5px;border-radius:999px;background:color-mix(in srgb,var(--sheet) 90%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 6px 24px rgba(0,0,0,.13),0 0 0 .5px var(--rule)}
 [data-look="ios"] .toast{bottom:calc(75px + env(safe-area-inset-bottom,0px));z-index:61}   /* above the tab bar (63px) and over an open sheet, never under them */
-.ios-qc{position:fixed;left:var(--pad);right:var(--pad);bottom:calc(82px + env(safe-area-inset-bottom,0px));z-index:50;max-width:688px;margin:0 auto;display:grid;gap:10px;padding:14px var(--pad);border-radius:var(--r);background:var(--sheet);box-shadow:0 8px 30px rgba(0,0,0,.22),0 0 0 .5px var(--rule)}
+.acclist button.lrow{width:100%;border-left:0;border-right:0;border-top:0;background:none;font:inherit;color:inherit;text-align:left;min-height:44px;align-items:center;cursor:pointer}
+.ios-qc{position:fixed;left:var(--pad);right:var(--pad);bottom:calc(82px + env(safe-area-inset-bottom,0px));z-index:50;max-width:688px;margin:0 auto;max-height:70vh;overflow:auto;display:grid;gap:10px;padding:14px var(--pad);border-radius:var(--r);background:var(--sheet);box-shadow:0 8px 30px rgba(0,0,0,.22),0 0 0 .5px var(--rule)}
 .qh,.qr{display:flex;align-items:center;justify-content:space-between;gap:12px}.qh b{font-size:var(--fs-row);font-weight:600}.qh button{border:0;background:none;color:var(--accent);font:400 var(--fs-text) var(--f-body);min-height:44px;margin:-10px 0;padding:0;cursor:pointer}
 .qr{font-size:var(--fs-text)}.qr b{font:600 1.05rem var(--f-mono)}.qr small,.qf label small{color:var(--muted);font-size:var(--fs-note)}
 .qa{display:grid;grid-template-columns:1fr 1fr;gap:10px}.qa .btn{min-height:44px;width:100%}.qf{display:grid;gap:6px}.qf .btn{justify-self:start;min-height:44px}
@@ -1981,6 +1982,8 @@ function cardState(){ return once('cardState', () => {
   bal += log.filter(e => e.type === 'scheduled' && after(e)).reduce((a, e) => a + num(e.amount), 0);
   bal += log.filter(e => e.type === 'interest' && after(e)).reduce((a, e) => a + num(e.amount), 0);   // the real interest from the statement, once it's reached the card
   bal -= log.filter(e => (e.type === 'payment' || e.type === 'refund') && after(e)).reduce((a, e) => a + num(e.amount), 0);
+  bal += billsTimeline().filter(b => b.account === 'card').flatMap(b => billDays(b, pd(last.date), today())).filter(o => o.out ? o.out > (last.at || '') : iso(o.d) > last.date).reduce((a, o) => a + o.amt, 0);   // a bill charged to the card, on its day
+  bal -= vaultDue().filter(x => x.b.account === 'card' && !x.m && x.at > (last.at || `${last.date}T23:59:59`)).reduce((a, x) => a + x.amt, 0);   // and the Vault money that pays it off
   const future = log.filter(e => e.type === 'scheduled' && (e.date || '') > t);
   const highest = Math.max(...snaps.map(e => num(e.amount)), bal);
   return {last, bal, future, snaps, highest};
@@ -2266,7 +2269,7 @@ function cardForms(){
   return S.canWrite ? `<section class="panel"><header><h2>Update the card</h2></header>
     <div class="two">
       <div class="formbox"><h3>Log the balance</h3><p class="mut fs90">The number the AIB app shows for the credit card. Do this every week before the report.</p><div class="form">${field('bal', 'date', 'Date', {type:'date'})}${field('bal', 'amount', 'Balance in the app (€)', {money:true, ph:'2038.02', hint:'The big number on the card screen'})}</div>${cardPendBox('bal', 'amount')}<div class="actions"><button class="btn strong" data-act="cardBal">Log balance</button></div></div>
-      <div class="formbox"><h3>Log an extra payment or refund</h3><p class="mut fs90">Weekly payments are logged in Week. Use this for anything paid on top (like money from a sale), or money coming back to the card.</p><div class="form">${field('pay', 'date', 'Date', {type:'date'})}${field('pay', 'amount', 'Amount (€)', {money:true, ph:'400'})}${field('pay', 'note', 'What was it', {ph:'Extra payment'})}</div><div class="actions"><button class="btn strong" data-act="cardPay" data-type="payment">Log payment</button><button class="btn" data-act="cardPay" data-type="refund">Log refund</button></div></div>
+      <div class="formbox"><h3>Log an extra payment or refund</h3><p class="mut fs90">Weekly payments are logged in Week. Use this for anything paid on top (like money from a sale), or money coming back to the card.</p><div class="form">${field('pay', 'date', 'Date', {type:'date'})}${field('pay', 'amount', 'Amount (€)', {money:true, ph:'400'})}${field('pay', 'from', 'Paid from', {select: [['', 'Choose…'], ...MV_FROM.filter(k => MV_TO.includes(k) || k === 'outside').map(k => [k, mvName(k)])], hint: 'A payment only'})}${field('pay', 'note', 'What was it', {ph:'Extra payment'})}</div><div class="actions"><button class="btn strong" data-act="cardPay" data-type="payment">Log payment</button><button class="btn" data-act="cardPay" data-type="refund">Log refund</button></div></div>
     </div>
     ${cardIntForm()}
     <div class="formbox"><h3>Add another charge that is coming</h3><p class="mut fs90">Pre-orders, or anything else already agreed that will hit the card on a known date. A pre-order is a purchase, so it is logged as one too: it shows in Rory’s report this week and on the card on its date. Klarna purchases go in Klarna plans below.</p><div class="form">${field('sch', 'date', 'Date it hits the card', {type:'date'})}${field('sch', 'amount', 'Amount (€)', {money:true, ph:'60.00'})}${field('sch', 'note', 'What is it', {ph:'Game pre-order'})}${field('sch', 'cat', 'Category', {select: [['','Choose…'], ...CATS.map(c => [c, c])]})}</div>
@@ -2306,6 +2309,12 @@ async function cardAdd(type, src){
   const amount = CB ? CB.owed : Math.round(num(f.amount) * 100) / 100;
   if (!pd(f.date)) return (S.err = 'Pick a date.', render());
   if (!(amount > 0)) return (S.err = 'Enter the amount in euros.', render());
+  if (type === 'payment'){   // the money leaves an account: one move, which logs the card payment too
+    if (!f.from) return (S.err = 'Choose where the payment came from.', render());
+    S.f.mv = {date: f.date, from: f.from, to: 'card', amount: f.amount, note: f.note, kind: 'extra', bill: ''}; await moveSave();
+    if (!S.err){ S.f.pay = {date: iso(today()), amount: '', note: ''}; render(); }
+    return;
+  }
   if (type === 'scheduled'){   // a pre-order is a purchase: it needs the same answers as any purchase
     if (!String(f.note || '').trim()) return (S.err = 'Say what it is.', render());
     if (!WHO[f.who]) return (S.err = 'Choose who it is for.', render());
@@ -2321,7 +2330,7 @@ async function cardAdd(type, src){
       await S.db.doc('cardlog/' + id).set(doc);
       await S.db.collection('spending').add({date: iso(today()), what: doc.note, amount, who: f.who, cat: f.cat || 'Other', paidFrom: 'card', kind: f.kind, told: f.told, note: `Charged to the card on ${dshort(pd(doc.date))}`, sched: id, chargeOn: doc.date, at: doc.at});
     } else await S.db.collection('cardlog').add(doc);
-    const T = {balance:`AIB card balance: ${money(amount)}${CB && doc.note ? ` (${doc.note})` : ''}`, payment:`Extra card payment ${money(amount)}${doc.note ? ` (${doc.note})` : ''}`, refund:`Refund to the card ${money(amount)}${doc.note ? ` (${doc.note})` : ''}`, scheduled:`Upcoming card charge ${money(amount)} on ${dshort(pd(doc.date))}${doc.note ? ` (${doc.note})` : ''}, logged as a purchase: ${WHO[f.who] || ''} · ${KIND[f.kind] || ''} · Rory knew: ${TOLD[f.told] ? TOLD[f.told].toLowerCase() : ''}`};
+    const T = {balance:`AIB card balance: ${money(amount)}${CB && doc.note ? ` (${doc.note})` : ''}`, refund:`Refund to the card ${money(amount)}${doc.note ? ` (${doc.note})` : ''}`, scheduled:`Upcoming card charge ${money(amount)} on ${dshort(pd(doc.date))}${doc.note ? ` (${doc.note})` : ''}, logged as a purchase: ${WHO[f.who] || ''} · ${KIND[f.kind] || ''} · Rory knew: ${TOLD[f.told] ? TOLD[f.told].toLowerCase() : ''}`};
     await logChange('card', T[type], {tell: type === 'balance' ? '' : type === 'scheduled' ? 'buys' : 'moves'});
     S.f[src] = {date: iso(today()), amount: '', note: ''}; toast('Saved'); render();
   } catch (e) { writeErr(e); }
@@ -2559,10 +2568,9 @@ function accOut(acc, a, z, opt = {}){   // every payment out of the Bills Pocket
 }
 function potOwed(acc, t = today()){   // money taken from the Bills Pocket (rule 1) or the Vault (rule 2) in the 60 days up to t, less what was put back since
   const rule = acc === 'bills' ? 1 : 2, near = x => pd(x.date) && x.date <= iso(t) && dayDiff(pd(x.date), t) <= 60, mv = S.moves.filter(near);
-  const took = mv.filter(m => mvBreak(m) === rule).concat(rule === 1 ? pocketBuys().filter(near) : []).sort((a, b) => a.date.localeCompare(b.date));
-  if (!took.length) return {took, from: null, owe: 0};
-  const from = took[0].date, out = took.reduce((s2, m) => s2 + num(m.amount), 0), back = mv.filter(m => m.to === acc && m.from !== 'vaults' && m.date >= from).reduce((s2, m) => s2 + num(m.amount), 0);
-  return {took, from, owe: Math.max(0, Math.round((out - back) * 100) / 100)};
+  const ev = mv.filter(m => mvBreak(m) === rule).concat(rule === 1 ? pocketBuys().filter(near) : []).map(x => ({x, v: num(x.amount)})).concat(mv.filter(m => m.to === acc && m.from !== 'vaults').map(x => ({x, v: -num(x.amount)}))).sort((a, b) => a.x.date.localeCompare(b.x.date) || b.v - a.v);
+  let owe = 0, took = []; for (const e of ev){ owe = Math.max(0, Math.round((owe + e.v) * 100) / 100); if (e.v > 0) took.push(e.x); if (!owe) took = []; }   // day by day (money that only passes through on the same day owes nothing): putting back more than was taken never pays for another day
+  return {took, from: took.length ? took[0].date : null, owe};
 }
 const pocketBuys = () => S.spending.filter(x => x.paidFrom === 'bills' && pd(x.date));   // purchases paid with the Bills Pocket card: rule 1, logged as they happened
 const chkAt = c => c.at || `${c.date}T23:59:59`;
@@ -2573,8 +2581,9 @@ function sinceCheck(acc, transfersIn){   // an account today (bills or joint): i
   if (!c) return {v: 0, known: false, ins: 0, outs: 0};
   const cAt = chkAt(c), ti = iso(t), after = stamp => stamp > cAt && stamp.slice(0, 10) <= ti;
   let [ins, outs] = transfersIn(after);   // the weekly transfers ticked since the check
-  for (const m of S.moves) if (after(mvStamp(m))){ if (m.to === acc) ins += num(m.amount); if (m.from === acc) outs += num(m.amount); }
+  for (const m of S.moves) if (after(mvStamp(m))){ if (m.to === acc && !m.due) ins += num(m.amount); if (m.from === acc) outs += num(m.amount); }
   for (const x of S.spending) if (x.paidFrom === acc && after(spendStamp(x))) outs += num(x.amount);   // from the Bills Pocket only when its card had to pay (rule 1)
+  for (const w of S.wise) if (wiseFrom(w) === acc && after(w.out || mvStamp(w))) outs += num(w.eur);
   for (const x of accOut(acc, pd(c.date), t)) if (x.out ? x.out > cAt : x.d > pd(c.date) || chkEarly(c)) outs += x.amt;   // a check before noon comes before that day's bills; a payment made by hand knows its moment
   return {v: Math.round((num(c[acc]) + ins - outs) * 100) / 100, known: true, c, ins, outs};
 }
@@ -2624,17 +2633,33 @@ function jointStart(){ return once('jointStart', () => {   // the Joint account 
       } }
     return [ins, outs]; });
 }); }
-function vaultStart(){ return once('vaultStart', () => {   // the Vault today: its last money check, the weekly transfers, and what left for its bills (a move logged for a bill is already counted as a move)
-  const moved = new Set(S.moves.filter(m => m.due).map(m => m.due.id));
-  return sinceCheck('vaults', after => { let ins = 0, outs = 0;
-    for (const [wsI, wk] of Object.entries(S.weeks)) for (const [id, on] of Object.entries(wk.transfers || {})){
-      if (!on || !after(stepStamp(wk, wsI, id))) continue;
-      const x = transferSteps().find(y => y.id === id), due = /^due-(.+)-(\d{4}-\d\d-\d\d)$/.exec(id), b = due && !moved.has(id) && S.bills.find(y => y.id === due[1] && y.vault);
-      if (x && (id === 'vaults' || id.startsWith('vault-'))) ins += stepSent(wsI, x);
-      else if (b) outs += vaultAmt(b, pd(due[2]));
-    }
-    return [ins, outs]; });
-}); }
+const vaultDue = () => once('vaultDue', () => {   // Vault money already taken out for its bills: each one ticked, a move logged for a bill, and what went to Brazil
+  const out = [], moved = new Map(S.moves.filter(m => m.due).map(m => [m.due.id, m]));
+  for (const [wsI, wk] of Object.entries(S.weeks)) for (const [id, on] of Object.entries(wk.transfers || {})){
+    const x = on && /^due-(.+)-(\d{4}-\d\d-\d\d)$/.exec(id), b = x && S.bills.find(y => y.id === x[1] && y.vault); if (!b) continue;
+    const d = pd(x[2]), h = b.account === 'nubank' && histAt(b, d), m = moved.get(id);
+    if (!h) out.push({b, d, id, amt: m ? num(m.amount) : vaultAmt(b, d), at: m ? mvStamp(m) : stepStamp(wk, wsI, id), m});
+  }
+  for (const b of S.bills) if (b.vault && b.account === 'nubank') for (const h of billHist(b)) out.push({b, d: pd(h.due), amt: num(h.amount), at: h.out || mvStamp(h)});
+  return out;
+});
+function vaultStart(){ return once('vaultStart', () => sinceCheck('vaults', after => {   // the Vault today: its last money check, the weekly transfers, and what left for its bills (a move is already counted as a move)
+  let ins = 0;
+  for (const [wsI, wk] of Object.entries(S.weeks)) for (const x of transferSteps()) if ((x.id === 'vaults' || x.id.startsWith('vault-')) && (wk.transfers || {})[x.id] && after(stepStamp(wk, wsI, x.id))) ins += stepSent(wsI, x);
+  return [ins, vaultDue().filter(x => !x.m && after(x.at)).reduce((t, x) => t + x.amt, 0)];
+})); }
+const vaultCharged = (acc, c) => billsTimeline().filter(b => b.vault && b.account === acc).flatMap(b => billDays(b, pd(c.date), today()).filter(o => o.out ? o.out > chkAt(c) : o.d > pd(c.date)).map(o => ({b, d: o.due, amt: o.amt})));   // Vault bills charged to an account since a check
+function vaultWaiting(acc){   // Vault money sitting in the account that pays the bill, from the day it's moved until the bill is charged
+  const c = sortedChecks().filter(x => has(x[acc])).pop(); if (!c) return 0;
+  return vaultDue().filter(x => x.b.account === acc && !(x.m && x.m.to !== acc) && x.at > chkAt(c)).reduce((t, x) => t + x.amt, 0) - vaultCharged(acc, c).reduce((t, x) => t + x.amt, 0);
+}
+const wiseFrom = w => w.from || ((b => b && !b.vault ? 'joint' : '')(wiseBill(w)));   // the account a transfer to Brazil left: a Vault bill's leaves the Vault
+const ACC_NOW = {joint: ['Joint account', 'spending'], bills: ['Bills Pocket', 'bills'], vaults: ['Vault “Bills Ahead”', 'bills'], ef: ['Emergency fund', 'plan'], aib: ['AIB savings', 'debts'], card: ['AIB card owes', 'debts']};   // every account, and the screen that explains it
+const accNow = () => once('accNow', () => {   // what each account should hold right now, from its last money check and everything logged since; null: never checked
+  const v = (x, more = 0) => x.known ? Math.round((x.v + more) * 100) / 100 : null, e = efSeries(), c = cardState();
+  return {joint: v(jointStart(), vaultWaiting('joint')), bills: v(pocketStart(), vaultWaiting('bills')), vaults: v(vaultStart()), ef: e.known ? e.amount : null, aib: v(once('aibStart', () => sinceCheck('aib', () => [0, 0]))), card: c ? Math.round(c.bal * 100) / 100 : null};
+});
+const liveCheck = () => { const c = lastCheck(); return c && {...c, ...Object.fromEntries(Object.entries(accNow()).filter(([, v]) => v != null)), date: iso(today()), from: c.date}; };   // the last money check brought up to now
 function jointSim(opt = {}){   // from today: each pay on its real day, the weekly transfers and the shop out, Joint bills on their dates
   if (!flow().configured) return null;
   const t = today(), z = addDays(t, opt.days || 91), s0 = jointStart(), ev = [];
@@ -3382,14 +3407,15 @@ async function wiseSave(){
   S.errAt = 'wise';
   if (!pd(f.date)) return (S.err = 'Pick the date of the transfer.', render());
   if (!(r2(f.eur) > 0)) return (S.err = 'Enter the euros sent.', render());
+  if (!wiseBill(f) && !f.from) return (S.err = 'Choose the account it left.', render());
   if (!needDb()) return;
   S.err = '';
-  const doc = {date: f.date, eur: r2(f.eur), fee: r2(f.fee), brl: r2(f.brl), purpose: String(f.purpose || '').trim(), at: new Date().toISOString()};
+  const doc = {...(wiseBill(f) ? {} : {from: f.from}), date: f.date, eur: r2(f.eur), fee: r2(f.fee), brl: r2(f.brl), purpose: String(f.purpose || '').trim(), at: new Date().toISOString()};
   const b = wiseBill(doc), due = b ? occurrences(b, pd(doc.date), addDays(pd(doc.date), 75)).find(d => !histAt(b, d)) : null;   // the payment this transfer is for
   try {
     const {id} = await S.db.collection('wise').add(doc);
     if (due) await S.db.doc('bills/' + b.id).update({history: billHist(b).concat([{date: doc.date, amount: doc.eur, due: iso(due), planned: num(b.amount), wiseId: id, at: doc.at}]).sort((x, y) => x.date.localeCompare(y.date)), updatedAt: doc.at});
-    await logChange('transfer', `Sent ${money(doc.eur)} to Nubank via Wise${doc.brl ? `, ${reais(doc.brl)} received` : ''}${doc.fee ? `, fee ${money(doc.fee)}` : ''}${due ? ` for ${b.name}, due ${dshort(due)}` : doc.purpose ? ` (${doc.purpose})` : ''}`);
+    await logChange('transfer', `Sent ${money(doc.eur)} to Nubank via Wise${doc.brl ? `, ${reais(doc.brl)} received` : ''}${doc.fee ? `, fee ${money(doc.fee)}` : ''}${due ? ` for ${b.name}, due ${dshort(due)}` : doc.purpose ? ` (${doc.purpose})` : ''}${doc.from ? ` · from ${mvShort(doc.from)}` : ''}`, doc.from === 'bills' ? {tell: 'pots'} : {});
     S.f.wise = {date: iso(today()), eur: '', fee: '', brl: '', purpose: doc.purpose}; toast('Transfer logged'); render();
   } catch (e) { writeErr(e); }
 }
@@ -3397,7 +3423,7 @@ function vWise(){
   const list = S.wise.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const warns = wiseWarnings();
   const form = S.canWrite ? `<div class="formbox"><h3>Log a transfer to Nubank</h3><p class="mut fs90">Copy the numbers from the Wise receipt.</p>
-    <div class="form">${field('wise', 'date', 'Date', {type:'date'})}${field('wise', 'eur', 'Euros sent (€)', {money:true, ph:'161.00', hint:'Fee included'})}${field('wise', 'fee', 'Wise fee (€)', {money:true, ph:'1.20'})}${field('wise', 'brl', 'Reais received (R$)', {money:true, ph:'950.00'})}${field('wise', 'purpose', 'What for', {ph:'Psychologist'})}</div>
+    <div class="form">${field('wise', 'date', 'Date', {type:'date'})}${field('wise', 'eur', 'Euros sent (€)', {money:true, ph:'161.00', hint:'Fee included'})}${field('wise', 'fee', 'Wise fee (€)', {money:true, ph:'1.20'})}${field('wise', 'brl', 'Reais received (R$)', {money:true, ph:'950.00'})}${field('wise', 'purpose', 'What for', {ph:'Psychologist'})}${wiseBill(S.f.wise) ? '' : field('wise', 'from', 'Paid from', {select: [['', 'Choose…'], ['joint', 'Joint account'], ['bills', 'Bills Pocket'], ['thiago', 'Thiago’s personal account']]})}</div>
     <div class="actions"><button class="btn strong" data-act="wiseSave">Log transfer</button></div></div>` : '';
   const unl = wiseUnlinked();
   return `<section class="panel"><header><h2>Transfers to Brazil</h2><span class="mut fs85">Revolut → Wise → Nubank · ${list.length ? `${list.length} logged` : 'none yet'}</span></header>
@@ -3742,7 +3768,7 @@ function flowRows(a, z, card0, opt = {}){ // money in and out of our shared acco
   const own = opt.own, inOwn = d => own.done == null || (own.done ? d <= today() : d > today());
   const add = (kind, name, amt, d) => { if (Math.abs(amt) >= 0.005) rows.push({kind, name, amt, d: d || null}); };
   for (const r of opt.sA ? paydayRows(addDays(a, -1), z).filter(r => r.at > opt.sA && r.at <= opt.sZ) : paydayRows(a, z)) add(r.kind, r.name, r.amt, r.d);   // between two money checks: by when the pay landed
-  for (const e of S.cardlog) if (e.type === 'refund' && inR(pd(e.date))) add('in', `Refund to the card${e.note ? ` (${e.note})` : ''}`, num(e.amount), pd(e.date));
+  for (const e of S.cardlog) if (e.type === 'refund' && sIn(e, mvStamp(e))) add('in', `Refund to the card${e.note ? ` (${e.note})` : ''}`, num(e.amount), pd(e.date));
   for (const b of billsTimeline()){
     if (['rory', 'thiago', 'nubank'].includes(b.account)){   // Brazil bills are counted by the Wise transfer; one not sent yet is still to leave this month
       if (b.account === 'nubank' && own && own.done === false) for (const o of billOpen(b, own.a, own.z)) if (o.due > today()) add('bill', occName(b, o.due), -o.amt, o.d);
@@ -3752,7 +3778,7 @@ function flowRows(a, z, card0, opt = {}){ // money in and out of our shared acco
   for (const k of S.loans.flatMap(loanInst)) if (!['rory', 'thiago'].includes(k.l.paidFrom || 'bills') && inR(k.d)) add('bill', loanLabel(k), -k.amount, k.d);
   for (const k of S.klarna.flatMap(klarnaInst)) if (!['rory', 'thiago'].includes(k.p.paidFrom || 'card') && inR(k.d)) add('bill', klarnaLabel(k), -k.amount, k.d);
   for (const e of S.cardlog) if (e.type === 'scheduled' && inR(pd(e.date))) add('bill', e.note || 'Card charge', -num(e.amount), pd(e.date));
-  for (const w of S.wise) if (own ? wiseDue(w) >= own.a && wiseDue(w) <= own.z && inOwn(pd(w.date)) : sIn(w, w.out || mvStamp(w))) add('bill', `Wise → Nubank${w.purpose ? ` (${w.purpose})` : ''}`, -num(w.eur), pd(w.date));
+  for (const w of S.wise) if (!['thiago', 'rory'].includes(w.from)) if (own ? wiseDue(w) >= own.a && wiseDue(w) <= own.z && inOwn(pd(w.date)) : sIn(w, w.out || mvStamp(w))) add('bill', `Wise → Nubank${w.purpose ? ` (${w.purpose})` : ''}`, -num(w.eur), pd(w.date));
   { const apr = cardRateY(), cc = cardCycles(), real = cardIntLog();   // AIB adds interest once a month, on the statement date: the real amount once it's typed from the statement, an estimate until then
     for (const e of real){ const on = pd(e.date); if (inR(on)) add('bill', `Card interest on the ${dshort(pd(e.stmt))} statement`, -num(e.amount), on); }
     if (apr > 0 && num(card0) > 0){
@@ -3826,25 +3852,25 @@ async function gapAction(a, b){
   }
 }
 /* ---------- the quick check: after an entry, does each account it changed match the bank? ---------- */
-/* S.qc = {from, day, open}: what every account held before the first entry not checked yet. The amounts shown are always worked out from the data, nothing is stored and no balance changes here. */
-const qcNow = () => { const v = x => x && x.known !== false ? x.v : null, e = efSeries(), c = cardState(); return {joint: v(jointStart()), bills: v(pocketStart()), vaults: v(vaultStart()), ef: e.known ? e.amount : null, card: c ? c.bal : null}; };
-const qcRows = () => { if (!S.qc || S.qc.day !== iso(today())) return []; const n = qcNow(); return Object.keys(n).filter(k => n[k] != null && S.qc.from[k] != null && Math.abs(n[k] - S.qc.from[k]) >= .005).map(k => ({k, v: Math.round(n[k] * 100) / 100})); };
+/* S.qc = {from, day, open, all}: what every account held before the first entry not checked yet; all: every account, asked from Money. The amounts shown are always worked out from the data, nothing is stored and no balance changes here. */
+const qcRows = () => { if (!S.qc || S.qc.day !== iso(today())) return []; const n = accNow(); return Object.keys(ACC_NOW).filter(k => n[k] != null && (S.qc.all || (S.qc.from[k] != null && Math.abs(n[k] - S.qc.from[k]) >= .005))).map(k => ({k, v: n[k]})); };
 function qcLine(r){   // the real amount typed against ours: what's different, and the one thing to do about it
   const x = (S.f.qc || {})[r.k]; if (!has(x)) return '';
   const d = Math.round((r.k === 'card' ? r.v - num(x) : num(x) - r.v) * 100) / 100, m = money(Math.abs(d));   // below zero: money left without being logged
   if (Math.abs(d) < .005) return '<p class="pos">✓ It matches.</p>';
-  const buy = d < 0 && ['joint', 'card'].includes(r.k), add = d > 0 && r.k !== 'card' && r.k !== 'vaults';
+  const buy = d < 0 && ['joint', 'card'].includes(r.k), add = d > 0 && ADD_TO.some(([k]) => k === r.k);
   return `<p class="neg">${m} ${d < 0 ? 'left and isn’t logged' : 'more than we logged'}.</p><button type="button" class="btn small" data-act="qcFix" data-k="${r.k}" data-v="${buy ? 'log' : add ? 'add' : 'move'}" data-amt="${Math.abs(d).toFixed(2)}">${buy ? 'Log a purchase' : add ? 'Log money added' : 'Log a move'}</button>`;
 }
 function qcCard(){
   const rows = S.canWrite && !S.todayOpen ? qcRows() : []; if (!rows.length) return '';
   const open = S.qc.open;
-  return `<div class="ios-qc" role="region" aria-label="Quick check"><div class="qh"><b>Does it match the bank?</b><button type="button" data-act="qcClose">Not now</button></div>
+  return `<div class="ios-qc" role="region" aria-label="Quick check"><div class="qh"><b>Does it match the bank?</b><button type="button" data-act="qcClose">${open ? 'Close' : 'Not now'}</button></div>
     ${rows.map(r => open ? `<div class="qf">${field('qc', r.k, `${mvShort(r.k)}${r.k === 'card' ? ' owes' : ''} <small>we have ${money(r.v)}</small>`, {money: true, ph: 'In the bank app'})}${qcLine(r)}</div>`
       : `<div class="qr"><span>${mvShort(r.k)}${r.k === 'card' ? ' owes <small>pending included</small>' : ''}</span><b>${money(r.v)}</b></div>`).join('')}
     ${open ? '' : `<div class="qa"><button type="button" class="btn" data-act="qcOk">✓ It matches</button><button type="button" class="btn" data-act="qcOpen">It’s different</button></div>`}</div>`;
 }
 function qcAction(a, b){
+  if (a === 'qcAll'){ S.qc = {from: {}, day: iso(today()), all: true, open: true}; S.f.qc = {}; render(); return; }
   if (a === 'qcOpen'){ S.qc.open = true; S.f.qc = {}; render(); return; }
   const k = b.dataset.k, amt = b.dataset.amt; S.qc = null; S.f.qc = {};
   if (a === 'qcOk') toast('Good, it matches');
@@ -6066,8 +6092,8 @@ async function prepAction(a, b){
 /* ---------- balance: what we own, what we owe, how the month is going ---------- */
 const ASSET_KIND = {cash: 'Money in another account', pension: 'Pension', home: 'Home', mortgage: 'Mortgage', loan: 'Other loan', other: 'Other'};
 const lastCheck = () => sortedChecks().filter(c => CHK_KEYS.some(k => has(c[k]))).pop() || null;
-function balanceSheet(){
-  const c = lastCheck(); if (!c) return null;
+function balanceSheet(c = lastCheck()){   // liveCheck(): right now, on Thiago's screens; without it, as the last money check left it
+  if (!c) return null;
   const d = pd(c.date), di = c.date;
   const own = [
     {n: 'Joint account', v: num(c.joint), why: 'day to day'},
@@ -6086,7 +6112,7 @@ function balanceSheet(){
   const sum = l => l.reduce((a, x) => a + x.v, 0);
   const ownS = sum(own), oweS = sum(owe), shared = ownS - oweS, totOwn = ownS + sum(longOwn), totOwe = oweS + sum(longOwe);
   return {c, d, own, owe, longOwn, longOwe, ownS, oweS, shared, totOwn, totOwe, net: totOwn - totOwe, hasLong: longOwn.length + longOwe.length > 0,
-    promised: sum(own.filter(x => x.promised)), safety: sum(own.filter(x => x.safety)), age: dayDiff(d, today())};
+    promised: sum(own.filter(x => x.promised)), safety: sum(own.filter(x => x.safety)), age: dayDiff(pd(c.from) || d, today())};
 }
 function monthResult(m0){ return once(`monthResult|${iso(monthStart(m0))}`, () => {
   const s = st(), start = pd(s.startedOn), a0 = monthStart(m0), z0 = monthEnd(m0), t = today();
@@ -6165,7 +6191,7 @@ function monthStatement(r){
     <p class="mut fs85">Moves between our own accounts (Vaults, the emergency fund, AIB savings, paying the card) don’t count: the money is still ours. Money each of us keeps personally isn’t counted either. Money in includes the interest the savings account pays, after DIRT.</p>`;
 }
 function balNow(B, C){
-  return `<section class="panel"><header><h2>Where we stand</h2><span class="mut fs85">From the money check of ${dlong(B.d)}${B.age > 7 ? ` <span class="chip warn">${B.age} days old</span>` : ''}</span></header>
+  return `<section class="panel"><header><h2>Where we stand</h2><span class="mut fs85">Now, from the money check of ${dlong(pd(B.c.from))}${B.age > 7 ? ` <span class="chip warn">${B.age} days old</span>` : ''}</span></header>
     <div class="bighead"><b class="${B.shared < 0 ? 'neg' : 'pos'}">${B.shared < 0 ? '−' : ''}${money(Math.abs(B.shared))}</b><span class="mut">our accounts minus our debts</span></div>
     ${balanceBars(B, C)}
     <div class="two">
@@ -6195,7 +6221,7 @@ function balLong(){
       ${formEnd(S.errAt === 'as', 'asSave', 'Save')}<p class="mut fs85">Same name again updates it. The car, the TV and other things we use aren’t counted: they lose value and can’t pay a bill.</p></div>` : ''}</section>`;
 }
 function vBalance(){
-  const B = balanceSheet(), C = RC_LIVE;
+  const B = balanceSheet(liveCheck()), C = RC_LIVE;
   if (!B) return `<div class="stack"><section class="panel"><header><h2>Where we stand</h2></header>${emptyBox('The balance is built from the weekly money check: what is in each account and what the card owes. Do the first money check in Week and this page fills in.', '', '')}<div class="actions"><button class="btn strong" data-act="tab" data-to="week">Do the money check</button></div></section></div>`;
   const head = balNow(B, C);
   const r = monthResult(today()), six = sixResults();
@@ -7363,7 +7389,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.27';
+const APP_VERSION = '2026.12.27-2';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);
@@ -7672,7 +7698,7 @@ const ROUTE = {wayout: ['plan', 'wayout'], year: ['money', 'year'], tax: ['money
 function normTab(){ const r = ROUTE[S.tab]; if (r){ S.tab = r[0]; if (r[1]) S.sub[r[0]] = r[1]; } if (!NAV.some(n => n[0] === S.tab)) S.tab = 'today'; }
 function go(t){ if (t === 'plan'){ S.tab = 'plan'; S.sub.plan = 'plan'; } else { S.tab = t; normTab(); } S.err = ''; render(); window.scrollTo({top: 0}); }
 const HUB = {   // each section's one number and one line, for its tile on the overview (the same numbers the section itself shows)
-  balance: () => { const B = balanceSheet(); return B ? ['money', 'c-joint', `${B.net < 0 ? '−' : ''}${m0(Math.abs(B.net))}`, 'accounts less debts'] : ['money', 'c-joint', '—', 'do a money check']; },
+  balance: () => { const B = balanceSheet(liveCheck()); return B ? ['money', 'c-joint', `${B.net < 0 ? '−' : ''}${m0(Math.abs(B.net))}`, 'accounts less debts'] : ['money', 'c-joint', '—', 'do a money check']; },
   bills: () => { const n = payNext()[0]; return ['pay', 'c-bills', String(activeBills().length), n ? `next: ${n.name}` : 'nothing soon']; },
   energy: () => { const F = enForecast(); return ['bolt', 'c-personal', `≈ ${m0(F.cost)}`, `next bill · ${dshort(F.payDate)}`]; },
   debts: () => { const d = debts(), p = project(0); return ['card', 'c-card', m0(d.total), p && p.payoff ? `card €0 by ${fMYL.format(p.payoff)}` : 'everything we owe']; },
@@ -7695,7 +7721,13 @@ function hubView(k){   // Money and Plan as tiles, Settings as a list: a tap ope
   return `<div class="ios-grid">${SUBS[k].map(([v, l], i) => { const [ic, col, big, sm] = safe(v); return `<button type="button" class="ios-tile hub${i === SUBS[k].length - 1 && i % 2 === 0 ? ' fullrow' : ''}" ${open(v)}><span class="t"><span class="ios-chip ${col}">${ico(ic)}</span>${l}</span><b>${esc(big)}</b><small>${esc(sm)}</small></button>`; }).join('')}</div>`;
 }
 /* ---------- Money, Plan, Settings ---------- */
-function vMoney(){ const k = S.sub.money; return `${!k ? hubView('money') : k === 'debts' ? vCard() : k === 'spending' ? vSpending() : k === 'bills' ? vBills() : k === 'energy' ? vEnergy() : k === 'transfers' ? vTransfersPage() : k === 'year' ? vYear() : vBalance()}`; }
+function accList(){   // every account now, on top of Money: a tap opens the screen that explains it
+  const n = accNow(), c = lastCheck(); if (!c) return '';
+  const wait = k => ['joint', 'bills'].includes(k) ? vaultWaiting(k) : 0;
+  return `<section class="panel acclist"><header><h2>Every account now</h2></header><div class="ledger">${Object.entries(ACC_NOW).filter(([k]) => n[k] != null).map(([k, [name, to]]) => `<button type="button" class="lrow" data-act="tab" data-to="${to}"><span class="n">${name}${wait(k) > .005 ? ` <small>${money(wait(k))} from the Vault, for a bill</small>` : ''}</span><span class="a${n[k] < 0 || k === 'card' && n[k] > 0 ? ' neg' : ''}">${n[k] < 0 ? '−' : ''}${money(Math.abs(n[k]))}</span></button>`).join('')}</div>
+    <p class="mut fs85">Checked against the banks on ${dshort(pd(c.date))}, plus everything logged since.</p>${S.canWrite ? '<div class="actions"><button class="btn" data-act="qcAll">Compare with the banks</button></div>' : ''}</section>`;
+}
+function vMoney(){ const k = S.sub.money; return `${!k ? `<div class="stack">${accList()}${hubView('money')}</div>` : k === 'debts' ? vCard() : k === 'spending' ? vSpending() : k === 'bills' ? vBills() : k === 'energy' ? vEnergy() : k === 'transfers' ? vTransfersPage() : k === 'year' ? vYear() : vBalance()}`; }
 function vPlanTab(){ const k = S.sub.plan; return `${!k ? hubView('plan') : k === 'wayout' ? vWayOut() : k === 'budget' ? vBudget() : k === 'compare' ? vCompare() : k === 'ready' ? vReady() : vPlan()}`; }
 function vSettings(){ const k = S.sub.settings; return `${!k ? hubView('settings') : k === 'history' ? vHistory() : k === 'rules' ? vRules() : k === 'health' ? vHealth() : `<div class="stack">${vSetup()}${planSettingsPanel()}${S.canWrite ? backupPanel() : ''}${ntfPanel()}</div>`}`; }
 const VIEWS = {today:vTodayIOS, week:vWeek, money:vMoney, plan:vPlanTab, settings:vSettings};
@@ -7744,7 +7776,7 @@ document.addEventListener('input', e => {
   if (form === 'plan' && !S.f.plan) S.f.plan = planFormFrom(PL());
   const val = t.type === 'checkbox' ? t.checked : t.value;
   (S.f[form] ||= {})[k] = val;
-  if (t.tagName === 'SELECT' || t.type === 'checkbox' || form === 'check' || form === 'what' || form === 'chk' || form === 'qc' || form === 'bal' || form === 'bill' || form === 'kl' || form === 'ln' || form === 'wi' || form === 'pe' || form === 'vbf' || form === 'mv' || form === 'cmp' || form === 'cmpmin' || form.startsWith('cp_') || (form === 'spend' && S.f.spend && S.f.spend.split && /^(amount|s[A-Z])/.test(k))) sched();
+  if (t.tagName === 'SELECT' || t.type === 'checkbox' || form === 'check' || form === 'what' || form === 'chk' || form === 'qc' || form === 'wise' || form === 'bal' || form === 'bill' || form === 'kl' || form === 'ln' || form === 'wi' || form === 'pe' || form === 'vbf' || form === 'mv' || form === 'cmp' || form === 'cmpmin' || form.startsWith('cp_') || (form === 'spend' && S.f.spend && S.f.spend.split && /^(amount|s[A-Z])/.test(k))) sched();
 });
 document.addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.fold) { (S.eOpen ||= {})[e.target.dataset.fold] = e.target.open; if (e.target.open && 'later' in e.target.dataset) render(); } if (e.target.id === 'wishForm') S.wishOpen = e.target.open; }, true);
 document.addEventListener('change', e => {   // controls whose action runs when their value changes (a tick, a choice from a list)
@@ -7755,7 +7787,7 @@ document.addEventListener('change', e => {   // controls whose action runs when 
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b || b.matches('input, select')) return;   // ticks and lists act on change, above
   const a = b.dataset.act;
-  if (S.canWrite && !['tab', 'hub', 'sub', 'todayOpen'].includes(a)) S.qcFrom = qcNow();   // before the tap changes anything: the quick check compares with it
+  if (S.canWrite && !['tab', 'hub', 'sub', 'todayOpen'].includes(a)) S.qcFrom = accNow();   // before the tap changes anything: the quick check compares with it
   switch (a){
     case 'tab': go(b.dataset.to); break;
     case 'hub': S.tab = b.dataset.to; S.sub[S.tab] = ''; S.err = ''; render(); window.scrollTo({top: 0}); break;   // the tab's overview: a tile for each section
@@ -7780,7 +7812,7 @@ document.addEventListener('click', async e => {
     case 'cardInt': await cardIntSave(); break;
     case 'cardPay': cardAdd(b.dataset.type, 'pay'); break;
     case 'cardSch': cardAdd('scheduled', 'sch'); break;
-    case 'qcOk': case 'qcOpen': case 'qcClose': case 'qcFix': qcAction(a, b); break;
+    case 'qcOk': case 'qcAll': case 'qcOpen': case 'qcClose': case 'qcFix': qcAction(a, b); break;
     case 'mvSave': moveSave(); break;
     case 'addSave': await addSave(); break;
     case 'screenCheck': S._sc = screenCheck(); render(); break;

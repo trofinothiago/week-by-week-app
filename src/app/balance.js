@@ -2,8 +2,8 @@
 /* ---------- balance: what we own, what we owe, how the month is going ---------- */
 const ASSET_KIND = {cash: 'Money in another account', pension: 'Pension', home: 'Home', mortgage: 'Mortgage', loan: 'Other loan', other: 'Other'};
 const lastCheck = () => sortedChecks().filter(c => CHK_KEYS.some(k => has(c[k]))).pop() || null;
-function balanceSheet(){
-  const c = lastCheck(); if (!c) return null;
+function balanceSheet(c = lastCheck()){   // liveCheck(): right now, on Thiago's screens; without it, as the last money check left it
+  if (!c) return null;
   const d = pd(c.date), di = c.date;
   const own = [
     {n: 'Joint account', v: num(c.joint), why: 'day to day'},
@@ -22,7 +22,7 @@ function balanceSheet(){
   const sum = l => l.reduce((a, x) => a + x.v, 0);
   const ownS = sum(own), oweS = sum(owe), shared = ownS - oweS, totOwn = ownS + sum(longOwn), totOwe = oweS + sum(longOwe);
   return {c, d, own, owe, longOwn, longOwe, ownS, oweS, shared, totOwn, totOwe, net: totOwn - totOwe, hasLong: longOwn.length + longOwe.length > 0,
-    promised: sum(own.filter(x => x.promised)), safety: sum(own.filter(x => x.safety)), age: dayDiff(d, today())};
+    promised: sum(own.filter(x => x.promised)), safety: sum(own.filter(x => x.safety)), age: dayDiff(pd(c.from) || d, today())};
 }
 function monthResult(m0){ return once(`monthResult|${iso(monthStart(m0))}`, () => {
   const s = st(), start = pd(s.startedOn), a0 = monthStart(m0), z0 = monthEnd(m0), t = today();
@@ -101,7 +101,7 @@ function monthStatement(r){
     <p class="mut fs85">Moves between our own accounts (Vaults, the emergency fund, AIB savings, paying the card) don’t count: the money is still ours. Money each of us keeps personally isn’t counted either. Money in includes the interest the savings account pays, after DIRT.</p>`;
 }
 function balNow(B, C){
-  return `<section class="panel"><header><h2>Where we stand</h2><span class="mut fs85">From the money check of ${dlong(B.d)}${B.age > 7 ? ` <span class="chip warn">${B.age} days old</span>` : ''}</span></header>
+  return `<section class="panel"><header><h2>Where we stand</h2><span class="mut fs85">Now, from the money check of ${dlong(pd(B.c.from))}${B.age > 7 ? ` <span class="chip warn">${B.age} days old</span>` : ''}</span></header>
     <div class="bighead"><b class="${B.shared < 0 ? 'neg' : 'pos'}">${B.shared < 0 ? '−' : ''}${money(Math.abs(B.shared))}</b><span class="mut">our accounts minus our debts</span></div>
     ${balanceBars(B, C)}
     <div class="two">
@@ -131,7 +131,7 @@ function balLong(){
       ${formEnd(S.errAt === 'as', 'asSave', 'Save')}<p class="mut fs85">Same name again updates it. The car, the TV and other things we use aren’t counted: they lose value and can’t pay a bill.</p></div>` : ''}</section>`;
 }
 function vBalance(){
-  const B = balanceSheet(), C = RC_LIVE;
+  const B = balanceSheet(liveCheck()), C = RC_LIVE;
   if (!B) return `<div class="stack"><section class="panel"><header><h2>Where we stand</h2></header>${emptyBox('The balance is built from the weekly money check: what is in each account and what the card owes. Do the first money check in Week and this page fills in.', '', '')}<div class="actions"><button class="btn strong" data-act="tab" data-to="week">Do the money check</button></div></section></div>`;
   const head = balNow(B, C);
   const r = monthResult(today()), six = sixResults();

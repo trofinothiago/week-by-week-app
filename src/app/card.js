@@ -66,6 +66,8 @@ function cardState(){ return once('cardState', () => {
   bal += log.filter(e => e.type === 'scheduled' && after(e)).reduce((a, e) => a + num(e.amount), 0);
   bal += log.filter(e => e.type === 'interest' && after(e)).reduce((a, e) => a + num(e.amount), 0);   // the real interest from the statement, once it's reached the card
   bal -= log.filter(e => (e.type === 'payment' || e.type === 'refund') && after(e)).reduce((a, e) => a + num(e.amount), 0);
+  bal += billsTimeline().filter(b => b.account === 'card').flatMap(b => billDays(b, pd(last.date), today())).filter(o => o.out ? o.out > (last.at || '') : iso(o.d) > last.date).reduce((a, o) => a + o.amt, 0);   // a bill charged to the card, on its day
+  bal -= vaultDue().filter(x => x.b.account === 'card' && !x.m && x.at > (last.at || `${last.date}T23:59:59`)).reduce((a, x) => a + x.amt, 0);   // and the Vault money that pays it off
   const future = log.filter(e => e.type === 'scheduled' && (e.date || '') > t);
   const highest = Math.max(...snaps.map(e => num(e.amount)), bal);
   return {last, bal, future, snaps, highest};
@@ -351,7 +353,7 @@ function cardForms(){
   return S.canWrite ? `<section class="panel"><header><h2>Update the card</h2></header>
     <div class="two">
       <div class="formbox"><h3>Log the balance</h3><p class="mut fs90">The number the AIB app shows for the credit card. Do this every week before the report.</p><div class="form">${field('bal', 'date', 'Date', {type:'date'})}${field('bal', 'amount', 'Balance in the app (€)', {money:true, ph:'2038.02', hint:'The big number on the card screen'})}</div>${cardPendBox('bal', 'amount')}<div class="actions"><button class="btn strong" data-act="cardBal">Log balance</button></div></div>
-      <div class="formbox"><h3>Log an extra payment or refund</h3><p class="mut fs90">Weekly payments are logged in Week. Use this for anything paid on top (like money from a sale), or money coming back to the card.</p><div class="form">${field('pay', 'date', 'Date', {type:'date'})}${field('pay', 'amount', 'Amount (€)', {money:true, ph:'400'})}${field('pay', 'note', 'What was it', {ph:'Extra payment'})}</div><div class="actions"><button class="btn strong" data-act="cardPay" data-type="payment">Log payment</button><button class="btn" data-act="cardPay" data-type="refund">Log refund</button></div></div>
+      <div class="formbox"><h3>Log an extra payment or refund</h3><p class="mut fs90">Weekly payments are logged in Week. Use this for anything paid on top (like money from a sale), or money coming back to the card.</p><div class="form">${field('pay', 'date', 'Date', {type:'date'})}${field('pay', 'amount', 'Amount (€)', {money:true, ph:'400'})}${field('pay', 'from', 'Paid from', {select: [['', 'Choose…'], ...MV_FROM.filter(k => MV_TO.includes(k) || k === 'outside').map(k => [k, mvName(k)])], hint: 'A payment only'})}${field('pay', 'note', 'What was it', {ph:'Extra payment'})}</div><div class="actions"><button class="btn strong" data-act="cardPay" data-type="payment">Log payment</button><button class="btn" data-act="cardPay" data-type="refund">Log refund</button></div></div>
     </div>
     ${cardIntForm()}
     <div class="formbox"><h3>Add another charge that is coming</h3><p class="mut fs90">Pre-orders, or anything else already agreed that will hit the card on a known date. A pre-order is a purchase, so it is logged as one too: it shows in Rory’s report this week and on the card on its date. Klarna purchases go in Klarna plans below.</p><div class="form">${field('sch', 'date', 'Date it hits the card', {type:'date'})}${field('sch', 'amount', 'Amount (€)', {money:true, ph:'60.00'})}${field('sch', 'note', 'What is it', {ph:'Game pre-order'})}${field('sch', 'cat', 'Category', {select: [['','Choose…'], ...CATS.map(c => [c, c])]})}</div>
@@ -391,6 +393,12 @@ async function cardAdd(type, src){
   const amount = CB ? CB.owed : Math.round(num(f.amount) * 100) / 100;
   if (!pd(f.date)) return (S.err = 'Pick a date.', render());
   if (!(amount > 0)) return (S.err = 'Enter the amount in euros.', render());
+  if (type === 'payment'){   // the money leaves an account: one move, which logs the card payment too
+    if (!f.from) return (S.err = 'Choose where the payment came from.', render());
+    S.f.mv = {date: f.date, from: f.from, to: 'card', amount: f.amount, note: f.note, kind: 'extra', bill: ''}; await moveSave();
+    if (!S.err){ S.f.pay = {date: iso(today()), amount: '', note: ''}; render(); }
+    return;
+  }
   if (type === 'scheduled'){   // a pre-order is a purchase: it needs the same answers as any purchase
     if (!String(f.note || '').trim()) return (S.err = 'Say what it is.', render());
     if (!WHO[f.who]) return (S.err = 'Choose who it is for.', render());
@@ -406,7 +414,7 @@ async function cardAdd(type, src){
       await S.db.doc('cardlog/' + id).set(doc);
       await S.db.collection('spending').add({date: iso(today()), what: doc.note, amount, who: f.who, cat: f.cat || 'Other', paidFrom: 'card', kind: f.kind, told: f.told, note: `Charged to the card on ${dshort(pd(doc.date))}`, sched: id, chargeOn: doc.date, at: doc.at});
     } else await S.db.collection('cardlog').add(doc);
-    const T = {balance:`AIB card balance: ${money(amount)}${CB && doc.note ? ` (${doc.note})` : ''}`, payment:`Extra card payment ${money(amount)}${doc.note ? ` (${doc.note})` : ''}`, refund:`Refund to the card ${money(amount)}${doc.note ? ` (${doc.note})` : ''}`, scheduled:`Upcoming card charge ${money(amount)} on ${dshort(pd(doc.date))}${doc.note ? ` (${doc.note})` : ''}, logged as a purchase: ${WHO[f.who] || ''} · ${KIND[f.kind] || ''} · Rory knew: ${TOLD[f.told] ? TOLD[f.told].toLowerCase() : ''}`};
+    const T = {balance:`AIB card balance: ${money(amount)}${CB && doc.note ? ` (${doc.note})` : ''}`, refund:`Refund to the card ${money(amount)}${doc.note ? ` (${doc.note})` : ''}`, scheduled:`Upcoming card charge ${money(amount)} on ${dshort(pd(doc.date))}${doc.note ? ` (${doc.note})` : ''}, logged as a purchase: ${WHO[f.who] || ''} · ${KIND[f.kind] || ''} · Rory knew: ${TOLD[f.told] ? TOLD[f.told].toLowerCase() : ''}`};
     await logChange('card', T[type], {tell: type === 'balance' ? '' : type === 'scheduled' ? 'buys' : 'moves'});
     S.f[src] = {date: iso(today()), amount: '', note: ''}; toast('Saved'); render();
   } catch (e) { writeErr(e); }

@@ -15,10 +15,9 @@ function accOut(acc, a, z, opt = {}){   // every payment out of the Bills Pocket
 }
 function potOwed(acc, t = today()){   // money taken from the Bills Pocket (rule 1) or the Vault (rule 2) in the 60 days up to t, less what was put back since
   const rule = acc === 'bills' ? 1 : 2, near = x => pd(x.date) && x.date <= iso(t) && dayDiff(pd(x.date), t) <= 60, mv = S.moves.filter(near);
-  const took = mv.filter(m => mvBreak(m) === rule).concat(rule === 1 ? pocketBuys().filter(near) : []).sort((a, b) => a.date.localeCompare(b.date));
-  if (!took.length) return {took, from: null, owe: 0};
-  const from = took[0].date, out = took.reduce((s2, m) => s2 + num(m.amount), 0), back = mv.filter(m => m.to === acc && m.from !== 'vaults' && m.date >= from).reduce((s2, m) => s2 + num(m.amount), 0);
-  return {took, from, owe: Math.max(0, Math.round((out - back) * 100) / 100)};
+  const ev = mv.filter(m => mvBreak(m) === rule).concat(rule === 1 ? pocketBuys().filter(near) : []).map(x => ({x, v: num(x.amount)})).concat(mv.filter(m => m.to === acc && m.from !== 'vaults').map(x => ({x, v: -num(x.amount)}))).sort((a, b) => a.x.date.localeCompare(b.x.date) || b.v - a.v);
+  let owe = 0, took = []; for (const e of ev){ owe = Math.max(0, Math.round((owe + e.v) * 100) / 100); if (e.v > 0) took.push(e.x); if (!owe) took = []; }   // day by day (money that only passes through on the same day owes nothing): putting back more than was taken never pays for another day
+  return {took, from: took.length ? took[0].date : null, owe};
 }
 const pocketBuys = () => S.spending.filter(x => x.paidFrom === 'bills' && pd(x.date));   // purchases paid with the Bills Pocket card: rule 1, logged as they happened
 const chkAt = c => c.at || `${c.date}T23:59:59`;
@@ -29,8 +28,9 @@ function sinceCheck(acc, transfersIn){   // an account today (bills or joint): i
   if (!c) return {v: 0, known: false, ins: 0, outs: 0};
   const cAt = chkAt(c), ti = iso(t), after = stamp => stamp > cAt && stamp.slice(0, 10) <= ti;
   let [ins, outs] = transfersIn(after);   // the weekly transfers ticked since the check
-  for (const m of S.moves) if (after(mvStamp(m))){ if (m.to === acc) ins += num(m.amount); if (m.from === acc) outs += num(m.amount); }
+  for (const m of S.moves) if (after(mvStamp(m))){ if (m.to === acc && !m.due) ins += num(m.amount); if (m.from === acc) outs += num(m.amount); }
   for (const x of S.spending) if (x.paidFrom === acc && after(spendStamp(x))) outs += num(x.amount);   // from the Bills Pocket only when its card had to pay (rule 1)
+  for (const w of S.wise) if (wiseFrom(w) === acc && after(w.out || mvStamp(w))) outs += num(w.eur);
   for (const x of accOut(acc, pd(c.date), t)) if (x.out ? x.out > cAt : x.d > pd(c.date) || chkEarly(c)) outs += x.amt;   // a check before noon comes before that day's bills; a payment made by hand knows its moment
   return {v: Math.round((num(c[acc]) + ins - outs) * 100) / 100, known: true, c, ins, outs};
 }
@@ -80,17 +80,33 @@ function jointStart(){ return once('jointStart', () => {   // the Joint account 
       } }
     return [ins, outs]; });
 }); }
-function vaultStart(){ return once('vaultStart', () => {   // the Vault today: its last money check, the weekly transfers, and what left for its bills (a move logged for a bill is already counted as a move)
-  const moved = new Set(S.moves.filter(m => m.due).map(m => m.due.id));
-  return sinceCheck('vaults', after => { let ins = 0, outs = 0;
-    for (const [wsI, wk] of Object.entries(S.weeks)) for (const [id, on] of Object.entries(wk.transfers || {})){
-      if (!on || !after(stepStamp(wk, wsI, id))) continue;
-      const x = transferSteps().find(y => y.id === id), due = /^due-(.+)-(\d{4}-\d\d-\d\d)$/.exec(id), b = due && !moved.has(id) && S.bills.find(y => y.id === due[1] && y.vault);
-      if (x && (id === 'vaults' || id.startsWith('vault-'))) ins += stepSent(wsI, x);
-      else if (b) outs += vaultAmt(b, pd(due[2]));
-    }
-    return [ins, outs]; });
-}); }
+const vaultDue = () => once('vaultDue', () => {   // Vault money already taken out for its bills: each one ticked, a move logged for a bill, and what went to Brazil
+  const out = [], moved = new Map(S.moves.filter(m => m.due).map(m => [m.due.id, m]));
+  for (const [wsI, wk] of Object.entries(S.weeks)) for (const [id, on] of Object.entries(wk.transfers || {})){
+    const x = on && /^due-(.+)-(\d{4}-\d\d-\d\d)$/.exec(id), b = x && S.bills.find(y => y.id === x[1] && y.vault); if (!b) continue;
+    const d = pd(x[2]), h = b.account === 'nubank' && histAt(b, d), m = moved.get(id);
+    if (!h) out.push({b, d, id, amt: m ? num(m.amount) : vaultAmt(b, d), at: m ? mvStamp(m) : stepStamp(wk, wsI, id), m});
+  }
+  for (const b of S.bills) if (b.vault && b.account === 'nubank') for (const h of billHist(b)) out.push({b, d: pd(h.due), amt: num(h.amount), at: h.out || mvStamp(h)});
+  return out;
+});
+function vaultStart(){ return once('vaultStart', () => sinceCheck('vaults', after => {   // the Vault today: its last money check, the weekly transfers, and what left for its bills (a move is already counted as a move)
+  let ins = 0;
+  for (const [wsI, wk] of Object.entries(S.weeks)) for (const x of transferSteps()) if ((x.id === 'vaults' || x.id.startsWith('vault-')) && (wk.transfers || {})[x.id] && after(stepStamp(wk, wsI, x.id))) ins += stepSent(wsI, x);
+  return [ins, vaultDue().filter(x => !x.m && after(x.at)).reduce((t, x) => t + x.amt, 0)];
+})); }
+const vaultCharged = (acc, c) => billsTimeline().filter(b => b.vault && b.account === acc).flatMap(b => billDays(b, pd(c.date), today()).filter(o => o.out ? o.out > chkAt(c) : o.d > pd(c.date)).map(o => ({b, d: o.due, amt: o.amt})));   // Vault bills charged to an account since a check
+function vaultWaiting(acc){   // Vault money sitting in the account that pays the bill, from the day it's moved until the bill is charged
+  const c = sortedChecks().filter(x => has(x[acc])).pop(); if (!c) return 0;
+  return vaultDue().filter(x => x.b.account === acc && !(x.m && x.m.to !== acc) && x.at > chkAt(c)).reduce((t, x) => t + x.amt, 0) - vaultCharged(acc, c).reduce((t, x) => t + x.amt, 0);
+}
+const wiseFrom = w => w.from || ((b => b && !b.vault ? 'joint' : '')(wiseBill(w)));   // the account a transfer to Brazil left: a Vault bill's leaves the Vault
+const ACC_NOW = {joint: ['Joint account', 'spending'], bills: ['Bills Pocket', 'bills'], vaults: ['Vault “Bills Ahead”', 'bills'], ef: ['Emergency fund', 'plan'], aib: ['AIB savings', 'debts'], card: ['AIB card owes', 'debts']};   // every account, and the screen that explains it
+const accNow = () => once('accNow', () => {   // what each account should hold right now, from its last money check and everything logged since; null: never checked
+  const v = (x, more = 0) => x.known ? Math.round((x.v + more) * 100) / 100 : null, e = efSeries(), c = cardState();
+  return {joint: v(jointStart(), vaultWaiting('joint')), bills: v(pocketStart(), vaultWaiting('bills')), vaults: v(vaultStart()), ef: e.known ? e.amount : null, aib: v(once('aibStart', () => sinceCheck('aib', () => [0, 0]))), card: c ? Math.round(c.bal * 100) / 100 : null};
+});
+const liveCheck = () => { const c = lastCheck(); return c && {...c, ...Object.fromEntries(Object.entries(accNow()).filter(([, v]) => v != null)), date: iso(today()), from: c.date}; };   // the last money check brought up to now
 function jointSim(opt = {}){   // from today: each pay on its real day, the weekly transfers and the shop out, Joint bills on their dates
   if (!flow().configured) return null;
   const t = today(), z = addDays(t, opt.days || 91), s0 = jointStart(), ev = [];

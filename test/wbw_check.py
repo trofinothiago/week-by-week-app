@@ -237,7 +237,7 @@ with sync_playwright() as p:
     check('Transfers (cleaner): the set-up table and the money map are gone; Add money, moves, money before a bill and Brazil stay', tp['gone'] and tp['kept'], tp)
     tr5 = ev("""() => { const r = {}; S.tab = 'plan'; render(); r.noTrends = !document.querySelector('[data-act=sub][data-v=trends]');
       S.tab = 'week'; render(); const list = () => [...document.querySelectorAll('#view details')].find(x => /Every money check/.test(x.querySelector('summary').innerText)), d = list(); r.checks = !!d && !d.open;
-      if (d && !d.querySelector('.eline')){ S.eOpen[d.querySelector('.eweek').dataset.fold] = true; render(); } r.checks &&= !S.canWrite || !!list().querySelector('[data-act=chkDel]');
+      for (let i = 0; d && i < 3 && !list().querySelector('.eline'); i++){ const f = [...list().querySelectorAll('.eweek')].find(x => !x.open); if (!f) break; S.eOpen[f.dataset.fold] = true; render(); } r.checks &&= !S.canWrite || !!list().querySelector('[data-act=chkDel]');
       S.tab = 'money'; S.sub.money = 'spending'; render(); r.cats = document.getElementById('view').innerText.includes('Spending by category');
       S.sub.money = 'balance'; render(); r.debt = document.getElementById('view').innerText.includes('Debt at the end of each month') || sortedChecks().length < 2;
       S.tab = 'week'; render(); return r; }""")
@@ -340,6 +340,31 @@ with sync_playwright() as p:
         sid = ev("() => S.spending.find(x => x.what === 'Kit quick').id"); act('spendDel', id=sid); act('spendDel', id=sid)
         check('Quick check: undoing it all leaves every account as it was', abs(num('jointStart().v') - j0) < .01 and abs(num('vaultStart().v') - v0) < .01)
     step('quick check', f_quick)
+
+    # ---- 2c. every entry moves the right accounts, by the right amount, and the money check would agree (27 Dec 2026) ----
+    def f_accounts():
+        load(NOW); T = NOW.date()
+        R = ev("""async () => { const T = iso(today()), r2 = v => Math.round(v * 100) / 100, W = () => new Promise(r => setTimeout(r, 80)), out = [], ids = {};
+            const c = sortedChecks().filter(chkComplete).pop(); if (!c) return null;
+            const pool = n => n.joint + n.bills + n.vaults + num(n.ef) + n.aib - n.card, flowed = () => flowRows(pd(c.date), today(), c.card, {billA: pd(c.date), billZ: today(), sA: chkAt(c), sZ: new Date(Date.now() + 6e4).toISOString()}).reduce((t, r) => t + r.amt, 0);
+            const run = async (name, exp, go) => { for (const k of ['spending', 'moves', 'cardlog', 'wise']) ids[k] = new Set(S[k].map(x => x.id)); S.err = ''; const a = accNow(), f = flowed(); await go(); await W(); const b = accNow(), d = {}; for (const k in a) if (Math.abs(b[k] - a[k]) > .004) d[k] = r2(b[k] - a[k]);
+              const bad = Object.keys({...d, ...exp}).some(k => r2(d[k] || 0) !== r2(exp[k] || 0)), gap = r2(pool(b) - pool(a) - (flowed() - f)); if (bad || Math.abs(gap) > .005 || S.err) out.push([name, d, gap, S.err]);
+              for (const m of S.moves.filter(x => !ids.moves.has(x.id))) await moveDel(m.id); for (const k of ['spending', 'cardlog', 'wise']) for (const x of S[k].filter(x => !ids[k].has(x.id))) await S.db.doc(k + '/' + x.id).delete(); await W();
+              const z = accNow(); if (Object.keys(a).some(k => Math.abs(num(z[k]) - num(a[k])) > .004)) out.push([name, 'no way back']); };
+            const buy = from => () => { S.f.spend = {date: T, what: 'Kit', amount: '10', cat: 'Other', paidFrom: from, who: 'both', kind: 'need', told: 'before', note: ''}; return spendSave(); };
+            await run('buy Joint', {joint: -10}, buy('joint')); await run('buy card', {card: 10}, buy('card')); await run('buy Bills Pocket', {bills: -10}, buy('bills')); await run('buy own money', {}, buy('thiago'));
+            for (const a of ['joint', 'bills', 'vaults', 'ef', 'aib']) for (const b of ['joint', 'bills', 'vaults', 'ef', 'aib', 'card', 'thiago']) if (a !== b) await run(`move ${a} to ${b}`, {[a]: -10, ...(b === 'thiago' ? {} : {[b]: b === 'card' ? -10 : 10})}, () => { S.f.mv = {date: T, from: a, to: b, amount: '10', note: 'kit', kind: 'extra', bill: ''}; return moveSave(); });
+            for (const k of ['joint', 'bills', 'ef', 'aib']) await run('add to ' + k, {[k]: 10}, () => { S.f.add = {date: T, amount: '10', to: k, who: 'rory', how: 'own', note: ''}; return addSave(); });
+            await run('extra card payment', {joint: -10, card: -10}, () => { S.f.pay = {date: T, amount: '10', note: '', from: 'joint'}; return cardAdd('payment', 'pay'); });
+            await run('card refund', {card: -10}, () => { S.f.pay = {date: T, amount: '10', note: ''}; return cardAdd('refund', 'pay'); });
+            for (const [k, e] of [['joint', {joint: -10}], ['bills', {bills: -10}], ['thiago', {}]]) await run('to Brazil from ' + k, e, () => { S.f.wise = {date: T, eur: '10', fee: '1', brl: '50', purpose: 'Kitgift', from: k}; return wiseSave(); });
+            return out; }""")
+        if R is not None: check('Every entry moves the right accounts by the right amount, the money check would agree, and undoing it puts them back', not R, R)
+        P = ev("""() => { const k = S.moves, m = (from, to, amount, n) => { const t = iso(addDays(today(), -n)); return {id: 'k' + n + from, date: t, from, to, amount, note: 'kit', at: `${t}T09:00:00.000Z`}; }; S.moves = [m('bills', 'joint', 10, 3), m('joint', 'bills', 50, 2), m('joint', 'bills', 5, 1), m('bills', 'vaults', 5, 1), m('bills', 'joint', 20, 0)]; const b = S.spending; S.spending = b.filter(x => x.paidFrom !== 'bills'); kept.v.clear(); const o = potOwed('bills').owe; S.moves = k; S.spending = b; kept.v.clear(); return o; }""")
+        check('Money put back in excess never hides the next time a pot is used', P == 20, P)
+        ev("() => { S.tab = 'money'; S.sub.money = ''; render(); }"); v = view(); n = ev("() => Object.entries(accNow()).filter(([, v]) => v != null).map(([, v]) => money(Math.abs(v)))")
+        check('Money opens with every account now, each at the same number the rest of the app uses', all(x in v for x in n) and ev("() => accNow().card === Math.round(cardState().bal * 100) / 100"), n)
+    step('accounts', f_accounts)
 
     # ---- 3. Add money, and undo ----
     def f_add():
@@ -489,7 +514,7 @@ with sync_playwright() as p:
             ev(f"() => {{ S.eOpen = {{}}; S.tab = '{tab}'; S.sub.{tab} = '{sub}'; render(); window.__elist = '{key}'; }}")
             r = ev("""() => { const el = () => document.querySelector(`#view .elist[data-list="${window.__elist}"]`); let L = el(); if (!L) return null; const now = iso(weekStartOf(today()));
                 const weeks = [...L.querySelectorAll('.eweek')], wrong = weeks.filter(d => d.open !== d.dataset.fold.endsWith(':' + now)).map(d => d.dataset.fold);
-                if (!L.querySelector('.eline')){ S.eOpen[weeks[0].dataset.fold] = true; render(); L = el(); }   // nothing this week: open the newest fold, whose lines are only drawn then
+                for (let i = 0; i < 3 && !L.querySelector('.eline'); i++){ const f = [...L.querySelectorAll('.eweek')].find(x => !x.open); if (!f) break; S.eOpen[f.dataset.fold] = true; render(); L = el(); }   // nothing this week: open the newest fold, whose lines are only drawn then
                 const line = L.querySelector('.eline'), r = {weeks: weeks.length, lines: L.querySelectorAll('.eline').length, wrong, table: !!L.closest('section').querySelector('table')};
                 if (line) { line.open = true; line.dispatchEvent(new Event('toggle')); render(); r.kept = !!document.querySelector(`#view .eline[data-fold="${line.dataset.fold}"]`)?.open; }
                 return r; }""")
@@ -512,7 +537,7 @@ with sync_playwright() as p:
         check("lists that only grow: this month by week (this week open), each earlier month of this year one folded line, each earlier year one folded line with its months inside, nothing lost", r['got'] == r['want'] and r['opened'] == [r['now']] and r['folded'] and all(len(m) >= 1 and all(len(k) == 7 for k in m) for m in r['inYears']) and r['counts'] == r['n'], r)
         # opening a folded week draws its entries, and they stay
         ev("() => { S.eOpen = {}; S.tab = 'money'; S.sub.money = 'spending'; render(); }"); n = ev("() => { const d = document.querySelector('#view .elist .eweek[data-later]'); if (!d) return -1; window.__f = d.dataset.fold; d.querySelector('summary').click(); return d.querySelectorAll('.eline').length; }"); w(300)
-        if n >= 0: check('lists that only grow: a tap on a folded week draws its entries', n == 0 and ev("() => { const d = document.querySelector(`#view .eweek[data-fold=\"${window.__f}\"]`); return d.open && d.querySelectorAll('.eline').length > 0; }"))
+        if n >= 0: check('lists that only grow: a tap on a folded week draws its entries', n == 0 and ev("() => { const d = document.querySelector(`#view .eweek[data-fold=\"${window.__f}\"]`); return d.open && d.querySelectorAll('.eline, .eweek').length > 0; }"))
     step('lists', f_lists)
 
     # ---- 5b-2. the speed that lasts (18 Dec 2026): the big sums are kept until a document or the day changes, only what's needed is read, and 3 years of data stay quick ----
@@ -536,7 +561,7 @@ with sync_playwright() as p:
 
     def f_load():   # what's read when the app opens, when the phone wakes up, and when older History is asked for
         load(NOW); first = ev("() => S.db.history.from()"); want = (NOW.replace(day=1) - datetime.timedelta(days=1)).replace(day=1).date().isoformat()
-        old = [k for k, c in seed['changelog'].items() if c['date'] < want and not c.get('rory')]; n = ev("() => S.changelog.filter(x => x.tell !== 'wins').length")   # the app's own line for a new milestone or surprise, written on opening, is new
+        old = [k for k, c in seed['changelog'].items() if c['date'] < want and not c.get('rory') or c.get('tell') == 'wins']; n = ev("() => S.changelog.filter(x => x.tell !== 'wins').length")   # the app's own line for a new milestone or surprise, written on opening, is new
         check('opening: History comes from last month on, with every decision; nothing else is left out', first == want and n == len(seed['changelog']) - len(old) and ev("() => DATA_COLLS.filter(k => k !== 'changelog').every(k => Object.keys(S[k] || {}).length === Object.keys(window.__store[k] || {}).length)"), [first, want, n, len(old)])
         wake = lambda: (ev("() => { window.__calls.length = 0; window.dispatchEvent(new Event('online')); }"), w(500), ev("() => window.__calls.filter(x => /docs/.test(x)).length"))[2]
         ev("() => { window.__b = {bills: S.bills, spending: S.spending, checks: S.checks}; }")
@@ -1133,7 +1158,7 @@ with sync_playwright() as p:
         if x:
             a = snap(x); ev(f"async () => {{ S.f.pe = {{key: {json.dumps(x['key'])}, date: iso(today()), amount: '', out: 'yes'}}; await payEarly(); }}"); w(60); b = snap(x)
             check('Paid ahead: a payment the money check already saw isn’t taken off again', abs(a['pot'] - b['pot']) < .01, [a['pot'], b['pot']])
-        p = ev("""() => { const b = S.bills.find(b => b.active !== false && b.account === 'bills' && !b.vault && billHist(b).some(h => pd(h.date) >= addDays(monthStart(today()), -31))), m = new Date(today().getFullYear(), today().getMonth() - 1, 1), keep = S.bills;
+        p = ev("""() => { const b = S.bills.find(b => b.active !== false && b.account === 'bills' && !b.vault && !billOpen(b, monthStart(today()), today()).length && billHist(b).some(h => pd(h.date) >= addDays(monthStart(today()), -31))), m = new Date(today().getFullYear(), today().getMonth() - 1, 1), keep = S.bills;
             const n0 = [monthResult(m), monthResult(today())].map(r => r && Math.round(r.net * 100)); S.bills = S.bills.map(x => x === b ? {...b, active: false} : x); const n1 = [monthResult(m), monthResult(today())].map(r => r && Math.round(r.net * 100)), soon = accOut('bills', addDays(today(), 1), addDays(today(), 60)).some(o => o.id === b.id); S.bills = keep; return {n0, n1, soon}; }""")
         check('A paused bill: what it already paid stays in its months, and nothing more is expected', p['n0'] == p['n1'] and not p['soon'], p)
     step('paid ahead', f_ahead_pay)

@@ -339,14 +339,15 @@ async function wiseSave(){
   S.errAt = 'wise';
   if (!pd(f.date)) return (S.err = 'Pick the date of the transfer.', render());
   if (!(r2(f.eur) > 0)) return (S.err = 'Enter the euros sent.', render());
+  if (!wiseBill(f) && !f.from) return (S.err = 'Choose the account it left.', render());
   if (!needDb()) return;
   S.err = '';
-  const doc = {date: f.date, eur: r2(f.eur), fee: r2(f.fee), brl: r2(f.brl), purpose: String(f.purpose || '').trim(), at: new Date().toISOString()};
+  const doc = {...(wiseBill(f) ? {} : {from: f.from}), date: f.date, eur: r2(f.eur), fee: r2(f.fee), brl: r2(f.brl), purpose: String(f.purpose || '').trim(), at: new Date().toISOString()};
   const b = wiseBill(doc), due = b ? occurrences(b, pd(doc.date), addDays(pd(doc.date), 75)).find(d => !histAt(b, d)) : null;   // the payment this transfer is for
   try {
     const {id} = await S.db.collection('wise').add(doc);
     if (due) await S.db.doc('bills/' + b.id).update({history: billHist(b).concat([{date: doc.date, amount: doc.eur, due: iso(due), planned: num(b.amount), wiseId: id, at: doc.at}]).sort((x, y) => x.date.localeCompare(y.date)), updatedAt: doc.at});
-    await logChange('transfer', `Sent ${money(doc.eur)} to Nubank via Wise${doc.brl ? `, ${reais(doc.brl)} received` : ''}${doc.fee ? `, fee ${money(doc.fee)}` : ''}${due ? ` for ${b.name}, due ${dshort(due)}` : doc.purpose ? ` (${doc.purpose})` : ''}`);
+    await logChange('transfer', `Sent ${money(doc.eur)} to Nubank via Wise${doc.brl ? `, ${reais(doc.brl)} received` : ''}${doc.fee ? `, fee ${money(doc.fee)}` : ''}${due ? ` for ${b.name}, due ${dshort(due)}` : doc.purpose ? ` (${doc.purpose})` : ''}${doc.from ? ` · from ${mvShort(doc.from)}` : ''}`, doc.from === 'bills' ? {tell: 'pots'} : {});
     S.f.wise = {date: iso(today()), eur: '', fee: '', brl: '', purpose: doc.purpose}; toast('Transfer logged'); render();
   } catch (e) { writeErr(e); }
 }
@@ -354,7 +355,7 @@ function vWise(){
   const list = S.wise.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const warns = wiseWarnings();
   const form = S.canWrite ? `<div class="formbox"><h3>Log a transfer to Nubank</h3><p class="mut fs90">Copy the numbers from the Wise receipt.</p>
-    <div class="form">${field('wise', 'date', 'Date', {type:'date'})}${field('wise', 'eur', 'Euros sent (€)', {money:true, ph:'161.00', hint:'Fee included'})}${field('wise', 'fee', 'Wise fee (€)', {money:true, ph:'1.20'})}${field('wise', 'brl', 'Reais received (R$)', {money:true, ph:'950.00'})}${field('wise', 'purpose', 'What for', {ph:'Psychologist'})}</div>
+    <div class="form">${field('wise', 'date', 'Date', {type:'date'})}${field('wise', 'eur', 'Euros sent (€)', {money:true, ph:'161.00', hint:'Fee included'})}${field('wise', 'fee', 'Wise fee (€)', {money:true, ph:'1.20'})}${field('wise', 'brl', 'Reais received (R$)', {money:true, ph:'950.00'})}${field('wise', 'purpose', 'What for', {ph:'Psychologist'})}${wiseBill(S.f.wise) ? '' : field('wise', 'from', 'Paid from', {select: [['', 'Choose…'], ['joint', 'Joint account'], ['bills', 'Bills Pocket'], ['thiago', 'Thiago’s personal account']]})}</div>
     <div class="actions"><button class="btn strong" data-act="wiseSave">Log transfer</button></div></div>` : '';
   const unl = wiseUnlinked();
   return `<section class="panel"><header><h2>Transfers to Brazil</h2><span class="mut fs85">Revolut → Wise → Nubank · ${list.length ? `${list.length} logged` : 'none yet'}</span></header>
