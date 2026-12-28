@@ -3877,23 +3877,24 @@ async function gapAction(a, b){
 /* ---------- the quick check: after an entry, does each account it changed match the bank? ---------- */
 /* S.qc = {from, day, open, all}: what every account held before the first entry not checked yet; all: every account, asked from Money. The amounts shown are always worked out from the data, nothing is stored and no balance changes here. */
 const qcRows = () => { if (!S.qc || S.qc.day !== iso(today())) return []; const n = accNow(); return Object.keys(ACC_NOW).filter(k => n[k] != null && (S.qc.all || (S.qc.from[k] != null && Math.abs(n[k] - S.qc.from[k]) >= .005))).map(k => ({k, v: n[k]})); };
+const qcDiff = r => { const x = (S.f.qc || {})[r.k]; return has(x) ? Math.round((r.k === 'card' ? r.v - num(x) : num(x) - r.v) * 100) / 100 : null; };   // null: nothing typed
 function qcLine(r){   // the real amount typed against ours: what's different, and the one thing to do about it
-  const x = (S.f.qc || {})[r.k]; if (!has(x)) return '';
-  const d = Math.round((r.k === 'card' ? r.v - num(x) : num(x) - r.v) * 100) / 100, m = money(Math.abs(d));   // below zero: money left without being logged
+  const d = qcDiff(r); if (d == null) return '';
+  const m = money(Math.abs(d));   // below zero: money left without being logged
   if (Math.abs(d) < .005) return '<p class="pos">✓ It matches.</p>';
   const buy = d < 0 && ['joint', 'card'].includes(r.k), add = d > 0 && ADD_TO.some(([k]) => k === r.k);
   return `<p class="neg">${m} ${d < 0 ? 'left and isn’t logged' : 'more than we logged'}.</p><button type="button" class="btn small" data-act="qcFix" data-k="${r.k}" data-v="${buy ? 'log' : add ? 'add' : 'move'}" data-amt="${Math.abs(d).toFixed(2)}">${buy ? 'Log a purchase' : add ? 'Log money added' : 'Log a move'}</button>`;
 }
 function qcCard(){
   const rows = S.canWrite && !S.todayOpen ? qcRows() : []; if (!rows.length) return '';
-  const open = S.qc.open;
+  const open = S.qc.open, ds = rows.map(qcDiff).filter(d => d != null), same = ds.length && ds.every(d => Math.abs(d) < .005);
   return `<div class="ios-qc" role="region" aria-label="Quick check"><div class="qh"><b>Does it match the bank?</b><button type="button" data-act="qcClose">${open ? 'Close' : 'Not now'}</button></div>
     ${rows.map(r => open ? `<div class="qf">${field('qc', r.k, `${mvShort(r.k)}${r.k === 'card' ? ' owes' : ''} <small>we have ${money(r.v)}</small>`, {money: true, ph: 'In the bank app'})}${qcLine(r)}</div>`
       : `<div class="qr"><span>${mvShort(r.k)}${r.k === 'card' ? ' owes <small>pending included</small>' : ''}</span><b>${money(r.v)}</b></div>`).join('')}
-    ${open ? '' : `<div class="qa"><button type="button" class="btn" data-act="qcOk">✓ It matches</button><button type="button" class="btn" data-act="qcOpen">It’s different</button></div>`}</div>`;
+    ${open ? same ? '<button type="button" class="btn" data-act="qcOk">✓ It matches</button>' : '' : `<div class="qa"><button type="button" class="btn" data-act="qcOk">✓ It matches</button><button type="button" class="btn" data-act="qcOpen">It’s different</button></div>`}</div>`;
 }
 function qcAction(a, b){
-  if (a === 'qcAll'){ S.qc = {from: {}, day: iso(today()), all: true, open: true}; S.f.qc = {}; render(); return; }
+  if (a === 'qcAll'){ S.qc = {from: {}, day: iso(today()), all: true, open: false}; S.f.qc = {}; render(); return; }
   if (a === 'qcOpen'){ S.qc.open = true; S.f.qc = {}; render(); return; }
   const k = b.dataset.k, amt = b.dataset.amt; S.qc = null; S.f.qc = {};
   if (a === 'qcOk') toast('Good, it matches');
@@ -7408,7 +7409,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.28-2';
+const APP_VERSION = '2026.12.28-3';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);

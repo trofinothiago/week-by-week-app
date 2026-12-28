@@ -339,6 +339,11 @@ with sync_playwright() as p:
         for x in ev("() => S.moves.filter(m => m.note === 'kit quick').map(m => m.id)"): act('mvUndo', id=x)
         sid = ev("() => S.spending.find(x => x.what === 'Kit quick').id"); act('spendDel', id=sid); act('spendDel', id=sid)
         check('Quick check: undoing it all leaves every account as it was', abs(num('jointStart().v') - j0) < .01 and abs(num('vaultStart().v') - v0) < .01)
+        ev("() => { S.tab = 'money'; S.sub.money = ''; render(); }"); act('qcAll'); ok2 = "() => !!document.querySelector('.ios-qc [data-act=qcOk]')"
+        check('Compare with the banks: every account, with a button to confirm', ev(ok2) and ev("() => document.querySelectorAll('.ios-qc .qr').length === Object.values(accNow()).filter(v => v != null).length"), ev(Q))
+        act('qcOpen'); none = ev(ok2); ev("() => { S.f.qc = {joint: accNow().joint.toFixed(2)}; render(); }"); same = ev(ok2); ev("() => { S.f.qc.bills = (accNow().bills + 1).toFixed(2); render(); }"); diff = ev(ok2)
+        check('Compare with the banks: typed amounts can be confirmed only when none is different', not none and same and not diff, [none, same, diff])
+        act('qcClose')
     step('quick check', f_quick)
 
     # ---- 2c. every entry moves the right accounts, by the right amount, and the money check would agree (27 Dec 2026) ----
