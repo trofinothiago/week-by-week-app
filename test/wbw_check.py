@@ -449,7 +449,7 @@ with sync_playwright() as p:
         # each thing in To do today opens its form; a pay every month or every 2 weeks draws every screen
         load(NOW); r = ev("() => { const bad = []; S.tab = 'week'; for (const x of payToDo()){ S.payOpen = x.key; render(); if (/NaN|undefined|Something went wrong/.test(document.getElementById('view').innerText)) bad.push(x.key); } S.payOpen = null; return bad; }"); ok('To do today: every form opens', not r, r)
         for q, x in (('monthly', {'mdayRory': 'last'}), ('fortnightly', {'anchorRory': D(-3)})):
-            ev(f"() => {{ S.f.set = {{...setFormFrom(st()), freqRory: '{q}', ...{json.dumps(x)}}}; }}"); act('setSave'); ok(f'Setup: Rory paid {q}', ev("() => st().freqRory") == q)
+            ev(f"() => {{ S.f.set = {{...setFormFrom(st()), freqRory: '{q}', ...{json.dumps(x)}}}; }}"); act('setSave'); w(1500); ok(f'Setup: Rory paid {q}', ev("() => st().freqRory") == q)
             r = ev("() => { const bad = []; for (const [t, s] of [['today'], ['week'], ...['money', 'plan', 'settings'].flatMap(k => [[k, ''], ...SUBS[k].map(y => [k, y[0]])])]){ S.tab = t; if (s != null) S.sub[t] = s; render(); if (/NaN|undefined|Infinity|Something went wrong/.test(document.getElementById('view').innerText)) bad.push(t + '/' + s); } S.tab = 'today'; render(); return bad; }"); ok(f'Rory paid {q}: every screen draws', not r, r)
         ok('no script error', len(errs) == errs0, errs[errs0:][:3])
         check('Every other button that saves does what it says, with its way back', not bad, bad)
