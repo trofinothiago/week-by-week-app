@@ -740,7 +740,7 @@ with sync_playwright() as p:
             bad(q('div.seg').every(g => { const b = [...g.children]; return Math.abs(Math.max(...b.map(R)) - R(g)) <= 3; }), `${s}: choices do not fill their line`);
             bad(q('.vsave input').every(i => i.clientWidth > 120), `${s}: the Vault box`);
             bad(q('svg.chart').filter(c => !c.closest('.preview')).every(c => { const k = c.getBoundingClientRect().width / c.viewBox.baseVal.width; return [...c.querySelectorAll('text')].every(t => !t.textContent || parseFloat(t.getAttribute('font-size')) * k >= 8.5); }), `${s}: letters of a chart too small`); }
-          const b = document.createElement('div'); b.className = 'ios-tile'; b.style.width = '165px'; b.innerHTML = '<b>€110,451.90</b>'; document.querySelector('#view > .stack').append(b); iosCards(); bad(b.firstChild.getClientRects().length && b.firstChild.offsetHeight < 34, 'a big amount breaks in a tile');
+          const b = document.createElement('div'); b.className = 'ios-tile'; b.style.width = '165px'; b.innerHTML = '<b>€110,451.90</b>'; document.querySelector('#view > .stack').append(b); iosCards(document.getElementById('view')); bad(b.firstChild.getClientRects().length && b.firstChild.offsetHeight < 34, 'a big amount breaks in a tile');
           S.eOpen = {}; S.sub.money = ''; render(); return out; }""")
         check('Layout: in Money every line starts and ends in one column with its figure on it, choices fill their line, bars share one column, charts can be read and a big amount stays on one line', not mn['bad'], mn['bad'])
         fm = ev("""() => { const V = document.getElementById('view'), out = new Set(), box = e => e.getBoundingClientRect(), vis = e => box(e).width > 1 && !e.closest('.preview,svg'), W = innerWidth;
@@ -817,6 +817,27 @@ with sync_playwright() as p:
         check('The eye hides every amount on every screen, brings them all back, and writes nothing', not shows and ev(txt) == still[-1] and ev("() => S.changelog.length") == n0 and not ev("() => S.hide"), shows[:8])
         pg.emulate_media(reduced_motion='reduce')
     step('motion', f_motion)
+
+    # ---- 5c-4. typing (28 Dec 2026): the box being typed in is never replaced, no letter or cursor is lost, the screen waits for a pause, and a screen patched in place is the same as one drawn from nothing ----
+    def f_typing():
+        load(NOW); fresh = "() => { const a = document.getElementById('view').cloneNode(true), v = [...document.querySelectorAll('#view :is(input,select,textarea)')].map(x => [x.value, x.checked]); shown = null; render(); const b = document.getElementById('view'), z = [...b.querySelectorAll('input,select,textarea')].map(x => [x.value, x.checked]); return a.isEqualNode(b) && JSON.stringify(v) === JSON.stringify(z); }"
+        out = {}
+        for name, go, key, text in (('Check a purchase', "S.tab = 'today'; S.todayOpen = 'check'; S.f.check = {}", 'check.what', 'headphones'), ('its amount', "S.tab = 'today'; S.todayOpen = 'check'; S.f.check = {what: 'x'}", 'check.price', '125'), ('a new bill', "S.tab = 'money'; S.sub.money = 'bills'; S.f.bill = {}; go('bills')", 'bill.name', 'kit gym'), ('the money check', "S.tab = 'week'; S.eOpen = {}", 'chk.joint', '512.35')):
+            ev("() => { %s; render(); }" % go); w(200)
+            if name == 'a new bill': ev("() => [...document.querySelectorAll('#view button')].find(b => /Add a bill/.test(b.textContent)).click()"); w(300)
+            if not ev("k => { const e = document.querySelector(`#view [data-f=\"${k}\"]`); if (!e) return false; for (let d = e.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; e.value = ''; e.focus(); window.__el = e; window.__n = 0; if (!window.__draw){ window.__draw = render; render = function(){ window.__n++; return window.__draw(); }; } return true; }", key): out[name] = 'no field'; continue
+            for ch in text: pg.keyboard.type(ch); w(40)
+            during = ev("() => window.__n"); w(600)
+            pg.keyboard.press('ArrowLeft'); pg.keyboard.type('7'); w(600); want = text[:-1] + '7' + text[-1]
+            r = ev("k => { const e = document.querySelector(`#view [data-f=\"${k}\"]`), [f, ...x] = k.split('.'); return {kept: e === window.__el, on: document.activeElement === e, v: e.value, s: String(S.f[f][x.join('.')]), n: window.__n}; }", key)
+            if not (r['kept'] and r['on'] and r['v'] == want == r['s'] and during == 0 and 1 <= r['n'] <= 3 and ev(fresh)): out[name] = [r, during, want]
+        check('Typing: every letter stays, in its box and with its cursor, and the screen follows after a pause', not out, out)
+        diff = []
+        for t, s in ev("() => [['today', ''], ['week', ''], ...['money', 'plan', 'settings'].flatMap(k => [[k, ''], ...SUBS[k].map(y => [k, y[0]])])]"):
+            ev("([t, s]) => { S.f = {}; S.todayOpen = ''; S.tab = t; if (SUBS[t]) S.sub[t] = s; render(); S.hide = true; render(); S.hide = false; render(); }", [t, s])
+            if not ev(fresh): diff.append(f'{t}/{s}')
+        check('Every screen patched in place is the same as one drawn from nothing', not diff, diff)
+    step('typing', f_typing)
 
     # ---- 5b. two money checks on the same day: the later one is the one that counts ----
     def f_sameday():

@@ -1,12 +1,12 @@
 /* ==== motion: how one screen becomes the next, numbers that count up, sheets that follow the finger, and amounts out of sight ==== */
 /* It changes no number: whatever moves ends exactly as the screen was drawn. render() calls motionBefore and motionAfter, so every way of changing the screen moves the same. */
-const EASE = 'cubic-bezier(.22,1,.36,1)', MOVE_MS = 420, COUNT_MS = 700, TAB_ORDER = ['today', 'week', 'money', 'plan', 'settings'];
+const EASE = 'cubic-bezier(.22,1,.36,1)', MOVE_MS = 420, COUNT_MS = 700;
 let shown = null;   // the screen on show: {tab, sub, sheet, qc}
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden;   // the iPhone's Reduce Motion: nothing moves
 const glide = (el, frames, ms = MOVE_MS, delay = 0) => el.animate(frames, {duration: ms, delay, easing: EASE, fill: 'backwards'});
 function motionBefore(){   // before the new screen replaces the old one: what kind of move it is, and the old screen kept aside to slide away
-  const now = {tab: S.tab, sub: S.sub[S.tab] || '', sheet: S.todayOpen && S.tab === 'today' ? S.todayOpen : '', qc: false}, was = shown, view = $('#view'); shown = now;
-  if (!was || calm()) return {kind: was ? '' : 'tab', now};
+  const now = {tab: S.tab, sub: S.sub[S.tab] || '', sheet: S.todayOpen && S.tab === 'today' ? S.todayOpen : '', qc: false}, was = shown, view = $('#view'), same = !!was && was.tab === now.tab && was.sub === now.sub; shown = now;
+  if (!was || calm()) return {kind: was ? '' : 'tab', now, same};
   if (was.sheet && !now.sheet){   // a sheet goes down from where the finger left it
     const old = view.querySelector('.ios-sheet');
     if (old){ aside(old, 'motion-sheet', old); const sh = old.querySelector('.sh'); glide(sh, [{transform: getComputedStyle(sh).transform}, {transform: 'translateY(100%)'}], 300); glide(old, [{}, {backgroundColor: 'transparent'}], 300).onfinish = () => old.remove(); }
@@ -16,7 +16,7 @@ function motionBefore(){   // before the new screen replaces the old one: what k
     const old = document.createElement('main'); old.append(...view.childNodes); old.style.top = `${view.getBoundingClientRect().top}px`; aside(old, 'motion-old', $('.wrap'));
     glide(old, [{opacity: 1}, {opacity: 0, offset: .4}, {opacity: 0, transform: `translateX(${kind === 'push' ? '-28%' : '70%'})`}], MOVE_MS * .8).onfinish = () => old.remove();
   }
-  return {kind, now, from: TAB_ORDER.indexOf(was.tab), qc: was.qc};
+  return {kind, now, same, qc: was.qc};
 }
 function aside(el, cls, home){   // a piece of the old screen, only to be seen: no ids, no taps, not read aloud
   el.classList.add(cls); el.setAttribute('aria-hidden', 'true'); el.inert = true;
@@ -26,7 +26,6 @@ function aside(el, cls, home){   // a piece of the old screen, only to be seen: 
 function motionAfter(m){   // the new screen is drawn: bring it in
   const view = $('#view'), qc = view.querySelector('.ios-qc'); m.now.qc = !!qc;
   tabMark();
-  if (S.hide) hideAmounts(view);
   if (calm()) return;
   if (qc && !m.qc) glide(qc, [{transform: 'translateY(120%)', opacity: 0}, {transform: 'none', opacity: 1}]);
   if (!m.kind) return;
@@ -46,14 +45,15 @@ function tabMark(){   // the capsule behind the chosen tab slides from the last 
 }
 let counting = 0;
 function countUp(){   // the big numbers climb to their value; a redraw on the way picks up where it was, and the last frame is the text as drawn
-  const run = ++counting, t0 = performance.now(), full = new Map();
+  const run = ++counting, t0 = performance.now(), full = new Map(), put = new Map();   // the text as drawn, and what this wrote over it
   const step = () => {
     if (run !== counting) return;
     const k = Math.min(1, (performance.now() - t0) / COUNT_MS), e = 1 - (1 - k) ** 4;
     for (const b of document.querySelectorAll('#view :is(.ios-hero .hn > b,.ios-hero .hs b,.ios-tile > b,.acclist .a)')){
-      if (!full.has(b)) full.set(b, b.textContent);
+      if (put.get(b) !== b.textContent) full.set(b, b.textContent);
       const t = full.get(b), m = /^([−-]?€)([\d,]+)(\.\d\d)?$/.exec(t); if (!m) continue;
       b.textContent = k === 1 || S.hide ? t : m[1] + (+m[2].replace(/,/g, '') * e).toLocaleString('en-IE', {minimumFractionDigits: m[3] ? 2 : 0, maximumFractionDigits: m[3] ? 2 : 0});
+      put.set(b, b.textContent);
     }
     if (S.hide) hideAmounts($('#view')); else if (k < 1) requestAnimationFrame(step);
   };

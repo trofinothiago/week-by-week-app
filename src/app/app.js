@@ -62,11 +62,11 @@ function iosSheet(){
   const enter = S.sheetEnter ? ' enter' : ''; S.sheetEnter = false;
   return `<div class="ios-sheet${enter}" data-act="sheetBg" role="dialog" aria-modal="true" aria-label="${names[open]}"><div class="sh"><div class="grab"></div><div class="shh"><button type="button" data-act="todayOpen" data-v="">Close</button><b>${names[open]}</b><span></span></div>${body}</div></div>`;
 }
-function iosCards(){   // on the iPhone, every table reads as one card per row
-  for (const r of document.querySelectorAll('#view .lrow')){ const x = r.querySelector('.a'); if (x && x.textContent.trim().length > 24 && / /.test(x.textContent.trim())) r.classList.add('lwide'); }   // a long answer goes under the name
-  for (const b of document.querySelectorAll('#view .ios-tile > b')) if (b.textContent.trim().length > 9) b.classList.add('lg');   // ten thousand and more: one line, a size smaller
-  for (const d of document.querySelectorAll('#view .dleg .dl')) if (d.textContent.trim().length > 30) d.classList.add('dwide');   // a long legend label gets its own line
-  for (const t of document.querySelectorAll('#view table')){
+function iosCards(root){   // on the iPhone, every table reads as one card per row
+  for (const r of root.querySelectorAll('.lrow')){ const x = r.querySelector('.a'); if (x && x.textContent.trim().length > 24 && / /.test(x.textContent.trim())) r.classList.add('lwide'); }   // a long answer goes under the name
+  for (const b of root.querySelectorAll('.ios-tile > b')) if (b.textContent.trim().length > 9) b.classList.add('lg');   // ten thousand and more: one line, a size smaller
+  for (const d of root.querySelectorAll('.dleg .dl')) if (d.textContent.trim().length > 30) d.classList.add('dwide');   // a long legend label gets its own line
+  for (const t of root.querySelectorAll('table')){
     const heads = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
     if (!heads.length) continue;
     t.classList.add('cards'); t.closest('.tablewrap')?.classList.add('cards');
@@ -79,8 +79,8 @@ function iosCards(){   // on the iPhone, every table reads as one card per row
     });
   }
 }
-function iosFolds(){   // in Week and every section: the first card with a title stays open, each of the others is one line (its title and status) that opens in place
-  const where = `${S.tab}/${S.sub[S.tab] || ''}`, root = document.querySelector('#view > .stack'); if (!root || S.tab === 'today') return;
+function iosFolds(view){   // in Week and every section: the first card with a title stays open, each of the others is one line (its title and status) that opens in place
+  const where = `${S.tab}/${S.sub[S.tab] || ''}`, root = view.querySelector(':scope > .stack'); if (!root || S.tab === 'today') return;
   [...root.children].filter(p => p.matches('section.panel') && p.querySelector(':scope > header h2')).slice(1).forEach(p => {
     const h = p.querySelector(':scope > header'), t = h && h.querySelector('h2'); if (!t) return;
     const key = `fold:${where}:${t.textContent.trim().slice(0, 40)}`, busy = !!p.querySelector('.err'), out = q => [...h.querySelectorAll(q)].find(x => !t.contains(x)), chip = out('.chip'), small = out('.mut, .mono'), open = (S.eOpen || {})[key] ?? (busy || p.dataset.open === '1');
@@ -133,6 +133,32 @@ function vSettings(){ const k = S.sub.settings; return `${!k ? hubView('settings
 const VIEWS = {today:vTodayIOS, week:vWeek, money:vMoney, plan:vPlanTab, settings:vSettings};
 let rq = 0;
 function sched(){ if (rq) return; rq = requestAnimationFrame(() => { rq = 0; render(); }); }
+let typing = 0;
+function typed(){ clearTimeout(typing); typing = setTimeout(sched, 300); }   // while someone types, the screen waits for a pause: every letter goes in first
+/* The same screen drawn again: only what changed is touched, so the box being typed in, the keyboard and a finger on a button stay where they are. */
+function patchView(view, next){
+  const pair = new Map(), el = document.activeElement;   // the box in use and everything around it, old → new: never replaced, even when a line appears above it
+  if (view.contains(el) && (el.id || el.dataset.f)){
+    let a = el, b = next.querySelector(el.id ? `#${CSS.escape(el.id)}` : `[data-f="${CSS.escape(el.dataset.f)}"]`);
+    while (a && b && a !== view && b !== next && a.nodeName === b.nodeName){ pair.set(a, b); a = a.parentNode; b = b.parentNode; }
+    if (a !== view || b !== next) pair.clear();
+  }
+  const same = (a, b) => a.nodeName === b.nodeName && (a.nodeType !== 1 || (a.id === b.id && a.getAttribute('class') === b.getAttribute('class') && a.type === b.type && a.dataset.fold === b.dataset.fold));
+  const node = (a, b) => {
+    if (a.nodeType !== 1){ if (a.data !== b.data) a.data = b.data; return; }
+    for (const {name} of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+    for (const {name, value} of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+    kids(a, b);
+    if (a.matches('input,select,textarea') && a.type !== 'file'){ if (a.value !== b.value) a.value = b.value; if (a.checked !== b.checked) a.checked = b.checked; }
+  };
+  const run = (home, old, now, end) => { now.forEach((b, i) => { const a = old[i]; if (!a) home.insertBefore(b, end); else if (same(a, b)) node(a, b); else a.replaceWith(b); }); old.slice(now.length).forEach(a => a.remove()); };
+  const kids = (a, b) => {
+    const old = [...a.childNodes], now = [...b.childNodes], i = old.findIndex(x => pair.has(x)), j = i < 0 ? -1 : now.indexOf(pair.get(old[i]));
+    if (j < 0){ run(a, old, now, null); return; }
+    run(a, old.slice(0, i), now.slice(0, j), old[i]); node(old[i], now[j]); run(a, old.slice(i + 1), now.slice(j + 1), null);
+  };
+  kids(view, next);
+}
 function render(){
   normTab();
   const ae = document.activeElement; const fid = ae && ae.id; let s0 = null, s1 = null;
@@ -144,14 +170,16 @@ function render(){
   const iosOn = S.canWrite || S.noDb;
   document.documentElement.dataset.look = iosOn ? 'ios' : 'classic';
   keptFresh(); drawing = true;
-  { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) { console.error(e); } nb.innerHTML = '<i class="mark" aria-hidden="true"></i>' + [['today', 'Today'], ['week', 'Week'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'week' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); }
+  { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) { console.error(e); } const tabs = '<i class="mark" aria-hidden="true"></i>' + [['today', 'Today'], ['week', 'Week'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'week' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); if (nb.tabs !== tabs) nb.innerHTML = nb.tabs = tabs; }
     const nv = document.getElementById('iosnav'); if (nv) nv.textContent = iosName(); }
   try { html += !S.canWrite && !S.noDb ? vRory() : `${iosTitle()}${VIEWS[S.tab]()}${iosSheet()}${qcCard()}`; } catch (e) { console.error(e); html += `<div class="banner">Something went wrong drawing this tab: ${esc(e.message)}</div>`; }
   drawing = false;
   const move = iosOn ? motionBefore() : null;
-  $('#view').innerHTML = html;
+  const view = $('#view'), next = move && move.same ? document.createElement('main') : view; next.innerHTML = html;
+  if (iosOn){ iosCards(next); iosFolds(next); if (S.hide) hideAmounts(next); }
+  if (next !== view) patchView(view, next);
   document.body.classList.toggle('sheet-open', !!document.querySelector('#view .ios-sheet')); document.body.classList.toggle('qc-open', !!document.querySelector('.ios-qc'));
-  if (iosOn){ iosCards(); iosFolds(); motionAfter(move); }
+  if (iosOn) motionAfter(move);
   if (fid){ const el = document.getElementById(fid); if (el && el !== document.activeElement){ el.focus({preventScroll:true}); if (s0 != null) el.setSelectionRange(s0, s1); } }
   const loaded = ['settings','plan','facts','bills','cardlog','spending','wishlist','changelog','weeks','wise','checks','klarna','loans','assets','moves'].every(k => S.got[k]);
   if (loaded && S.canWrite) setTimeout(achAnnounce, 0);   // a new milestone or surprise: one History line for Rory's phone
@@ -177,7 +205,8 @@ document.addEventListener('input', e => {
   if (form === 'plan' && !S.f.plan) S.f.plan = planFormFrom(PL());
   const val = t.type === 'checkbox' ? t.checked : t.value;
   (S.f[form] ||= {})[k] = val;
-  if (t.tagName === 'SELECT' || t.type === 'checkbox' || form === 'check' || form === 'what' || form === 'chk' || form === 'qc' || form === 'wise' || form === 'bal' || form === 'bill' || form === 'kl' || form === 'ln' || form === 'wi' || form === 'pe' || form === 'vbf' || form === 'mv' || form === 'cmp' || form === 'cmpmin' || form.startsWith('cp_') || (form === 'spend' && S.f.spend && S.f.spend.split && /^(amount|s[A-Z])/.test(k))) sched();
+  if (t.tagName === 'SELECT' || t.type === 'checkbox') sched();
+  else if (form === 'check' || form === 'what' || form === 'chk' || form === 'qc' || form === 'wise' || form === 'bal' || form === 'bill' || form === 'kl' || form === 'ln' || form === 'wi' || form === 'pe' || form === 'vbf' || form === 'mv' || form === 'cmp' || form === 'cmpmin' || form.startsWith('cp_') || (form === 'spend' && S.f.spend && S.f.spend.split && /^(amount|s[A-Z])/.test(k))) typed();
 });
 document.addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.fold) { (S.eOpen ||= {})[e.target.dataset.fold] = e.target.open; if (e.target.open && 'later' in e.target.dataset) render(); } if (e.target.id === 'wishForm') S.wishOpen = e.target.open; }, true);
 document.addEventListener('change', e => {   // controls whose action runs when their value changes (a tick, a choice from a list)
