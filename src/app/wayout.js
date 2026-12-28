@@ -16,7 +16,7 @@ function woProposal(){   // the plan as it would start: the next week whose card
 const woCap = () => flowIn().cap;   // what stays in the Joint each week after the Bills Pocket, the Vault and the emergency fund
 const woCard = (W, k) => Math.round(W.cardTo * k / W.steps);   // the card payment at step k
 function woTopUp(ws){   // what the pots are short of this week (a dip in the Bills Pocket ahead, a Vault bill with no payday left): it comes out of the week's money
-  return woR(woPocketTop(ws) + (iso(ws) === iso(weekStartOf(today())) ? vaultGaps().reduce((t, g) => t + g.amt, 0) : 0));
+  return woR(woPocketTop(ws) + (iso(ws) === iso(weekStartOf(today())) ? vaultFill().reduce((t, g) => t + g.amt, 0) : 0));
 }
 function woPocketTop(ws){   // the Bills Pocket's part of it: one share a payday, less what already went in by hand that week
   const T = pocketTop(); if (!T || !(T.days.length > 1 ? T.days : [T.by]).some(d => inWeek(iso(d), ws))) return 0;
@@ -185,7 +185,7 @@ function woCover(){ return once('woCover', () => {   // every bill in the weeks 
   const t = today(), z = addDays(t, 7 * WO_COVER_WEEKS), T = pocketTop(), P = pocketSim({days: dayDiff(t, z), topUp: T ? T.amt : 0}), rows = [];
   if (P) for (const r of P.rows) rows.push({name: r.name, due: r.d, by: addDays(r.d, -1), from: 'Bills Pocket', prio: prioOf(r), amt: r.amt, ok: r.ok, short: r.ok ? 0 : woR(-r.after), top: !!(T && r.d >= T.first.d)});
   for (const b of vaultBills()){ const v = vaultStatus(b); if (!v.next || v.next > z) continue;
-    const gap = vaultGaps().some(g => g.b === b), cp = cardPayday(weekStartOf(t)), pay = cp < t ? t : cp, fix = gap && pay < v.next && !!woNow();   // payday's route fills it before it's charged
+    const gap = vaultFill().some(g => g.b.id === b.id), cp = cardPayday(weekStartOf(t)), pay = cp < t ? t : cp, fix = gap && pay < v.next;   // payday's route fills it before it's charged
     rows.push({name: b.name, due: v.next, by: fix ? pay : v.out, from: 'Vault', prio: billPrio(b), amt: v.amt, top: fix, ok: fix || v.atOut >= v.amt - .005, short: woR(Math.max(0, v.amt - v.atOut)), weekly: v.weekly}); }
   for (const x of accOut('joint', addDays(t, 1), z)) rows.push({name: x.name, due: x.d, by: addDays(x.d, -1), from: 'Joint', prio: prioOf(x), amt: x.amt, ok: true, short: 0});   // taken off that week's money to live on
   rows.sort((a, b) => a.by - b.by || a.prio - b.prio);

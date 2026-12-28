@@ -378,6 +378,8 @@ with sync_playwright() as p:
         check('Route: the Vault bill has all its money', ev("() => vaultStatus(S.bills.find(b => b.id === 'kitgap')).est") >= 29.99 and ev("() => !vaultGaps().length"))
         ev(f"async () => {{ for (const [ws, id] of {json.dumps([[x['wsI'], x['id']] for x in st])}) if ((S.weeks[ws].transfers || {{}})[id]) await weekUpdate(ws, {{transfers: {{[id]: false}}}}); }}"); w(900)
         c = ev(G); check('Route: undoing the transfers takes back what went with them too', all(c['acc'][k] is None or abs(c['acc'][k] - a['acc'][k]) < .011 for k in a['acc']) and ev("() => !S.moves.some(m => m.step)"), [a['acc'], c['acc']])
+        big = ev("() => { const keep = S.bills; S.bills = keep.map(b => b.id === 'kitgap' ? {...b, amount: 5000} : b); const R = route(), v = R && R.steps.find(s => s.id === 'vaults'), r = woCover().rows.find(x => x.name === 'Kit gap'); const o = {extra: v ? v.extra : 0, ok: r && r.ok}; S.bills = keep; return o; }")
+        check('Route: a gap this week’s money can’t fill is never ordered, and the bill still shows short', big['extra'] < 4000 and big['ok'] is False, big)
         ev("() => { S.canWrite = false; render(); }"); check('Route: Rory’s view never shows it', ev("() => route() === null && !document.querySelector('[data-act=routeDone]')")); ev("() => { S.canWrite = true; }")
     step('route', f_route)
 

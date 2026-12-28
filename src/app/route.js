@@ -4,7 +4,12 @@
 const eur0 = v => money(v).replace('.00', '');
 const vaultGaps = () => once('vaultGaps', () => vaultBills().map(b => ({b, v: vaultStatus(b)})).filter(({v}) => v.next && v.atOut != null && v.weekly === 0 && v.atOut < v.amt - .005)   // Vault bills with no payday left before their money leaves, and not all of it there
   .map(({b, v}) => ({b, due: v.next, amt: woR(v.amt - v.atOut)})));
-const vaultHeld = m => vaultGaps().some(g => g.b.id === m.b.id) && cardPayday(weekStartOf(today())) > today();   // a Vault move that has to wait for payday: its money isn't all there yet
+const vaultFill = () => once('vaultFill', () => {   // the ones this week's money can really fill, the soonest first: what doesn't fit stays short, and To do says so
+  const w = woPlan() ? woTrack().weeks.find(x => x.now) : null; if (!w) return [];
+  let room = woR(w.limit - woPocketTop(w.ws) - w.real.spent);
+  return vaultGaps().slice().sort((a, b) => a.due - b.due).filter(g => { const fits = g.amt <= room + .005; if (fits) room = woR(room - g.amt); return fits; });
+});
+const vaultHeld = m => vaultFill().some(g => g.b.id === m.b.id) && cardPayday(weekStartOf(today())) > today();   // a Vault move that has to wait for payday: its money isn't all there yet
 const stepExtras = (wsI, id) => S.moves.filter(m => m.step === `${wsI}:${id}`);   // what went out in the same transfer as a weekly step
 function cardBack(ws){   // needs bought on the card this week that haven't been paid back: the week's limit already counted them, so their money is still in the Joint
   const inWk = x => inWeek(x.date || '', ws), sum = a => a.reduce((t, x) => t + num(x.amount), 0);
@@ -20,7 +25,7 @@ function routeSteps(ws, day){   // this week's transfers in order: base is the w
   };
   for (const who of ['rory', 'thiago']) if (x[who] && !tr[who]) add(who, WHO_INC[who].name, 'Joint', num(x[who].amount), 0, ['Confirm it when it lands'], {pay: true});
   if (x.bills) add('bills', 'Joint', 'Bills Pocket', num(x.bills.amount), top, [tr.bills ? '' : `${eur0(x.bills.amount)} for the bills`, top ? `${eur0(top)} so ${T.first.name} on ${dshort(T.first.d)} is covered` : '']);
-  const gaps = vaultGaps();
+  const gaps = vaultFill();
   if (x.vaults) add('vaults', 'Joint', 'Vault', num(x.vaults.amount), woR(gaps.reduce((t, g) => t + g.amt, 0)), [tr.vaults ? '' : `${eur0(x.vaults.amount)} for the bills ahead`, ...gaps.map(g => `${eur0(g.amt)} still missing for ${g.b.name}`)], {gaps});
   for (const m of dueMoves(payFrom(), Math.max(0, dayDiff(payFrom(), day))).filter(m => m.b.vault && !m.abroad)){
     const done = moveDone(m); if (done && !inWeek(iso(m.sendBy), ws)) continue;

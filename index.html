@@ -4477,7 +4477,7 @@ function woProposal(){   // the plan as it would start: the next week whose card
 const woCap = () => flowIn().cap;   // what stays in the Joint each week after the Bills Pocket, the Vault and the emergency fund
 const woCard = (W, k) => Math.round(W.cardTo * k / W.steps);   // the card payment at step k
 function woTopUp(ws){   // what the pots are short of this week (a dip in the Bills Pocket ahead, a Vault bill with no payday left): it comes out of the week's money
-  return woR(woPocketTop(ws) + (iso(ws) === iso(weekStartOf(today())) ? vaultGaps().reduce((t, g) => t + g.amt, 0) : 0));
+  return woR(woPocketTop(ws) + (iso(ws) === iso(weekStartOf(today())) ? vaultFill().reduce((t, g) => t + g.amt, 0) : 0));
 }
 function woPocketTop(ws){   // the Bills Pocket's part of it: one share a payday, less what already went in by hand that week
   const T = pocketTop(); if (!T || !(T.days.length > 1 ? T.days : [T.by]).some(d => inWeek(iso(d), ws))) return 0;
@@ -4646,7 +4646,7 @@ function woCover(){ return once('woCover', () => {   // every bill in the weeks 
   const t = today(), z = addDays(t, 7 * WO_COVER_WEEKS), T = pocketTop(), P = pocketSim({days: dayDiff(t, z), topUp: T ? T.amt : 0}), rows = [];
   if (P) for (const r of P.rows) rows.push({name: r.name, due: r.d, by: addDays(r.d, -1), from: 'Bills Pocket', prio: prioOf(r), amt: r.amt, ok: r.ok, short: r.ok ? 0 : woR(-r.after), top: !!(T && r.d >= T.first.d)});
   for (const b of vaultBills()){ const v = vaultStatus(b); if (!v.next || v.next > z) continue;
-    const gap = vaultGaps().some(g => g.b === b), cp = cardPayday(weekStartOf(t)), pay = cp < t ? t : cp, fix = gap && pay < v.next && !!woNow();   // payday's route fills it before it's charged
+    const gap = vaultFill().some(g => g.b.id === b.id), cp = cardPayday(weekStartOf(t)), pay = cp < t ? t : cp, fix = gap && pay < v.next;   // payday's route fills it before it's charged
     rows.push({name: b.name, due: v.next, by: fix ? pay : v.out, from: 'Vault', prio: billPrio(b), amt: v.amt, top: fix, ok: fix || v.atOut >= v.amt - .005, short: woR(Math.max(0, v.amt - v.atOut)), weekly: v.weekly}); }
   for (const x of accOut('joint', addDays(t, 1), z)) rows.push({name: x.name, due: x.d, by: addDays(x.d, -1), from: 'Joint', prio: prioOf(x), amt: x.amt, ok: true, short: 0});   // taken off that week's money to live on
   rows.sort((a, b) => a.by - b.by || a.prio - b.prio);
@@ -4753,7 +4753,12 @@ async function woAction(a){
 const eur0 = v => money(v).replace('.00', '');
 const vaultGaps = () => once('vaultGaps', () => vaultBills().map(b => ({b, v: vaultStatus(b)})).filter(({v}) => v.next && v.atOut != null && v.weekly === 0 && v.atOut < v.amt - .005)   // Vault bills with no payday left before their money leaves, and not all of it there
   .map(({b, v}) => ({b, due: v.next, amt: woR(v.amt - v.atOut)})));
-const vaultHeld = m => vaultGaps().some(g => g.b.id === m.b.id) && cardPayday(weekStartOf(today())) > today();   // a Vault move that has to wait for payday: its money isn't all there yet
+const vaultFill = () => once('vaultFill', () => {   // the ones this week's money can really fill, the soonest first: what doesn't fit stays short, and To do says so
+  const w = woPlan() ? woTrack().weeks.find(x => x.now) : null; if (!w) return [];
+  let room = woR(w.limit - woPocketTop(w.ws) - w.real.spent);
+  return vaultGaps().slice().sort((a, b) => a.due - b.due).filter(g => { const fits = g.amt <= room + .005; if (fits) room = woR(room - g.amt); return fits; });
+});
+const vaultHeld = m => vaultFill().some(g => g.b.id === m.b.id) && cardPayday(weekStartOf(today())) > today();   // a Vault move that has to wait for payday: its money isn't all there yet
 const stepExtras = (wsI, id) => S.moves.filter(m => m.step === `${wsI}:${id}`);   // what went out in the same transfer as a weekly step
 function cardBack(ws){   // needs bought on the card this week that haven't been paid back: the week's limit already counted them, so their money is still in the Joint
   const inWk = x => inWeek(x.date || '', ws), sum = a => a.reduce((t, x) => t + num(x.amount), 0);
@@ -4769,7 +4774,7 @@ function routeSteps(ws, day){   // this week's transfers in order: base is the w
   };
   for (const who of ['rory', 'thiago']) if (x[who] && !tr[who]) add(who, WHO_INC[who].name, 'Joint', num(x[who].amount), 0, ['Confirm it when it lands'], {pay: true});
   if (x.bills) add('bills', 'Joint', 'Bills Pocket', num(x.bills.amount), top, [tr.bills ? '' : `${eur0(x.bills.amount)} for the bills`, top ? `${eur0(top)} so ${T.first.name} on ${dshort(T.first.d)} is covered` : '']);
-  const gaps = vaultGaps();
+  const gaps = vaultFill();
   if (x.vaults) add('vaults', 'Joint', 'Vault', num(x.vaults.amount), woR(gaps.reduce((t, g) => t + g.amt, 0)), [tr.vaults ? '' : `${eur0(x.vaults.amount)} for the bills ahead`, ...gaps.map(g => `${eur0(g.amt)} still missing for ${g.b.name}`)], {gaps});
   for (const m of dueMoves(payFrom(), Math.max(0, dayDiff(payFrom(), day))).filter(m => m.b.vault && !m.abroad)){
     const done = moveDone(m); if (done && !inWeek(iso(m.sendBy), ws)) continue;
