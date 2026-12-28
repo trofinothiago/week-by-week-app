@@ -836,9 +836,9 @@ ul.cmpwhy{list-style:none;padding-left:0}
 .lrow .pbtns{grid-area:b;display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:flex-start}
 .lrow.prow.done .n b{color:var(--muted)}
 /* one scale of letters on Thiago's screens: 16 for a name and its amount, 15 for text, 13 for notes and labels (Rory's report and its preview keep theirs) */
-[data-look="ios"] body:not(.rorymode) main :is(.kv,.eline > summary,.lrow,table.cards,.clegend,.catrow,.prow,.efrow,.panel > p,.formbox > p,.verdict > p,.person > ul,.chk,ul.plain,.ios-tile .t):not(.preview *){font-size:var(--fs-text)}
+[data-look="ios"] body:not(.rorymode) main :is(.kv,.eline > summary,.lrow,table.cards,.clegend,.catrow,.prow,.efrow,.panel > p,.formbox > p,.verdict > p,.person > ul,.chk,ul.plain,.ios-tile.hub .t):not(.preview *){font-size:var(--fs-text)}
 [data-look="ios"] body:not(.rorymode) main :is(.lrow .a,.lrow .n,.ios-row .txt > b,.fh > b):not(.preview *,.lwide .a,.prow .n){font-size:var(--fs-row)}
-[data-look="ios"] body:not(.rorymode) main :is(small,.fld > label:not(.chk),.fld > .label,.label,.lrow .d,.rw,.cycleg,.ckey,.pkey,.srcs,.czlab):not(.preview *,.hn > *){font-size:var(--fs-note)}
+[data-look="ios"] body:not(.rorymode) main :is(small,.ios-tile:not(.hub) .t,.fld > label:not(.chk),.fld > .label,.label,.lrow .d,.rw,.cycleg,.ckey,.pkey,.srcs,.czlab):not(.preview *,.hn > *){font-size:var(--fs-note)}
 [data-look="ios"] body:not(.rorymode) main h3:not(.preview *,.verdict *){font-size:1.0625rem}[data-look="ios"] body:not(.rorymode) main .uscale:not(.preview *){font-size:var(--fs-tag)}
 [data-look="ios"] body:not(.rorymode) main :is(.fs90,.fs92):not(.preview *){font-size:var(--fs-text)!important}[data-look="ios"] body:not(.rorymode) main :is(.fs85,.fs88):not(.preview *){font-size:var(--fs-note)!important}[data-look="ios"] body:not(.rorymode) .lrow.tot b:not(.preview *){font-weight:600}
 [data-look="ios"] body:not(.rorymode) .fold > .panel > header + :is(.ios-list,.ledger){margin-top:-8px}[data-look="ios"] table.cards td:has(> .vsave){margin-top:6px}
