@@ -396,6 +396,24 @@ with sync_playwright() as p:
         check('Route: transfers left unconfirmed last week are said on Monday, the confirmed ones aren’t', bool(lw) and lw['txt'] == f"Confirm last week’s transfers first: {left7} are still open. Until then the balances here aren’t right. One that wasn’t made: save it as 0." and not hid, [lw, left7, hid])
         act('wkLast'); check('Route: its button opens last week', ev(f"() => S.tab === 'week' && S.reportWeek === '{mon}'")); ev("() => { S.reportWeek = null; }"); at(T)
         ev("() => { S.canWrite = false; render(); }"); check('Route: Rory’s view never shows it', ev("() => route() === null && !document.querySelector('[data-act=routeDone]')")); ev("() => { S.canWrite = true; }")
+    def f_benefit():   # the benefit's yearly rise: said before it lands, changed with one tap when it lands, never counted as extra money (28 Dec 2026, asked by Thiago)
+        load(NOW); mon = NOW.date() - datetime.timedelta(days=NOW.weekday()); T = datetime.datetime.fromisoformat(ev("() => iso(cardPayday(weekStartOf(today())))") + 'T19:00:00'); load(T)
+        frm = (T.date() + datetime.timedelta(days=1)).isoformat()
+        ev(f"""async () => {{ await S.db.doc('config/plan').update({{wayOut: {{ref: 'kit', start: '{mon}', steps: 8, cardTo: 80, title: 'kit', agreedOn: '{mon}'}}}}); await S.db.doc('weeks/{mon}').set({{}});
+          await S.db.doc('config/settings').update({{typeThiago: 'welfare', freqThiago: 'weekly', incomeThiago: 254}}); await S.db.doc('config/facts').set({{...(S.facts || {{}}), illnessBenefit: {{...fact('illnessBenefit'), v: 254, next: {{v: 264, from: '{frm}'}}}}}}); }}"""); w(900)
+        if not ev("() => !!payDate('thiago', weekStartOf(today()))"): return
+        at(T.replace(hour=8) - datetime.timedelta(days=1)); ev("() => { S.tab = 'today'; render(); }"); v0 = view(); at(T); v1 = view()
+        check('Benefit: before and on payday Today says to wait for the first payment at the new amount', all('Don’t change it yet' in v for v in (v0, v1)) and '€264.00 is in' in v1 and not ev(PROBE), [v1[:200], ev(PROBE)[:3]])
+        ev("async () => { await S.db.doc('config/facts').set({...S.facts, illnessBenefit: {...fact('illnessBenefit'), v: 264, next: null}}); }"); w(500)
+        check('Benefit: the notice stays when the Sunday review has already moved the new rate in', 'Don’t change it yet' in view())
+        for _ in range(3):
+            if ev("() => route().next.id === 'thiago'"): break
+            act('routeDone', id=ev("() => route().next.id")); w(800)
+        b = ev("() => ({j: accNow().joint, x: (woExtra() || {left: 0}).left, sent: Object.fromEntries(Object.entries(S.weeks).filter(([k, w]) => (w.transfers || {}).thiago).map(([k, w]) => [k, stepSent(k, transferSteps().find(y => y.id === 'thiago'))]))})")
+        w(700); act('benefitDone'); w(900)
+        c = ev(f"() => ({{inc: num(st().incomeThiago), j: accNow().joint, x: (woExtra() || {{left: 0}}).left, tick: !!(S.weeks['{mon}'].transfers || {{}}).thiago, note: !!benefitRise(), log: S.changelog.some(l => l.kind === 'settings' && /254.00 → €264.00/.test(l.text)), sent: Object.fromEntries(Object.entries(S.weeks).filter(([k, w]) => (w.transfers || {{}}).thiago && k !== '{mon}').map(([k, w]) => [k, stepSent(k, transferSteps().find(y => y.id === 'thiago'))]))}})")
+        keep = ev("() => num(st().keepThiago)")
+        check('Benefit: one tap puts the new amount in Setup and confirms the pay at it; past weeks keep theirs and nothing counts as extra money', c['inc'] == 264 and c['tick'] and not c['note'] and c['log'] and (b['j'] is None or abs(c['j'] - b['j'] - 264 + keep) < .011) and abs(c['x'] - b['x']) < .011 and c['sent'] == b['sent'], [b, c])
     def f_oneplan():   # the Way out's three answers, "I need money", and the rule agreed on 28 Dec 2026: Vault money counts as back when each bill has its money by its date
         load(NOW); mon = NOW.date() - datetime.timedelta(days=NOW.weekday()); t = NOW.date().isoformat()
         ev(f"async () => {{ await S.db.doc('config/plan').update({{wayOut: {{ref: 'kit', start: '{mon}', steps: 8, cardTo: 80, title: 'kit', agreedOn: '{mon}'}}}}); }}"); w(600)
@@ -418,6 +436,7 @@ with sync_playwright() as p:
         check('I need money: asking writes nothing', ev("() => S.changelog.length") == n0 and ev("() => S.moves.length") == len(al)); ev("() => { S.todayOpen = ''; render(); }")
     step('route', f_route)
     step('one plan', f_oneplan)
+    step('benefit', f_benefit)
 
     # ---- 2c. every entry moves the right accounts, by the right amount, and the money check would agree (27 Dec 2026) ----
     def f_accounts():

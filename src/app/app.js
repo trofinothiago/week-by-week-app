@@ -344,6 +344,7 @@ document.addEventListener('click', async e => {
     case 'payEarly': await payEarly(); await enSync(); break;
     case 'payOpen': S.payOpen = S.payOpen === b.dataset.k ? null : b.dataset.k; S.err = ''; render(); break;
     case 'ppSave': await ppSave(b.dataset.k); await enSync(); break;
+    case 'benefitDone': await benefitDone(); break;
     case 'routeDone': await routeDone(b.dataset.id, b.dataset.v === 'typed'); break;
     case 'stepDone': await stepSave(b.dataset.w, b.dataset.id, true); break;
     case 'stepAmt': await stepSave(b.dataset.w, b.dataset.id, false); break;

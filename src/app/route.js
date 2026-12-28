@@ -86,13 +86,32 @@ const route = () => S.canWrite ? once('route', () => {   // null when there's no
 }) : null;
 const weekLeft = () => { const R = route(), N = woNow(), J = accNow().joint; return R ? R.left : N ? (J == null ? N.left : Math.min(N.left, J)) : null; };   // what's really left to live on: the week's limit, or the Joint's money when that's less
 const inRoute = it => { const R = route(); return !!R && ((it.kind === 'step' && iso(it.ws) === iso(R.ws)) || (it.kind === 'card' && iso(it.ws) === iso(R.ws)) || (it.kind === 'move' && R.steps.some(s => s.id === it.m.id))); };   // a thing Pay would show on its own that's already in the route
+const BENEFIT_STEP = 15;   // a gap this small between Setup and the official maximum is this year's rise not seen yet; a bigger one is a lower personal rate
+function benefitRise(){   // the benefit is going up and Setup still has the old amount: no official page says which payment is the first, so what lands decides. The Sunday review moves the new rate into v once January starts, so both are looked at
+  const ib = fact('illnessBenefit'), nx = ib.next && pd(ib.next.from) ? ib.next : null, v = num(nx ? nx.v : ib.v); if (nx && dayDiff(today(), pd(nx.from)) > 21) return null;
+  const who = ['thiago', 'rory'].find(w => { const inc = num(st()[WHO_INC[w].inc]); return incType(w) === 'welfare' && payFreq(w) === 'weekly' && inc > 0 && (nx ? inc === num(ib.v) && v > inc : v > inc && v - inc <= BENEFIT_STEP); });
+  return who ? {who, old: num(st()[WHO_INC[who].inc]), v, name: WHO_INC[who].name} : null;
+}
+async function benefitDone(){   // the first payment at the new amount has landed: Setup takes it, then the pay is confirmed at it, so it never counts as extra money
+  const B = benefitRise(), R = route(), s = B && R && R.steps.find(x => x.id === B.who); if (!s || performance.now() < routeBusy || !needDb()) return;
+  routeBusy = Infinity;
+  try {
+    await freezeTicked(['rory', 'thiago', 'bills']);
+    const patch = {[WHO_INC[B.who].inc]: B.v, updatedAt: new Date().toISOString()};
+    await S.db.doc('config/settings').update(patch); S.settings = {...st(), ...patch};
+    await logChange('settings', `${B.name}’s income per week: ${money(B.old)} → ${money(B.v)} (the first payment at the new benefit rate landed)`);
+    await stepSave(s.wsI, B.who, true);
+  } catch (e) { writeErr(e); } finally { routeBusy = performance.now() + 600; }
+}
 function routeRow(R, s, i){
-  const now = R.ready && s === R.next, key = `rt:${s.wsI}:${s.id}`, open = S.payOpen === key;
-  return `<div class="rung ${s.done ? 'done' : now ? 'now' : 'later'}"><span class="rn">${s.done ? '✓' : i}</span><div><b>${esc(s.from)} → ${esc(s.to)}</b>${s.done ? '' : `<p>${esc(s.why)}</p>`}${now ? `<div class="ract"><button class="btn strong" data-act="routeDone" data-id="${esc(s.id)}">✓ Done, ${money(s.amt)} ${s.pay ? 'is in' : 'sent'}</button>${s.m ? '' : `<button class="linkbtn" data-act="payOpen" data-k="${esc(key)}">${open ? 'Close' : 'A different amount'}</button>`}
+  const now = R.ready && s === R.next, key = `rt:${s.wsI}:${s.id}`, open = S.payOpen === key, B = now && s.pay ? benefitRise() : null, up = B && B.who === s.id ? B : null;
+  return `<div class="rung ${s.done ? 'done' : now ? 'now' : 'later'}"><span class="rn">${s.done ? '✓' : i}</span><div><b>${esc(s.from)} → ${esc(s.to)}</b>${s.done ? '' : `<p>${esc(s.why)}</p>`}${now ? `<div class="ract"><button class="btn strong" data-act="routeDone" data-id="${esc(s.id)}">✓ ${up ? '' : 'Done, '}${money(s.amt)} ${s.pay ? 'is in' : 'sent'}</button>${up ? `<button class="btn strong" data-act="benefitDone">✓ ${money(up.v)} is in</button>` : ''}${s.m ? '' : `<button class="linkbtn" data-act="payOpen" data-k="${esc(key)}">${open ? 'Close' : 'A different amount'}</button>`}
     ${open ? `<div class="payform"><div class="form">${field('amt', key, 'Amount really sent (€)', {money: true, ph: s.amt.toFixed(2)})}</div><div class="actions"><button class="btn strong" data-act="routeDone" data-id="${esc(s.id)}" data-v="typed">Save this amount</button></div></div>` : ''}</div>` : ''}</div><span class="rw">${money(s.amt)}</span></div>`;
 }
+const benefitNote = B => `${B.name}’s benefit goes up to ${eur0(B.v)} in January. Don’t change it yet: on payday, tap the amount that really landed. When it’s ${eur0(B.v)}, the app updates itself.`;
 function routeList(R){   // the steps and what's left: on Today, and in Week from payday on
   return `<div class="kv"><span>${R.ready && !R.steps.some(s => s.pay) ? 'In the Joint now' : 'In the Joint, once both pays are in'}</span><span>${R.start == null ? '—' : money(R.start)}</span></div>
+    ${(B => B && R.steps.some(s => s.id === B.who) ? `<p class="mvnote warn">${esc(benefitNote(B))}</p>` : '')(benefitRise())}
     <div class="ladder route-l">${(k => R.steps.filter(s => R.ready || !s.pay).map(s => routeRow(R, s, s.pay ? '+' : ++k)).join(''))(0)}</div>
     <div class="rleft"><b>Left to live on</b><b class="${R.left < 0 ? 'neg' : ''}">${money(R.left)}</b><small>Until Sunday, for the shop, cigarettes and drinks.</small></div>`;
 }
