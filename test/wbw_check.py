@@ -737,6 +737,17 @@ with sync_playwright() as p:
           const b = document.createElement('div'); b.className = 'ios-tile'; b.style.width = '165px'; b.innerHTML = '<b>€110,451.90</b>'; document.querySelector('#view > .stack').append(b); iosCards(); bad(b.firstChild.getClientRects().length && b.firstChild.offsetHeight < 34, 'a big amount breaks in a tile');
           S.eOpen = {}; S.sub.money = ''; render(); return out; }""")
         check('Layout: in Money every line starts and ends in one column with its figure on it, choices fill their line, bars share one column, charts can be read and a big amount stays on one line', not mn['bad'], mn['bad'])
+        fm = ev("""() => { const V = document.getElementById('view'), out = new Set(), box = e => e.getBoundingClientRect(), vis = e => box(e).width > 1 && !e.closest('.preview,svg'), W = innerWidth;
+          const look = n => { for (const e of V.querySelectorAll('input:not([type=checkbox]),select,textarea,.btn,.chip,.acc,p,small,span,b,label,h2,h3')){ if (!vis(e)) continue; const r = box(e), c = getComputedStyle(e);
+              if (e.matches('input,select,textarea') && r.height < 40) out.add(`${n}: a low box ${e.id}`);
+              if (e.matches('.fld > :is(input,select,textarea)')){ const p = box(e.parentElement); if (Math.abs(r.left - p.left) > 1 || Math.abs(r.right - p.right) > 1) out.add(`${n}: a box not as wide as its line ${e.id}`); }
+              if (e.matches('select') && c.appearance !== 'none') out.add(`${n}: a menu with the phone's own arrow`);
+              if (e.matches('.chip,.acc') && !e.closest('.gate') && c.textTransform === 'uppercase') out.add(`${n}: a label in capitals`);
+              if ((r.left < 15 || r.right > W - 15) && e.textContent.trim()) out.add(`${n}: text on the edge "${e.textContent.trim().slice(0, 24)}"`); } };
+          S.canWrite || out.add('not Thiago'); S.err = ''; S.todayOpen = '';
+          for (const [t, u] of [['week'], ...['money', 'plan', 'settings'].flatMap(k => SUBS[k].map(x => [k, x[0]]))]){ S.tab = t; if (u) S.sub[t] = u; S.eOpen = {}; render(); V.querySelectorAll('details').forEach(d => d.open = true); look(`${t}/${u || ''}`); }
+          S.tab = 'today'; for (const v of ['log', 'check', 'add']){ S.todayOpen = v; render(); look(v); } S.todayOpen = ''; for (const k of ['money', 'plan', 'settings']) S.sub[k] = ''; render(); return [...out]; }""")
+        check('Layout: on every screen the boxes to type in fill their line at one height with the same arrow, the labels are in normal letters and no text sits on the edge of the screen', not fm, fm)
         pn = ev("""() => { const V = document.getElementById('view'), q = s => [...V.querySelectorAll(s)], L = e => Math.round(e.getBoundingClientRect().left), R = e => Math.round(e.getBoundingClientRect().right), one = a => new Set(a).size <= 1, out = {bad: []}, bad = (c, t) => { if (!c) out.bad.push(t); };
           for (const [s] of SUBS.plan){ S.tab = 'plan'; S.sub.plan = s; S.eOpen = {}; S.err = ''; render();
             bad(one(q('.stack > .fold > summary b').map(L)) && one(q('.stack > .fold > summary > svg').map(R)), `${s}: lines`);

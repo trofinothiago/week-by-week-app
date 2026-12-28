@@ -46,8 +46,7 @@
 .payrow{border:1px solid var(--rule);border-radius:12px;padding:12px;background:var(--sheet)}
 .payrow.open{border-color:var(--ink)}
 .paymain{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline}   /* the name and its amount on one line, the note and when under them */
-.paymain>div{display:contents}.paymain>div:first-child small{grid-area:2/1}.paymain small{color:var(--muted)}
-.payr>*{text-align:right}.payr .mono{font-weight:700;grid-area:1/2}
+.paymain small{grid-column:1/-1;color:var(--muted)}.paymain .mono{font-weight:700;text-align:right}
 .payform{display:grid;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)}
 
 @media (max-width:600px){.gtiles.three{grid-template-columns:1fr}}

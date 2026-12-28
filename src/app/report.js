@@ -59,7 +59,7 @@ function lineChartSVG(past, future, C, opts = {}){
     ${past.length > 1 ? `<path d="${path(past)}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
     ${fut.length > 1 ? `<path d="${path(fut)}" fill="none" stroke="${col}" stroke-width="2.5" stroke-opacity=".7" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
     ${past.map(p => `<circle cx="${x(p.d).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${p === now ? 6 : 3.5}" fill="${col}" stroke="${C.surface}" stroke-width="2"><title>${esc(dlong(p.d))}: ${esc(money(p.v))}</title></circle>`).join('')}
-    ${monoText((x(now.d) + 9).toFixed(1), (y(now.v) - 9).toFixed(1), `${esc(shortMoney(now.v))} now`, C.ink, {fs: 13, bold: true})}
+    ${monoText((x(now.d) + 9).toFixed(1), (y(now.v) + (now.v < 0 ? 17 : -9)).toFixed(1), `${esc(shortMoney(now.v))} now`, C.ink, {fs: 13, bold: true})}
     ${end ? `<circle cx="${x(end.d).toFixed(1)}" cy="${y(end.v).toFixed(1)}" r="6" fill="${C.surface}" stroke="${col}" stroke-width="2.5"/><text x="${(x(end.d) + 10).toFixed(1)}" y="${(y(end.v) - 6).toFixed(1)}" font-size="12" font-weight="600" fill="${C.ink}" font-family="IBM Plex Sans, sans-serif">${esc(opts.endLabel || shortMoney(end.v))}</text>${monoText((x(end.d) + 10).toFixed(1), (y(end.v) + 9).toFixed(1), esc(fMYL.format(end.d)), C.muted)}` : ''}
     ${x(now.d) - L > 70 ? monoText(L, H - 8, esc(dshort(t0)), C.muted) : ''}
     ${future.length ? monoText(x(now.d).toFixed(1), H - 8, 'today', C.muted, {anchor: x(now.d) - L > 70 ? 'middle' : 'start'}) : ''}

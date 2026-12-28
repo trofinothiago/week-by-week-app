@@ -9,7 +9,7 @@ function balanceSheet(c = lastCheck()){   // liveCheck(): right now, on Thiago's
     {n: 'Joint account', v: num(c.joint), why: 'day to day'},
     {n: 'Bills Pocket', v: num(c.bills), why: 'already promised to direct debits', promised: true},
     {n: 'Bill Vaults', v: num(c.vaults), why: 'already promised to bills that are coming', promised: true},
-    {n: PL().efWhere ? `Emergency fund (${PL().efWhere})` : 'Emergency fund', v: num(c.ef), why: `real emergencies only${efAer() > 0 ? `, earns ${efAer()}% AER` : ''}`, safety: true},
+    {n: 'Emergency fund', v: num(c.ef), why: `${PL().efWhere ? `${PL().efWhere} · ` : ''}real emergencies only${efAer() > 0 ? `, earns ${efAer()}% AER` : ''}`, safety: true},
     {n: 'AIB savings', v: num(c.aib), why: 'for the card payment', promised: true},
     {n: 'Cash at home', v: cashHomeAt(di), why: 'part of the emergency fund, real emergencies only', safety: true}
   ].filter(x => x.v || x.n === 'Joint account');
@@ -72,7 +72,7 @@ function resultColsSVG(list, C){ // monthly result, above or below zero
 }
 function sixResults(){ const t = today(); return fromFirst(Array.from({length: 6}, (_, i) => { const m = new Date(t.getFullYear(), t.getMonth() - 5 + i, 1), r = monthResult(m); return {a: m, v: r && !r.partial ? monthEnding(r) : null, proj: !!(r && r.isCur && r.proj != null), r}; }), x => x.v != null); }
 function ledgerList(list, total, label){
-  return `<div class="ledger">${list.map(x => `<div class="lrow"><span class="d"></span><span class="n">${esc(x.n)} <small>${esc(x.why || '')}</small></span><span class="a">${money(x.v)}</span></div>`).join('')}<div class="lrow tot"><span class="d"></span><span class="n"><b>${label}</b></span><span class="a"><b>${money(total)}</b></span></div></div>`;
+  return `<div class="ledger">${list.map(x => noteRow(esc(x.n), money(x.v), esc(x.why || ''))).join('')}<div class="lrow tot"><span class="d"></span><span class="n"><b>${label}</b></span><span class="a"><b>${money(total)}</b></span></div></div>`;
 }
 function balanceBars(B, C){
   B = {...B, totOwn: B.ownS, totOwe: B.oweS};

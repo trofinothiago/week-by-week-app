@@ -2,16 +2,16 @@
 const SETF = [
   ['incomeThiago', 'Thiago’s income per week (€)', 'Illness benefit'],
   ['incomeRory', 'Rory’s income per week (€)', 'Salary after tax'],
-  ['keepThiago', 'Thiago keeps per week (€)', 'Stays in his personal account'],
-  ['keepRory', 'Rory keeps per week (€)', 'Pension, LeapCard, his own room'],
+  ['keepThiago', 'Thiago keeps per week (€)', 'Stays in his personal account', '0'],
+  ['keepRory', 'Rory keeps per week (€)', 'Pension, LeapCard, his own room', '0'],
   ['transferBills', 'Weekly transfer to the Bills Pocket (€)', 'From the Joint account; Vaults are worked out from the bills'],
   ['cardWeekly', 'Weekly transfer to AIB savings (€)', 'From the Joint account; pays the AIB credit card'],
   ['cardLimit', 'AIB credit card limit (€)', ''],
   ['cardDueDay', 'AIB card payment due day', 'Day of the month, e.g. 29'],
-  ['cardStatementDay', 'AIB card statement day', 'Printed on the statement as "Statement date"'],
+  ['cardStatementDay', 'AIB card statement day', 'Printed on the statement as “Statement date”'],
   ['cardApr', 'AIB credit card APR (%)', 'Used until the first statement’s interest is typed, and as the upper limit'],
-  ['ruleThreshold', 'Wishlist rule starts at (€)', 'Default 20'],
-  ['coolHours', 'Wishlist waiting time (hours)', 'Default 48']
+  ['ruleThreshold', 'Wishlist rule starts at (€)', '€20 if empty', '20'],
+  ['coolHours', 'Wishlist waiting time (hours)', '48 if empty', '48']
 ];
 function setPayday(w, v, ro){   // how often each of us is paid, and on which day
   const W = WHO_INC[w], f = FREQ_PAY[v[W.freq]] ? v[W.freq] : 'weekly', k = W.day;
@@ -27,10 +27,10 @@ function vSetup(){
   return `<section class="panel"><header><h2>The fixed numbers</h2></header><p class="mut">Changing any of them is recorded in History and shows in that week’s report.</p>
     <div class="form"><h3>What comes in</h3>${['thiago', 'rory'].map(w => { const k = WHO_INC[w].type, cur = v[k] || WHO_INC[w].def; return `<div class="fld"><label for="f_set_${k}">${WHO_INC[w].name}’s income is <small>For bank holidays and reminders</small></label><select id="f_set_${k}" data-f="set.${k}"${ro ? ' disabled' : ''}>${Object.entries(INC_TYPE).map(([x, l]) => `<option value="${x}"${cur === x ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`; }).join('')}
 ${['thiago', 'rory'].map(w => setPayday(w, v, ro)).join('')}
-      ${SETF.map(([k, l, h]) => { const head = {transferBills: 'What goes out each week', cardLimit: 'The AIB card', ruleThreshold: 'The wishlist rule'}[k], wP = /Thiago$/.test(k) ? 'thiago' : /Rory$/.test(k) ? 'rory' : null, fP = wP && /^(income|keep)/.test(k) ? (FREQ_PAY[v[WHO_INC[wP].freq]] ? v[WHO_INC[wP].freq] : 'weekly') : null;
+      ${SETF.map(([k, l, h, ph = '']) => { const head = {transferBills: 'What goes out each week', cardLimit: 'The AIB card', ruleThreshold: 'The wishlist rule'}[k], wP = /Thiago$/.test(k) ? 'thiago' : /Rory$/.test(k) ? 'rory' : null, fP = wP && /^(income|keep)/.test(k) ? (FREQ_PAY[v[WHO_INC[wP].freq]] ? v[WHO_INC[wP].freq] : 'weekly') : null;
         if (fP) l = l.replace('per week', PER_PAY[fP]);
         if (k === 'incomeThiago' || k === 'incomeRory'){ const w = k === 'incomeThiago' ? 'thiago' : 'rory', ty = v[WHO_INC[w].type] || WHO_INC[w].def, ib = fact('illnessBenefit'); h = ty === 'welfare' ? `Social welfare, e.g. Illness Benefit · maximum ${money(factV('illnessBenefit')).replace('.00', '')} a week${ib.next && iso(today()) < ib.next.from ? `, ${money(ib.next.v).replace('.00', '')} from ${dshort(pd(ib.next.from))}` : ''}` : ty === 'salary' ? 'Take-home pay, after tax' : 'What arrives each time'; }
-        if (fP && fP !== 'weekly' && num(v[k]) > 0){ const wv = fP === 'fortnightly' ? num(v[k]) / 2 : num(v[k]) * 12 / 52; h = `${h ? h + ' · ' : ''}about ${money(wv)} a week, ${money(wv * 52 / 12)} a month`; } return `${head ? `<h3>${head}</h3>` : ''}<div class="fld"><label for="f_set_${k}">${l}${h ? ` <small>${h}</small>` : ''}</label><input id="f_set_${k}" data-f="set.${k}" inputmode="decimal" value="${esc(v[k] ?? '')}"${ro ? ' disabled' : ''}></div>`; }).join('')}
+        if (fP && fP !== 'weekly' && num(v[k]) > 0){ const wv = fP === 'fortnightly' ? num(v[k]) / 2 : num(v[k]) * 12 / 52; h = `${h ? h + ' · ' : ''}about ${money(wv)} a week, ${money(wv * 52 / 12)} a month`; } return `${head ? `<h3>${head}</h3>` : ''}<div class="fld"><label for="f_set_${k}">${l}${h ? ` <small>${h}</small>` : ''}</label><input id="f_set_${k}" data-f="set.${k}" inputmode="decimal" value="${esc(v[k] ?? '')}" placeholder="${ph}"${ro ? ' disabled' : ''}></div>`; }).join('')}
       <h3>How the app counts</h3><div class="fld"><label for="f_set_weekStart">Week starts on</label><select id="f_set_weekStart" data-f="set.weekStart"${ro ? ' disabled' : ''}>${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map((d, i) => `<option value="${i}"${String(v.weekStart ?? 1) === String(i) ? ' selected' : ''}>${d}</option>`).join('')}</select></div>
       <div class="fld"><label for="f_set_vaultMode">Vaults for bills that don’t come monthly</label><select id="f_set_vaultMode" data-f="set.vaultMode"${ro ? ' disabled' : ''}><option value="one"${(v.vaultMode || 'one') === 'one' ? ' selected' : ''}>One for all (recommended)</option><option value="each"${v.vaultMode === 'each' ? ' selected' : ''}>One per bill</option></select></div>
       <div class="fld wide"><label class="chk"><input type="checkbox" id="f_set_holdBills" data-f="set.holdBills"${v.holdBills ? ' checked' : ''}${ro ? ' disabled' : ''}> Some bills aren’t in the system yet: keep the extra in the Bills Pocket as a reserve</label><small class="mut">Untick once every bill is added. Plan → Budget → Bills Pocket review then shows if less is enough and where the rest goes.</small></div>
@@ -119,7 +119,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.28';
+const APP_VERSION = '2026.12.28-2';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);

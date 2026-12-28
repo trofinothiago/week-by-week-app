@@ -373,7 +373,7 @@ function vaultsPanel(){
       <td class="mw150">${vs.known ? `<span class="num">${money(vs.est)}</span> <small class="mut">of ${money(b.amount)}</small><div class="vbar" role="img" aria-label="${Math.round(vs.pct * 100)}% saved"><i style="width:${(vs.pct * 100).toFixed(1)}%"></i>${vs.target != null ? `<s style="left:${(Math.min(1, vs.target / num(b.amount)) * 100).toFixed(1)}%" title="Where it should be by now"></s>` : ''}</div>` : '<small class="mut">Not entered yet</small>'}</td>
       <td class="r num">${money(vs.weekly)}${vs.behind ? '<br><span class="chip warn">Catch-up</span>' : ''}</td>
       <td>${S.canWrite ? `<div class="vsave"><input id="f_vs_${esc(b.id)}" data-f="vs.${esc(b.id)}" inputmode="decimal" placeholder="€" value="${esc((S.f.vs || {})[b.id] ?? '')}" aria-label="Amount now in the ${esc(b.name)} Vault"><button class="btn small" data-act="vaultSaved" data-id="${esc(b.id)}">Save</button></div>` : ''}</td></tr>`).join('')}</tbody></table></div>
-    <p class="mut fs85">"Saved" counts only what you confirmed: the last balance you entered, plus every weekly transfer marked ✓ Done since (at the real amount). The black mark shows where it should be by now. Once a month, check the real balance in Revolut and enter it here.</p></section>` : '';
+    <p class="mut fs85">“Saved” counts only what you confirmed: the last balance you entered, plus every weekly transfer marked ✓ Done since (at the real amount). The black mark shows where it should be by now. Once a month, check the real balance in Revolut and enter it here.</p></section>` : '';
 }
 function vBills(){
   const groups = ['bills', 'joint', 'card', 'nubank', 'rory', 'thiago'];
@@ -436,7 +436,7 @@ function billForm(){
       ${other ? field('bill', 'freq', 'How often', {select: [['quarterly','Every 3 months'],['weekly','Weekly'],['ndays','Every N days']]}) : ''}
       ${fq === 'ndays' ? field('bill', 'everyDays', 'Every how many days', {money:true, ph:'5'}) : ''}
       ${isM ? field('bill', 'dueDay', 'Day of the month', {money:true, ph:'1'}) : field('bill', 'anchor', isI ? 'First payment date' : fq === 'annual' ? 'Next date it is charged' : fq === 'weekly' || fq === 'ndays' ? 'A date it was or will be charged' : 'Next date it is charged', {type:'date'})}
-      ${field('bill', 'account', 'Paid from', {select: [['bills','Bills Pocket (in the Joint account)'],['joint','Joint account (day to day)'],['card','Charged to the AIB credit card'],['rory',"Rory's personal account"],['thiago',"Thiago's personal account"],['nubank','Nubank (Brazil), sent via Wise']]})}
+      ${field('bill', 'account', 'Paid from', {select: [['bills','Bills Pocket (Joint account)'],['joint','Joint account (day to day)'],['card','Charged to the AIB credit card'],['rory',"Rory's personal account"],['thiago',"Thiago's personal account"],['nubank','Nubank (Brazil), sent via Wise']]})}
       ${billChangeBox(b, isM)}
       ${field('bill', 'charge', 'When it’s charged', {select: [['', 'Not sure yet: the app learns it'], ...Object.entries(CHARGE)], hint: 'A card is charged any day; a direct debit waits for a working day. The app learns it in Pay.'})}
       ${b.account === 'nubank' ? field('bill', 'brlAmount', 'Amount in reais (R$)', {money:true, ph:'900', hint:'What the bill costs in Brazil'}) : ''}

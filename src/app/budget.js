@@ -1,7 +1,7 @@
 /* ==== the month: income promised to bills, month by month, what if ==== */
 /* ---------- budget commitments ---------- */
 const SAVE_BG = 'var(--pocket)';
-const BUD = [['bills', 'Bills', 'var(--s1)'], ['reserve', 'Reserve for bills not listed yet', 'var(--bills)'], ['extra', 'More to the Bills Pocket and the Vault than the bills’ average', 'color-mix(in srgb,var(--s1) 45%,var(--s2))'], ['vaults', 'Vaults (yearly and 2-monthly bills)', 'var(--s2)'], ...ESS_BUD.map(([k, , l, col]) => [k, l, col]), ['debts', 'Loans and Klarna', 'var(--s4)'], ['card', 'Credit card payment', 'var(--s5)'], ['personal', 'Kept by each of us', 'var(--s6)']];
+const BUD = [['bills', 'Bills', 'var(--s1)'], ['reserve', 'Reserve for bills not listed yet', 'var(--bills)'], ['extra', 'Above the average', 'color-mix(in srgb,var(--s1) 45%,var(--s2))'], ['vaults', 'Put in the Vault', 'var(--s2)'], ...ESS_BUD.map(([k, , l, col]) => [k, l, col]), ['debts', 'Loans and Klarna', 'var(--s4)'], ['card', 'Credit card payment', 'var(--s5)'], ['personal', 'Kept by each of us', 'var(--s6)']];
 const monthStart = d => new Date(d.getFullYear(), d.getMonth(), 1);
 const monthEnd = d => new Date(d.getFullYear(), d.getMonth() + 1, 0);
 const instMonthly = (amt, every) => every === 'week' ? amt * 52 / 12 : every === '2w' ? amt * 26 / 12 : amt;
@@ -51,7 +51,7 @@ function commitReal(m0){   // what really happened in a month so far, in commitA
   const committed = g.bills + g.vaults - g.back + essSum(g) + g.debts + g.card;
   return {a, z, income, got, g, committed, free: income - committed - g.personal - g.saving - g.other, pct: income > 0 ? committed / income : null};
 }
-const pctTxt = p => p == null ? '—' : `${Math.round(p * 100)}%`;
+const pctTxt = p => p == null ? '—' : `${Math.round(p * 100)}%`.replace('-', '−');
 const COMMIT_OK = .65, COMMIT_TIGHT = .8;   // the safe limits: up to 65% of income promised is comfortable, 65–80% is tight, over 80% leaves no room for surprises
 const commitState = p => p == null ? 'idle' : p > COMMIT_TIGHT ? 'bad' : p > COMMIT_OK ? 'warn' : 'ok';
 function commitZones(c, tot){   // under the projected bar, on the same scale: where comfortable ends (65%) and where there's no room (80%), and where we are
@@ -64,11 +64,11 @@ function commitBar(c, real){   // the month as one bar: the projection (commitAt
   const segs = BUD.map(([k, l, col]) => [k, l, col, c.g[k]]).filter(x => x[3] > 0), per = real ? 'so far' : 'a month';
   if (c.g.whatif > 0) segs.push(['whatif', 'What if (new payment)', 'var(--ink)', c.g.whatif]);
   if (c.g.other > 0) segs.push(['other', 'Other purchases', 'var(--personal)', c.g.other]);
-  if (c.g.saving > 0) segs.push(['saving', 'Emergency fund (saving)', SAVE_BG, c.g.saving]);
+  if (c.g.saving > 0) segs.push(['saving', 'Emergency fund', SAVE_BG, c.g.saving]);
   const tot = Math.max(c.income, segs.reduce((a, x) => a + x[3], 0)), left = real ? (c.free < 0 ? 'More than the month’s income' : 'Not spent yet') : essentialsKnown() ? (c.free < 0 ? 'Short' : 'Free') : 'Left, before the shop, cigarettes and drinks';
   return `<div class="cbar" role="img" aria-label="${pctTxt(c.pct)} of income ${real ? 'already gone to what’s committed' : 'committed'}">${segs.map(([k, l, col, v]) => `<i style="width:${(v / tot * 100).toFixed(2)}%;background:${col}" title="${esc(l)}: ${esc(money(v))} ${per}"></i>`).join('')}${c.free > 0 ? `<i class="free" style="width:${(c.free / tot * 100).toFixed(2)}%" title="${left}: ${esc(money(c.free))} ${per}"></i>` : ''}</div>${real ? '' : commitZones(c, tot)}
     <div class="clegend">${segs.map(([k, l, col, v]) => `<span><i class="sw" style="--c:${col}"></i>${esc(l)}</span><span class="v">${money(v)}</span><span class="p">${pctTxt(v / c.income)}</span>`).join('')}
-      ${c.g.back > .005 ? `<span><i class="sw" style="--c:var(--rule2)"></i>Taken back out of the Vault by hand (rule 2)</span><span class="v">−${money(c.g.back)}</span><span class="p">${pctTxt(-c.g.back / c.income)}</span>` : ''}
+      ${c.g.back > .005 ? `<span><i class="sw" style="--c:var(--rule2)"></i>Taken out of the Vault (rule 2)</span><span class="v">−${money(c.g.back)}</span><span class="p">${pctTxt(-c.g.back / c.income)}</span>` : ''}
       <span><i class="sw free"></i><b>${left}</b></span><span class="v"><b>${money(c.free)}</b></span><span class="p">${pctTxt(c.free / c.income)}</span>
       <span class="tot">Income</span><span class="v tot">${money(c.income)}</span><span class="p tot">100%</span></div>`;
 }
@@ -110,7 +110,7 @@ function whatIfOpt(){
   return {extra, remove: Object.keys(S.f.wiRm || {}).filter(k => S.f.wiRm[k]), start: mStart};
 }
 function budgetNow(now, stt, R){
-  return `<section class="panel"><header><h2>This month</h2><span class="mut fs85">Income: Thiago ${money(incWeekly('thiago') * 52 / 12)} + Rory ${money(incWeekly('rory') * 52 / 12)} a month</span></header>
+  return `<section class="panel"><header><h2>This month</h2><span class="mut fs85">Income: Thiago ${money(incWeekly('thiago') * 52 / 12)} + Rory ${money(incWeekly('rory') * 52 / 12)}</span></header>
     <div class="bighead"><b>${pctTxt(now.pct)}</b><span>of our income is committed ${sigChip(stt)}</span><span class="mut">Free: <b class="mono">${money(now.free)}</b> a month · ${money(now.free * 12 / 52)} a week</span></div>
     <h3>Projected, the whole month</h3>${commitBar(now)}
     <h3>Real so far · ${dshort(R.a)}–${dshort(R.z)}</h3><p class="mut fs85">Our whole pay so far: <b class="mono">${money(R.got)}</b> of ${money(R.income)} · pays ticked, with what each of us keeps</p>${commitBar(R, true)}
@@ -120,7 +120,7 @@ function budgetNow(now, stt, R){
 function budgetNext(base, now, fr){
   return `<section class="panel"><header><h2>The next 24 months</h2><span class="mut fs85">What’s promised, month by month</span></header>
     <div class="chartwrap">${commitTimeline(base)}</div>
-    <div class="clegend fit200">${BUD.map(([k, l, col]) => `<span><i class="sw" style="--c:${col}"></i>${esc(l)}</span>`).join('')}${now.g.saving > 0 ? `<span><i class="sw" style="--c:${SAVE_BG}"></i>Emergency fund (saving)</span>` : ''}<span><i class="sw free"></i>Free</span></div>
+    <div class="clegend fit200">${BUD.map(([k, l, col]) => `<span><i class="sw" style="--c:${col}"></i>${esc(l)}</span>`).join('')}${now.g.saving > 0 ? `<span><i class="sw" style="--c:${SAVE_BG}"></i>Emergency fund</span>` : ''}<span><i class="sw free"></i>Free</span></div>
     <h3 class="mt6">When commitments end</h3>
     ${fr.length ? `<div class="ledger">${fr.map(e => `<div class="lrow"><span class="d">${esc(fMY.format(e.d))}</span><span class="n">${esc(e.name)} <small>last payment ${dlong(e.d)}</small></span><span class="a">+${money(e.amt)}/mo</span></div>`).join('')}</div><p class="mut fs85">From then on, that money is free each month, unless you decide to put it towards something else.</p>` : '<p class="mut">Nothing is due to end in the next three years.</p>'}</section>`;
 }

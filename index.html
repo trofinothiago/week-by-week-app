@@ -342,8 +342,7 @@ tfoot td{font-weight:600;background:var(--rule2)}
 .payrow{border:1px solid var(--rule);border-radius:12px;padding:12px;background:var(--sheet)}
 .payrow.open{border-color:var(--ink)}
 .paymain{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline}   /* the name and its amount on one line, the note and when under them */
-.paymain>div{display:contents}.paymain>div:first-child small{grid-area:2/1}.paymain small{color:var(--muted)}
-.payr>*{text-align:right}.payr .mono{font-weight:700;grid-area:1/2}
+.paymain small{grid-column:1/-1;color:var(--muted)}.paymain .mono{font-weight:700;text-align:right}
 .payform{display:grid;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)}
 
 @media (max-width:600px){.gtiles.three{grid-template-columns:1fr}}
@@ -464,8 +463,8 @@ tfoot td{font-weight:600;background:var(--rule2)}
 details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);padding:6px 0}
 .preview{border:1px dashed var(--rule);border-radius:12px;padding:12px}
 /* plan */
-.rung{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 0}.rung + .rung{border-top:.5px solid var(--rule)}
-.rung > div{display:contents}.rung > :last-child{grid-row:1;grid-column:3}
+.rung{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 12px;align-items:start;padding:12px 0}.rung + .rung{border-top:.5px solid var(--rule)}
+.rung > div{display:contents}.rung b{line-height:22px;padding-top:4px}.rung > :last-child{grid-row:1;grid-column:3;margin-top:6px}.rung > .chip:last-child{margin-top:3px}
 .rung .rn{grid-row:span 2;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 .95rem var(--f-display);border:2px solid var(--rule);color:var(--muted)}
 .rung.done .rn{background:var(--ok);border-color:var(--ok);color:var(--sheet)}
 .rung.now .rn{background:var(--ink);border-color:var(--ink);color:var(--sheet)}
@@ -544,32 +543,42 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] .banner{border:0;border-radius:14px;background:var(--warn-t)}
 [data-look="ios"] .tip,[data-look="ios"] .advice{border-left:0;border-radius:12px;background:var(--accent-t)}
 [data-look="ios"] .chip{border-radius:999px;font-weight:600}
+/* small labels on Thiago's screens: a soft pill in normal letters (Rory's report and its preview keep theirs) */
+[data-look="ios"] body:not(.rorymode) :is(.chip,.acc,.who):not(.preview *,.gate *){display:inline-block;font:600 var(--fs-note)/18px var(--f-body);letter-spacing:0;text-transform:none;border:0}
+[data-look="ios"] body:not(.rorymode) :is(.chip,.acc,.who):not(.preview *,.gate *)::first-letter{text-transform:uppercase}
+[data-look="ios"] body:not(.rorymode) :is(.chip,.acc):not(.preview *,.gate *){padding:3px 10px;border-radius:999px}
+[data-look="ios"] body:not(.rorymode) .chip.idle:not(.preview *,.gate *){background:var(--fill)}
+[data-look="ios"] body:not(.rorymode) .chart text:not(.preview *){font-family:var(--f-body);font-variant-numeric:tabular-nums}   /* the charts speak in the app's own letters */
 [data-look="ios"] table th{font:600 .78rem var(--f-body);text-transform:none;letter-spacing:0}
 /* controls */
 [data-look="ios"] .btn{border:0;border-radius:12px;background:var(--accent-t);color:var(--accent);font:600 1rem var(--f-body);min-height:44px;padding:10px 16px;letter-spacing:-.01em}
 [data-look="ios"] .btn.strong{background:var(--accent);color:#fff}
 [data-look="ios"] .btn.danger{background:var(--bad-t);color:var(--bad)}
 [data-look="ios"] .btn.small{min-height:32px;padding:5px 12px;border-radius:999px;font-size:var(--fs-note)}
+[data-look="ios"] :is(.vsave,.vweek) .btn.small{min-height:44px;padding:8px 16px;border-radius:12px;font-size:var(--fs-text)}[data-look="ios"] .vweek .actions .btn{flex:1 1 100%}   /* a button that does the card's work, or sits next to a box, is as tall as the others */
+[data-look="ios"] .lrow > .linkbtn{grid-column:1;justify-self:start}[data-look="ios"] body:not(.rorymode) table.cards .who:not(.preview *),[data-look="ios"] body:not(.rorymode) .kv .who:not(.preview *){font:inherit;color:inherit}[data-look="ios"] body:not(.rorymode) .todo li:not(.preview *){color:var(--ink)}
 [data-look="ios"] .btn.small,[data-look="ios"] .linkbtn{position:relative}[data-look="ios"] .btn.small::after,[data-look="ios"] .linkbtn::after{content:"";position:absolute;inset:-7px -4px}[data-look="ios"] .linkbtn::after{inset:-13px -8px}   /* small to the eye, 44 px for the finger */
 [data-look="ios"] .linkbtn{text-decoration:none}
 [data-look="ios"] .actions:has(> .btn.strong) > .btn:not(.small){flex:1 1 auto}   /* next to a main button, the others fill their line too */
+[data-look="ios"] body:not(.rorymode) :is(.panel,.stack,.foldbody) .actions > .btn:only-child:not(.small){flex:1 1 100%}[data-look="ios"] .verdict .btn:not(.strong),[data-look="ios"] .banner .btn:not(.strong){background:var(--sheet)}
 [data-look="ios"] .btn:active{opacity:.6}
 [data-look="ios"] .fld label,[data-look="ios"] .fld .label{font:500 .85rem var(--f-body);color:var(--muted);text-transform:none;letter-spacing:0}
-[data-look="ios"] input:not([type=checkbox]):not([type=radio]),[data-look="ios"] select,[data-look="ios"] textarea{border:0;border-radius:10px;background:var(--fill);font-size:17px;min-height:44px;padding:10px 12px}
+[data-look="ios"] input:not([type=checkbox]):not([type=radio]),[data-look="ios"] select,[data-look="ios"] textarea{border:0;border-radius:10px;background:var(--fill);font-size:17px;min-height:44px;padding:10px 12px;width:100%;min-width:0;margin:0}
 [data-look="ios"] input:focus,[data-look="ios"] select:focus,[data-look="ios"] textarea:focus{outline:2px solid var(--accent);outline-offset:0}
 [data-look="ios"] .seg{background:var(--fill);border:0;border-radius:9px;padding:2px;gap:2px}
-[data-look="ios"] .seg button{flex:1 1 auto;border:0;border-radius:7px;background:transparent;color:var(--ink);font:500 .9rem var(--f-body);min-height:36px;padding:6px 8px}[data-look="ios"] .actions > .seg,[data-look="ios"] .stack > .actions > .btn{flex:1 1 auto}[data-look="ios"] .panel > header > .seg{flex:1 1 100%}   /* the choices share the whole line */
+[data-look="ios"] .seg button{flex:1 1 0;min-width:max-content;border:0;border-radius:7px;background:transparent;color:var(--ink);font:500 .9rem var(--f-body);min-height:40px;padding:6px 7px}[data-look="ios"] .seg.two{display:grid;grid-template-columns:1fr 1fr}[data-look="ios"] .seg.two button{min-width:0;text-wrap:balance}[data-look="ios"] .actions > .seg,[data-look="ios"] .stack > .actions > .btn{flex:1 1 auto}[data-look="ios"] .panel > header > .seg{flex:1 1 100%}   /* the choices share the whole line */
 [data-look="ios"] .chk input{flex:none}
 [data-look="ios"] .mvnote{border-left:0;border-radius:12px;margin:0;padding:10px 12px;font-size:var(--fs-text)}[data-look="ios"] .empty{border:0;border-radius:12px;background:var(--fill2)}
 [data-look="ios"] :is(p,li,small,.gate span,.lrow .n){text-wrap:pretty}   /* no word alone on the last line */
 [data-look="ios"] .panel[id]{scroll-margin-top:calc(60px + env(safe-area-inset-top,0px))}   /* a card opened by a button stops under the small bar, never behind it */
-[data-look="ios"] :is(.txt,.ios-tile,.gt,.kv,.lrow,.fold > summary,.fld > label) small:not(.src)::first-letter{text-transform:uppercase}   /* the small note under a name always starts with a capital */
+[data-look="ios"] :is(.txt,.ios-tile,.gt,.kv,.lrow,.fold > summary,.fld > label,.paymain) small:not(.src)::first-letter,[data-look="ios"] .rung .rw::first-letter{text-transform:uppercase}   /* the small note under a name always starts with a capital */
 [data-look="ios"] a:not(.ios-row,.btn){color:var(--accent);text-decoration:none}
+[data-look="ios"] .clegend:not([class*=fit]){gap:6px 0}[data-look="ios"] .clegend .v{padding-left:10px}[data-look="ios"] .clegend .p{min-width:3.1em;padding-left:8px}[data-look="ios"] .clegend .tot{margin-top:2px;padding-top:8px;border-top:.5px solid var(--rule)}
 [data-look="ios"] .clegend > span:has(> .sw){padding-left:20px;text-indent:-20px}[data-look="ios"] .efrow b{margin-left:auto}[data-look="ios"] .cats{gap:14px}[data-look="ios"] .catrow,[data-look="ios"] .prow{row-gap:6px}
 /* a form inside a card is part of it: no box in a box, a thin line before it */
 [data-look="ios"] .panel .formbox{border:0;border-radius:0;padding:0}[data-look="ios"] .panel > * + .formbox:not(.mt8),[data-look="ios"] .two > * + .formbox{border-top:.5px solid var(--rule);padding-top:var(--pad);margin-top:4px}
 
-[data-look="ios"] input[type=checkbox]{accent-color:var(--okf);width:22px;height:22px}
+[data-look="ios"] input[type=checkbox]{accent-color:var(--okf);width:22px;height:22px;margin:0;flex:none}
 
 /* a line that opens inside a card: the same look as the cards that open, never the browser's triangle */
 [data-look="ios"] details:not(.fold,.eline,.bfold) > summary:not(.ios-row){display:block;position:relative;padding:12px 24px 12px 0;list-style:none;font:600 var(--fs-text)/20px var(--f-body);color:var(--ink)}
@@ -579,7 +588,9 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] .panel > * + details:not(.eline){border-top:.5px solid var(--rule)}[data-look="ios"] .panel > details + details{margin-top:calc(-1 * var(--col))}
 [data-look="ios"] .panel > details[open]:not(.eline){padding-bottom:var(--col)}[data-look="ios"] .panel > details > :not(summary) + *{margin-top:var(--col)}
 [data-look="ios"] .panel > * + h3{margin-top:8px}
-[data-look="ios"] textarea{field-sizing:content}
+[data-look="ios"] textarea{field-sizing:content;resize:none}
+[data-look="ios"] body:not(.rorymode) select{appearance:none;-webkit-appearance:none;padding-right:36px;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%238E8E93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:14px}
+[data-look="ios"] body:not(.rorymode) :is(input[type=date],input[type=time],input[type=month]){appearance:none;-webkit-appearance:none;display:block;text-align:left}[data-look="ios"] ::-webkit-date-and-time-value{text-align:left;margin:0}
 /* large title and the small bar that appears when scrolling */
 .ios-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top,0px)) 0 var(--gap)}
 .ios-title h1{font:700 var(--fs-title)/44px var(--f-display);letter-spacing:.01em}
@@ -606,7 +617,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .iostabs .badge{position:absolute;top:-2px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--badf);color:#fff;font:600 .7rem/18px var(--f-body);padding:0 5px}
 /* Today */
 .ios-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.ios-tile{background:var(--sheet);border:0;border-radius:18px;padding:14px;text-align:left;display:grid;gap:4px;cursor:pointer;min-width:0;color:var(--ink)}
+.ios-tile{background:var(--sheet);border:0;border-radius:var(--r);padding:var(--pad);text-align:left;display:grid;align-content:start;gap:4px;cursor:pointer;min-width:0;color:var(--ink)}
 .ios-tile .t{display:flex;align-items:center;gap:6px;font:600 .82rem var(--f-body);color:var(--muted)}
 .ios-tile .t svg{width:16px;height:16px}
 .ios-tile > b{font:700 1.6rem/1.15 var(--f-display);font-variant-numeric:tabular-nums;letter-spacing:-.02em;overflow-wrap:anywhere}.ios-tile > b.lg{font-size:var(--fs-head);line-height:1.84rem}
@@ -623,6 +634,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .ios-row.long{align-items:start}.ios-row.long .dot{margin-top:5px}.ios-row.long .end{align-self:center}
 .ios-row .dot{width:10px;height:10px;border-radius:50%;background:var(--muted);margin:0 6px}
 .ios-row .dot.bad{background:var(--badf)} .ios-row .dot.warn{background:var(--warnf)} .ios-row .dot.ok{background:var(--okf)} .ios-row .dot.idle{background:#C7C7CC}
+[data-look="ios"] body:not(.rorymode) .ios-list:not(:has(.dot:not(.idle))) .ios-row:has(> .dot){--lead:calc(-1 * var(--col));grid-template-columns:minmax(0,1fr) auto}[data-look="ios"] body:not(.rorymode) .ios-list:not(:has(.dot:not(.idle))) .ios-row > .dot{display:none}   /* a list where every dot is grey says nothing with them: the text starts at the edge */
 .ios-row .txt{font-size:var(--fs-text);line-height:1.35}
 .ios-row .txt small{display:block;color:var(--muted);font-size:var(--fs-note);text-wrap:pretty}
 .ios-row .end{display:flex;align-items:center;gap:6px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -666,19 +678,21 @@ a.ios-row{text-decoration:none}
 .ios-chip svg{width:19px;height:19px}
 .ios-row .txt > b{font-weight:600;font-size:var(--fs-row)}
 .ios-list.folds > details > summary.ios-row{min-height:62px}
-.foldbody{display:flex;flex-direction:column;padding:0 var(--pad) var(--pad)}.foldbody > * + *{margin-top:var(--col)}.foldbody > .btn,.foldbody > .ios-more{align-self:start}.foldbody .panel{padding:0}.foldbody .panel > header h2{font-size:var(--fs-row)}
+.foldbody{display:flex;flex-direction:column;padding:0 var(--pad) var(--pad)}.foldbody > * + *{margin-top:var(--col)}.foldbody > .btn,.foldbody > .ios-more{align-self:start}.panel > details > summary.ios-row{--in:0px}.panel > details > .foldbody{padding-left:0;padding-right:0}   /* a fold inside a card uses the card's own edges */
+.foldbody .panel{padding:0}.foldbody .panel > header h2{font-size:var(--fs-row)}
 .foldbody p{font-size:var(--fs-text);line-height:1.45;text-wrap:pretty}.foldbody .txt > b{font-size:var(--fs-text)}
 /* rows inside an opened line: the same text column, and the numbers in one column with the line's own */
 .foldbody .ios-row{--lead:34px;--in:0px}.foldbody .ios-row .dot{margin-left:12px;margin-right:12px}.foldbody > .ios-row + *{margin-top:0}.foldbody div.ios-row{padding-right:20px}.foldbody .ios-more{margin-left:calc(34px + var(--col))}
 .ios-tile.hub{align-content:start;gap:3px}
 .ios-tile.hub .t{color:var(--ink);font-size:.95rem;gap:8px;margin-bottom:8px}.ios-tile.hub .ios-chip{width:30px;height:30px;border-radius:9px}
 .fold{background:var(--sheet);border-radius:16px;min-width:0}
-.fold > summary{display:flex;align-items:center;gap:10px;min-height:60px;padding:10px 14px 10px 16px;list-style:none}
+.fold > summary{display:flex;align-items:center;gap:10px;min-height:60px;padding:10px var(--pad);list-style:none}
 .fold > summary::-webkit-details-marker{display:none}
 .fold > summary .txt{flex:1;min-width:0}.fold > summary b{font-weight:600;font-size:1.02rem}.fold > summary small{display:block;color:var(--muted);font-weight:400}
 .fold > summary > svg{flex:none;width:14px;height:14px;color:var(--muted);opacity:.6}.fold[open] > summary > svg{transform:rotate(90deg)}
 .fold > .panel{padding-top:4px}.said{display:none!important}
-.stack > .fold + .fold{margin-top:calc(1px - var(--gap));border-top-left-radius:0;border-top-right-radius:0}
+.stack > .fold + .fold{margin-top:calc(-1 * var(--gap));border-top-left-radius:0;border-top-right-radius:0}
+.stack > .fold + .fold > summary{position:relative}.stack > .fold + .fold > summary::before{content:"";position:absolute;top:0;left:var(--pad);right:0;border-top:.5px solid var(--rule)}
 .stack > .fold:has(+ .fold){border-bottom-left-radius:0;border-bottom-right-radius:0}
 .ios-row.bare{--in:0px;--lead:calc(-1 * var(--col));grid-template-columns:minmax(0,1fr) auto;min-height:44px}.ios-row.bare + .ios-row.bare::before{right:0}.ios-row[aria-pressed="true"]{color:var(--accent);font-weight:600}.ios-row[aria-pressed="true"] .end svg{color:var(--accent);opacity:1}.ios-row[aria-pressed="false"] .end svg{visibility:hidden}   /* a row of choices inside a card */
 /* Week: the dates between the two arrows */
@@ -734,7 +748,7 @@ body.sheet-open{overflow:hidden}
   [data-look="ios"] table.cards td.c-empty{display:none}
   [data-look="ios"] table.cards td.c-wide{grid-column:1/-1}
   [data-look="ios"] table.cards td.c-act{grid-column:1/-1}
-  [data-look="ios"] table.cards td.c-act .btn{width:100%}[data-look="ios"] table.cards td.c-act:has(> .btn.small:only-child){grid-column:auto;align-self:end}[data-look="ios"] table.cards td.c-act > .btn.small:only-child{width:auto}
+  [data-look="ios"] table.cards td.c-act .btn{width:100%}[data-look="ios"] table.cards td.c-act:has(> .btn.small:only-child){align-self:end}[data-look="ios"] table.cards td.c-act > .btn.small:only-child{width:auto}
   [data-look="ios"] table.cards td:has(> .vsave){grid-column:1/-1}
   [data-look="ios"] table.cards.trio tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;column-gap:10px}   /* two dates and a number: one line */
   [data-look="ios"] table.cards tfoot,[data-look="ios"] table.cards tfoot tr{display:block}
@@ -785,7 +799,7 @@ ul.cmpwhy{list-style:none;padding-left:0}
   [data-look="ios"] .lrow{padding-left:0;padding-right:0}
   .lrow .d{grid-area:d;font-size:.78rem}
   .lrow .d:empty{display:none}
-  .lrow > small{grid-area:3/1/auto/-1;color:var(--muted)}.lrow.lwide > small{grid-row:4}.lrow.nrow:not(.lwide){grid-template-columns:minmax(0,1fr) auto}
+  .lrow > small{grid-area:3/1/auto/-1;color:var(--muted);font-size:var(--fs-note)}.lrow.lwide > small{grid-row:4}.lrow.nrow:not(.lwide){grid-template-columns:minmax(0,1fr) auto}
   .lrow .n{grid-area:n}
   .lrow .a{grid-area:a;overflow-wrap:anywhere}
   .lrow .a .btn{margin-top:4px}
@@ -822,11 +836,17 @@ ul.cmpwhy{list-style:none;padding-left:0}
 [data-look="ios"] .realamt input:not([type=checkbox]){width:104px;min-height:40px;text-align:right}
 /* what went to the card this week: the usual amounts on one line, another amount under them */
 [data-look="ios"] .cardpay{gap:8px}[data-look="ios"] .cardpay > .mut{flex:1 1 100%}[data-look="ios"] .cardpay .btn[data-v]:not([data-v=""]){flex:1 1 20%}[data-look="ios"] .cardpay input{flex:1 1 40%;width:0}[data-look="ios"] .cardpay .btn{min-height:44px;border-radius:12px;font-size:var(--fs-text)}[data-look="ios"] .cardpay .btn.on{background:var(--accent);color:#fff}
-[data-look="ios"] .acc{font-size:.68rem}
 /* Plan → Ready: kit rows with their buttons under the name */
 .lrow.prow{grid-template-areas:"d d" "n a" "b b"}.lrow.toget .d{display:none}
 .lrow .pbtns{grid-area:b;display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:flex-start}
 .lrow.prow.done .n b{color:var(--muted)}
+/* one scale of letters on Thiago's screens: 16 for a name and its amount, 15 for text, 13 for notes and labels (Rory's report and its preview keep theirs) */
+[data-look="ios"] body:not(.rorymode) main :is(.kv,.eline > summary,.lrow,table.cards,.clegend,.catrow,.prow,.efrow,.panel > p,.formbox > p,.verdict > p,.person > ul,.chk,ul.plain,.ios-tile .t):not(.preview *){font-size:var(--fs-text)}
+[data-look="ios"] body:not(.rorymode) main :is(.lrow .a,.lrow .n,.ios-row .txt > b,.fh > b):not(.preview *,.lwide .a,.prow .n){font-size:var(--fs-row)}
+[data-look="ios"] body:not(.rorymode) main :is(small,.fld > label:not(.chk),.fld > .label,.label,.lrow .d,.rw,.cycleg,.ckey,.pkey,.srcs,.czlab):not(.preview *,.hn > *){font-size:var(--fs-note)}
+[data-look="ios"] body:not(.rorymode) main h3:not(.preview *,.verdict *){font-size:1.0625rem}[data-look="ios"] body:not(.rorymode) main .uscale:not(.preview *){font-size:var(--fs-tag)}
+[data-look="ios"] body:not(.rorymode) main :is(.fs90,.fs92):not(.preview *){font-size:var(--fs-text)!important}[data-look="ios"] body:not(.rorymode) main :is(.fs85,.fs88):not(.preview *){font-size:var(--fs-note)!important}[data-look="ios"] body:not(.rorymode) .lrow.tot b:not(.preview *){font-weight:600}
+[data-look="ios"] body:not(.rorymode) .fold > .panel > header + :is(.ios-list,.ledger){margin-top:-8px}[data-look="ios"] table.cards td:has(> .vsave){margin-top:6px}
 /* ==== variants and one-setting helpers: they come last, so they win ==== */
 /* small variants of components (the screens used to write them as style="…") */
 .banner.bad{border-color:var(--bad);background:var(--bad-t)}
@@ -934,7 +954,7 @@ function weekStartOf(d){ const ws = num(S.settings.weekStart ?? 1); const diff =
 function weekLabel(ws){ const we = addDays(ws, 6); return ws.getMonth() === we.getMonth() ? `${ws.getDate()}–${we.getDate()} ${new Intl.DateTimeFormat('en-IE',{month:'short',year:'numeric'}).format(we)}` : `${dshort(ws)} – ${dlong(we)}`; }
 /* ---------- vocabulary ---------- */
 const ACC = {
-  bills:  {label:'Bills Pocket (in the Joint account)', short:'Bills Pocket', c:'bills'},
+  bills:  {label:'Bills Pocket (Joint account)', short:'Bills Pocket', c:'bills'},
   joint:  {label:'Joint account (day to day)', short:'Joint', c:'joint'},
   aib:    {label:'AIB savings', short:'AIB savings', c:'pocket'},
   thiago: {label:"Thiago's personal account", short:'Thiago', c:'personal'},
@@ -1024,14 +1044,14 @@ function field(form, key, label, opts = {}){   // one labelled control bound to 
 }
 const formEnd = (show, act, label, attrs = '') => `${errLine(show)}<div class="actions"><button class="btn strong" data-act="${act}"${attrs}>${label}</button></div>`;   // a small form's last line: its error, then its save button
 const errLine = (show = true) => S.err && show ? `<p class="err">${esc(S.err)}</p>` : '';   // the last error, under the form it belongs to
-const noteRow = (name, value, note) => `<div class="lrow nrow"><span class="n">${name}</span><span class="a">${value}</span>${note ? `<small>${note}</small>` : ''}</div>`;   // a name and its number on one line, and a longer note with the whole width under them
+const noteRow = (name, value, note, day) => `<div class="lrow nrow">${day ? `<span class="d">${day}</span>` : ''}<span class="n">${name}</span><span class="a">${value}</span>${note ? `<small>${note}</small>` : ''}</div>`;   // a name and its number on one line, and a longer note with the whole width under them
 function pickList(key, label, act, rows){   // bills to choose from, any number of them: one line each with its monthly amount, folded until it's needed. rows: [id, name, a month, chosen]
   const on = rows.filter(r => r[3]);
   return `<details data-fold="${key}"${(S.eOpen || {})[key] ?? on.length > 0 ? ' open' : ''}><summary>${label}${on.length ? ` <span class="mut fw4">· ${esc(on.map(r => r[1]).join(', '))}</span>` : ''}</summary><div class="ios-list">${rows.map(([id, n, m, sel]) => `<button type="button" class="ios-row bare" data-act="${act}" data-k="${esc(id)}" aria-pressed="${!!sel}"><span class="txt">${esc(n)}</span><span class="end">${money(m).replace('.00', '')}${ico('check')}</span></button>`).join('')}</div></details>`;
 }
 function seg(form, key, choices){
   const v = (S.f[form] || {})[key] ?? '';
-  return `<div class="seg" role="group">${choices.map(([val, txt]) => `<button type="button" data-act="seg" data-form="${form}" data-key="${key}" data-val="${esc(val)}" aria-pressed="${String(v) === String(val)}">${esc(txt)}</button>`).join('')}</div>`;
+  return `<div class="seg${choices.length % 2 === 0 && choices.reduce((n, c) => n + String(c[1]).length, 0) > 30 ? ' two' : ''}" role="group">${choices.map(([val, txt]) => `<button type="button" data-act="seg" data-form="${form}" data-key="${key}" data-val="${esc(val)}" aria-pressed="${String(v) === String(val)}">${esc(txt)}</button>`).join('')}</div>`;
 }
 /* ---------- a small picture of one line over time, and how fast it goes ---------- */
 function slopePerWeek(pts){
@@ -1547,7 +1567,7 @@ function vaultsPanel(){
       <td class="mw150">${vs.known ? `<span class="num">${money(vs.est)}</span> <small class="mut">of ${money(b.amount)}</small><div class="vbar" role="img" aria-label="${Math.round(vs.pct * 100)}% saved"><i style="width:${(vs.pct * 100).toFixed(1)}%"></i>${vs.target != null ? `<s style="left:${(Math.min(1, vs.target / num(b.amount)) * 100).toFixed(1)}%" title="Where it should be by now"></s>` : ''}</div>` : '<small class="mut">Not entered yet</small>'}</td>
       <td class="r num">${money(vs.weekly)}${vs.behind ? '<br><span class="chip warn">Catch-up</span>' : ''}</td>
       <td>${S.canWrite ? `<div class="vsave"><input id="f_vs_${esc(b.id)}" data-f="vs.${esc(b.id)}" inputmode="decimal" placeholder="€" value="${esc((S.f.vs || {})[b.id] ?? '')}" aria-label="Amount now in the ${esc(b.name)} Vault"><button class="btn small" data-act="vaultSaved" data-id="${esc(b.id)}">Save</button></div>` : ''}</td></tr>`).join('')}</tbody></table></div>
-    <p class="mut fs85">"Saved" counts only what you confirmed: the last balance you entered, plus every weekly transfer marked ✓ Done since (at the real amount). The black mark shows where it should be by now. Once a month, check the real balance in Revolut and enter it here.</p></section>` : '';
+    <p class="mut fs85">“Saved” counts only what you confirmed: the last balance you entered, plus every weekly transfer marked ✓ Done since (at the real amount). The black mark shows where it should be by now. Once a month, check the real balance in Revolut and enter it here.</p></section>` : '';
 }
 function vBills(){
   const groups = ['bills', 'joint', 'card', 'nubank', 'rory', 'thiago'];
@@ -1610,7 +1630,7 @@ function billForm(){
       ${other ? field('bill', 'freq', 'How often', {select: [['quarterly','Every 3 months'],['weekly','Weekly'],['ndays','Every N days']]}) : ''}
       ${fq === 'ndays' ? field('bill', 'everyDays', 'Every how many days', {money:true, ph:'5'}) : ''}
       ${isM ? field('bill', 'dueDay', 'Day of the month', {money:true, ph:'1'}) : field('bill', 'anchor', isI ? 'First payment date' : fq === 'annual' ? 'Next date it is charged' : fq === 'weekly' || fq === 'ndays' ? 'A date it was or will be charged' : 'Next date it is charged', {type:'date'})}
-      ${field('bill', 'account', 'Paid from', {select: [['bills','Bills Pocket (in the Joint account)'],['joint','Joint account (day to day)'],['card','Charged to the AIB credit card'],['rory',"Rory's personal account"],['thiago',"Thiago's personal account"],['nubank','Nubank (Brazil), sent via Wise']]})}
+      ${field('bill', 'account', 'Paid from', {select: [['bills','Bills Pocket (Joint account)'],['joint','Joint account (day to day)'],['card','Charged to the AIB credit card'],['rory',"Rory's personal account"],['thiago',"Thiago's personal account"],['nubank','Nubank (Brazil), sent via Wise']]})}
       ${billChangeBox(b, isM)}
       ${field('bill', 'charge', 'When it’s charged', {select: [['', 'Not sure yet: the app learns it'], ...Object.entries(CHARGE)], hint: 'A card is charged any day; a direct debit waits for a working day. The app learns it in Pay.'})}
       ${b.account === 'nubank' ? field('bill', 'brlAmount', 'Amount in reais (R$)', {money:true, ph:'900', hint:'What the bill costs in Brazil'}) : ''}
@@ -1947,7 +1967,7 @@ function vCycle(){
   const onStmt = cycleCharges(prev, cur);
   const cs = cardState();
   return `<section class="panel"><header><h2>Billing cycle</h2><span class="mut fs85">Payment due on the ${ordinal(cc.due)} · statement ${cc.estimated ? 'day estimated' : `on the ${ordinal(cc.sd)}`}</span></header>
-    ${cc.estimated ? '<div class="banner">The statement day is an <b>estimate</b> (about 25 days before the due date). Find "Statement date" on your AIB statement and add it in Settings for exact dates.</div>' : ''}
+    ${cc.estimated ? '<div class="banner">The statement day is an <b>estimate</b> (about 25 days before the due date). Find “Statement date” on your AIB statement and add it in Settings for exact dates.</div>' : ''}
     ${cs && cs.bal > 0 ? `<div class="banner bad"><b>While the card owes ${money(cs.bal)}, there is no good day to buy on it.</b> AIB’s interest-free days only apply when the full balance is paid on time every month. Until then, timing doesn’t make a purchase free, and rule 3 still stands: wants never go on the card. Use this to know when payments are due, and for real needs only.</div>` : '<p class="tip">The card is clear. Pay the full statement balance by the due date every month and purchases cost no interest. Buying the day after the statement date gives the longest time to pay.</p>'}
     <div class="cyc" role="img" aria-label="Current cycle: statement ${dlong(cur.S)}, payment due ${dlong(cur.D)}">
       <div class="cyctrack"><i class="seg l0" style="width:${pos(cur.S)}"></i>
@@ -2862,7 +2882,7 @@ function reviewLine(icon){
 /* ==== the month: income promised to bills, month by month, what if ==== */
 /* ---------- budget commitments ---------- */
 const SAVE_BG = 'var(--pocket)';
-const BUD = [['bills', 'Bills', 'var(--s1)'], ['reserve', 'Reserve for bills not listed yet', 'var(--bills)'], ['extra', 'More to the Bills Pocket and the Vault than the bills’ average', 'color-mix(in srgb,var(--s1) 45%,var(--s2))'], ['vaults', 'Vaults (yearly and 2-monthly bills)', 'var(--s2)'], ...ESS_BUD.map(([k, , l, col]) => [k, l, col]), ['debts', 'Loans and Klarna', 'var(--s4)'], ['card', 'Credit card payment', 'var(--s5)'], ['personal', 'Kept by each of us', 'var(--s6)']];
+const BUD = [['bills', 'Bills', 'var(--s1)'], ['reserve', 'Reserve for bills not listed yet', 'var(--bills)'], ['extra', 'Above the average', 'color-mix(in srgb,var(--s1) 45%,var(--s2))'], ['vaults', 'Put in the Vault', 'var(--s2)'], ...ESS_BUD.map(([k, , l, col]) => [k, l, col]), ['debts', 'Loans and Klarna', 'var(--s4)'], ['card', 'Credit card payment', 'var(--s5)'], ['personal', 'Kept by each of us', 'var(--s6)']];
 const monthStart = d => new Date(d.getFullYear(), d.getMonth(), 1);
 const monthEnd = d => new Date(d.getFullYear(), d.getMonth() + 1, 0);
 const instMonthly = (amt, every) => every === 'week' ? amt * 52 / 12 : every === '2w' ? amt * 26 / 12 : amt;
@@ -2912,7 +2932,7 @@ function commitReal(m0){   // what really happened in a month so far, in commitA
   const committed = g.bills + g.vaults - g.back + essSum(g) + g.debts + g.card;
   return {a, z, income, got, g, committed, free: income - committed - g.personal - g.saving - g.other, pct: income > 0 ? committed / income : null};
 }
-const pctTxt = p => p == null ? '—' : `${Math.round(p * 100)}%`;
+const pctTxt = p => p == null ? '—' : `${Math.round(p * 100)}%`.replace('-', '−');
 const COMMIT_OK = .65, COMMIT_TIGHT = .8;   // the safe limits: up to 65% of income promised is comfortable, 65–80% is tight, over 80% leaves no room for surprises
 const commitState = p => p == null ? 'idle' : p > COMMIT_TIGHT ? 'bad' : p > COMMIT_OK ? 'warn' : 'ok';
 function commitZones(c, tot){   // under the projected bar, on the same scale: where comfortable ends (65%) and where there's no room (80%), and where we are
@@ -2925,11 +2945,11 @@ function commitBar(c, real){   // the month as one bar: the projection (commitAt
   const segs = BUD.map(([k, l, col]) => [k, l, col, c.g[k]]).filter(x => x[3] > 0), per = real ? 'so far' : 'a month';
   if (c.g.whatif > 0) segs.push(['whatif', 'What if (new payment)', 'var(--ink)', c.g.whatif]);
   if (c.g.other > 0) segs.push(['other', 'Other purchases', 'var(--personal)', c.g.other]);
-  if (c.g.saving > 0) segs.push(['saving', 'Emergency fund (saving)', SAVE_BG, c.g.saving]);
+  if (c.g.saving > 0) segs.push(['saving', 'Emergency fund', SAVE_BG, c.g.saving]);
   const tot = Math.max(c.income, segs.reduce((a, x) => a + x[3], 0)), left = real ? (c.free < 0 ? 'More than the month’s income' : 'Not spent yet') : essentialsKnown() ? (c.free < 0 ? 'Short' : 'Free') : 'Left, before the shop, cigarettes and drinks';
   return `<div class="cbar" role="img" aria-label="${pctTxt(c.pct)} of income ${real ? 'already gone to what’s committed' : 'committed'}">${segs.map(([k, l, col, v]) => `<i style="width:${(v / tot * 100).toFixed(2)}%;background:${col}" title="${esc(l)}: ${esc(money(v))} ${per}"></i>`).join('')}${c.free > 0 ? `<i class="free" style="width:${(c.free / tot * 100).toFixed(2)}%" title="${left}: ${esc(money(c.free))} ${per}"></i>` : ''}</div>${real ? '' : commitZones(c, tot)}
     <div class="clegend">${segs.map(([k, l, col, v]) => `<span><i class="sw" style="--c:${col}"></i>${esc(l)}</span><span class="v">${money(v)}</span><span class="p">${pctTxt(v / c.income)}</span>`).join('')}
-      ${c.g.back > .005 ? `<span><i class="sw" style="--c:var(--rule2)"></i>Taken back out of the Vault by hand (rule 2)</span><span class="v">−${money(c.g.back)}</span><span class="p">${pctTxt(-c.g.back / c.income)}</span>` : ''}
+      ${c.g.back > .005 ? `<span><i class="sw" style="--c:var(--rule2)"></i>Taken out of the Vault (rule 2)</span><span class="v">−${money(c.g.back)}</span><span class="p">${pctTxt(-c.g.back / c.income)}</span>` : ''}
       <span><i class="sw free"></i><b>${left}</b></span><span class="v"><b>${money(c.free)}</b></span><span class="p">${pctTxt(c.free / c.income)}</span>
       <span class="tot">Income</span><span class="v tot">${money(c.income)}</span><span class="p tot">100%</span></div>`;
 }
@@ -2971,7 +2991,7 @@ function whatIfOpt(){
   return {extra, remove: Object.keys(S.f.wiRm || {}).filter(k => S.f.wiRm[k]), start: mStart};
 }
 function budgetNow(now, stt, R){
-  return `<section class="panel"><header><h2>This month</h2><span class="mut fs85">Income: Thiago ${money(incWeekly('thiago') * 52 / 12)} + Rory ${money(incWeekly('rory') * 52 / 12)} a month</span></header>
+  return `<section class="panel"><header><h2>This month</h2><span class="mut fs85">Income: Thiago ${money(incWeekly('thiago') * 52 / 12)} + Rory ${money(incWeekly('rory') * 52 / 12)}</span></header>
     <div class="bighead"><b>${pctTxt(now.pct)}</b><span>of our income is committed ${sigChip(stt)}</span><span class="mut">Free: <b class="mono">${money(now.free)}</b> a month · ${money(now.free * 12 / 52)} a week</span></div>
     <h3>Projected, the whole month</h3>${commitBar(now)}
     <h3>Real so far · ${dshort(R.a)}–${dshort(R.z)}</h3><p class="mut fs85">Our whole pay so far: <b class="mono">${money(R.got)}</b> of ${money(R.income)} · pays ticked, with what each of us keeps</p>${commitBar(R, true)}
@@ -2981,7 +3001,7 @@ function budgetNow(now, stt, R){
 function budgetNext(base, now, fr){
   return `<section class="panel"><header><h2>The next 24 months</h2><span class="mut fs85">What’s promised, month by month</span></header>
     <div class="chartwrap">${commitTimeline(base)}</div>
-    <div class="clegend fit200">${BUD.map(([k, l, col]) => `<span><i class="sw" style="--c:${col}"></i>${esc(l)}</span>`).join('')}${now.g.saving > 0 ? `<span><i class="sw" style="--c:${SAVE_BG}"></i>Emergency fund (saving)</span>` : ''}<span><i class="sw free"></i>Free</span></div>
+    <div class="clegend fit200">${BUD.map(([k, l, col]) => `<span><i class="sw" style="--c:${col}"></i>${esc(l)}</span>`).join('')}${now.g.saving > 0 ? `<span><i class="sw" style="--c:${SAVE_BG}"></i>Emergency fund</span>` : ''}<span><i class="sw free"></i>Free</span></div>
     <h3 class="mt6">When commitments end</h3>
     ${fr.length ? `<div class="ledger">${fr.map(e => `<div class="lrow"><span class="d">${esc(fMY.format(e.d))}</span><span class="n">${esc(e.name)} <small>last payment ${dlong(e.d)}</small></span><span class="a">+${money(e.amt)}/mo</span></div>`).join('')}</div><p class="mut fs85">From then on, that money is free each month, unless you decide to put it towards something else.</p>` : '<p class="mut">Nothing is due to end in the next three years.</p>'}</section>`;
 }
@@ -3560,12 +3580,13 @@ function payHow(it){
 function payRow(it){
   const open = S.payOpen === it.key;
   const auto = ['card', 'step', 'stmt'].includes(it.kind) || (it.kind === 'bill' && autoBill(it.b));
-  const when = !it.late ? 'today' : auto ? `since ${fWD.format(it.on)} ${dshort(it.on)}` : `<span class="neg">late · ${fWD.format(it.on)} ${dshort(it.on)}</span>`;
-  if (it.kind === 'step' || it.kind === 'move' || it.kind === 'stmt') return `<div class="payrow${open ? ' open' : ''}"><div class="paymain"><div><b>${esc(it.kind === 'step' ? shortRoute(it.x.from, it.x.to) : it.kind === 'move' ? shortRoute(it.m.from, it.m.to) : it.name)}</b><small>${esc(it.kind === 'step' ? `${it.x.when}. ${it.x.id === 'rory' || it.x.id === 'thiago' ? 'Weekly transfer.' : 'Weekly transfer from the Joint account.'}` : it.kind === 'move' ? `${it.m.b.name} is due ${fWD.format(it.m.due)} ${dshort(it.m.due)}. ${it.m.toCard ? 'Send the Vault money to AIB savings and pay it off the card.' : 'Move it today, so the direct debit finds the money.'}` : (M => `Due today. We pay ${money(M.due)} (10% of the statement, or the minimum of ${money(M.min)} if more${M.real ? '' : '; an estimate'}); paid since the statement of ${dshort(it.c.S)}: ${money(it.paid)}${it.paid >= M.due - .005 ? ' ✓' : `, ${money(M.due - it.paid)} still to pay`}. Check it in the AIB app.`)(cardMinFor(it.c)))}</small></div><div class="payr"><span class="mono">${it.amount != null ? money(it.amount) : ''}</span><small>${it.kind === 'stmt' && !it.late ? 'due today' : when}</small></div></div>
+  const when = !it.late ? '' : auto ? `since ${fWD.format(it.on)} ${dshort(it.on)}` : `<span class="neg">late · ${fWD.format(it.on)} ${dshort(it.on)}</span>`;
+  const head = (name, amt, note) => `<div class="paymain"><b>${esc(name)}</b><span class="mono">${amt}</span><small>${when ? `${when} · ` : ''}${esc(note)}</small></div>`;   // its name and amount, and the note with the whole width under them
+  if (it.kind === 'step' || it.kind === 'move' || it.kind === 'stmt') return `<div class="payrow${open ? ' open' : ''}">${head(it.kind === 'step' ? shortRoute(it.x.from, it.x.to) : it.kind === 'move' ? shortRoute(it.m.from, it.m.to) : it.name, it.amount != null ? money(it.amount) : '', it.kind === 'step' ? `${it.x.when.replace(/\.\)$/, ')')}. ${it.x.id === 'rory' || it.x.id === 'thiago' ? 'Weekly transfer.' : 'Weekly transfer from the Joint account.'}` : it.kind === 'move' ? `${it.m.b.name} is due ${fWD.format(it.m.due)} ${dshort(it.m.due)}. ${it.m.toCard ? 'Send the Vault money to AIB savings and pay it off the card.' : 'Move it today, so the direct debit finds the money.'}` : (M => `${it.late ? '' : 'Due today. '}We pay ${money(M.due)} (10% of the statement, or the minimum of ${money(M.min)} if more${M.real ? '' : '; an estimate'}); paid since the statement of ${dshort(it.c.S)}: ${money(it.paid)}${it.paid >= M.due - .005 ? ' ✓' : `, ${money(M.due - it.paid)} still to pay`}. Check it in the AIB app.`)(cardMinFor(it.c)))}
     ${S.canWrite ? confirmActs(it) : ''}${open && it.kind === 'step' ? `<div class="payform">${stepForm(iso(it.ws), it.x)}</div>` : ''}</div>`;
-  if (it.kind === 'card') return `<div class="payrow"><div class="paymain"><div><b>AIB credit card</b><small>This week’s payment from AIB savings. Pay what you can.</small></div><div class="payr"><span class="mono">${money(it.amount)}</span><small>${when}</small></div></div>${S.canWrite ? `<div class="payform">${cardPayStep(iso(it.ws))}</div>` : ''}</div>`;
+  if (it.kind === 'card') return `<div class="payrow">${head('AIB credit card', money(it.amount), 'This week’s payment from AIB savings. Pay what you can.')}${S.canWrite ? `<div class="payform">${cardPayStep(iso(it.ws))}</div>` : ''}</div>`;
   const b = it.b, quick = !b.variable && b.account !== 'nubank';
-  return `<div class="payrow${open ? ' open' : ''}"><div class="paymain"><div><b>${esc(b.name)}</b><small>${esc(payHow(it))}</small></div><div class="payr"><span class="mono">${b.variable ? '≈ ' : ''}${money(it.amount)}</span><small>${when}</small></div></div>
+  return `<div class="payrow${open ? ' open' : ''}">${head(b.name, `${b.variable ? '≈ ' : ''}${money(it.amount)}`, payHow(it))}
     ${S.canWrite ? `<div class="actions payacts">${quick ? payQuick(it) : ''}<button class="btn" data-act="payOpen" data-k="${esc(it.key)}">${open ? 'Close' : quick ? 'The amount was different' : b.account === 'nubank' ? 'Log the Wise transfer' : 'Enter the amount on the bill'}</button></div>` : ''}
     ${open ? `<div class="payform">${payForm(it)}</div>` : ''}</div>`;
 }
@@ -4616,7 +4637,7 @@ function woPause(P){   // a top-up that would leave less than the shop, cigarett
 function woCoverPanel(P){
   const C = woCover(), X = woPause(P), first = C.rows.slice(0, 6), rest = C.rows.slice(6), A = C.T ? dueAdvice() : null;
   const good = A ? (A.list.some(x => x.fixes) ? A.list.filter(x => x.fixes).slice(0, 2) : A.list.slice(0, 1)) : [];   // the due date worth moving, so the top-up isn't needed again (it was in Budget until 21 Dec 2026)
-  const row = r => `<div class="lrow"><span class="d">by ${dshort(r.by)}</span><span class="n">${esc(r.name)} <small>due ${dshort(r.due)} · ${r.from} · ${r.prio}\u00a0${PRIO[r.prio]}${r.top ? ' · with the top-up' : ''}</small></span><span class="a">${r.ok ? `${money(r.amt)} ✓` : `<b class="neg">${money(r.short)} short</b>`}</span></div>`;
+  const row = r => noteRow(esc(r.name), r.ok ? `${money(r.amt)} ✓` : `<b class="neg">${money(r.short)} short</b>`, `Due ${dshort(r.due)} · ${r.from} · ${r.prio}\u00a0${PRIO[r.prio]}${r.top ? ' · with the top-up' : ''}`, `By ${dshort(r.by)}`);
   return `<section class="panel"><header><h2>Every bill covered</h2>${C.short.length ? `<span class="chip bad">${C.short.length} short</span>` : '<span class="chip ok">✓ All</span>'}</header>
     <p class="mut fs90">Each bill’s money is complete the day before it’s due (a Vault’s, the day it leaves), for the next ${WO_COVER_WEEKS} weeks. The bills come first; what’s left is the money to live on.${C.T ? ` It counts on putting ${money(C.T.amt)} in the Bills Pocket by ${dshort(C.T.by)}.` : ''}</p>
     ${good.map(x => `<p class="mut fs90"><b>For good:</b> ask to move ${esc(x.b.name)} from the ${ordinal(num(x.b.dueDay))} to the <b>${ordinal(x.day)}</b>. ${x.fixes ? 'Then every bill finds its money without a top-up.' : `Then the lowest point is ${money(x.min)}.`}</p>`).join('')}
@@ -6101,7 +6122,7 @@ function balanceSheet(c = lastCheck()){   // liveCheck(): right now, on Thiago's
     {n: 'Joint account', v: num(c.joint), why: 'day to day'},
     {n: 'Bills Pocket', v: num(c.bills), why: 'already promised to direct debits', promised: true},
     {n: 'Bill Vaults', v: num(c.vaults), why: 'already promised to bills that are coming', promised: true},
-    {n: PL().efWhere ? `Emergency fund (${PL().efWhere})` : 'Emergency fund', v: num(c.ef), why: `real emergencies only${efAer() > 0 ? `, earns ${efAer()}% AER` : ''}`, safety: true},
+    {n: 'Emergency fund', v: num(c.ef), why: `${PL().efWhere ? `${PL().efWhere} · ` : ''}real emergencies only${efAer() > 0 ? `, earns ${efAer()}% AER` : ''}`, safety: true},
     {n: 'AIB savings', v: num(c.aib), why: 'for the card payment', promised: true},
     {n: 'Cash at home', v: cashHomeAt(di), why: 'part of the emergency fund, real emergencies only', safety: true}
   ].filter(x => x.v || x.n === 'Joint account');
@@ -6164,7 +6185,7 @@ function resultColsSVG(list, C){ // monthly result, above or below zero
 }
 function sixResults(){ const t = today(); return fromFirst(Array.from({length: 6}, (_, i) => { const m = new Date(t.getFullYear(), t.getMonth() - 5 + i, 1), r = monthResult(m); return {a: m, v: r && !r.partial ? monthEnding(r) : null, proj: !!(r && r.isCur && r.proj != null), r}; }), x => x.v != null); }
 function ledgerList(list, total, label){
-  return `<div class="ledger">${list.map(x => `<div class="lrow"><span class="d"></span><span class="n">${esc(x.n)} <small>${esc(x.why || '')}</small></span><span class="a">${money(x.v)}</span></div>`).join('')}<div class="lrow tot"><span class="d"></span><span class="n"><b>${label}</b></span><span class="a"><b>${money(total)}</b></span></div></div>`;
+  return `<div class="ledger">${list.map(x => noteRow(esc(x.n), money(x.v), esc(x.why || ''))).join('')}<div class="lrow tot"><span class="d"></span><span class="n"><b>${label}</b></span><span class="a"><b>${money(total)}</b></span></div></div>`;
 }
 function balanceBars(B, C){
   B = {...B, totOwn: B.ownS, totOwe: B.oweS};
@@ -6545,7 +6566,7 @@ function advWeek(md, AD){   // this week's money: tighten, steady or grow, what'
     ${AD.hasBudgets && AD.fl.free <= 0 ? `<div class="banner">The shop, cigarettes and drinks need ${money(AD.fl.needJoint)} a week, but only ${money(AD.fl.jointDay)} stays in the Joint account after the transfers: ${money(-AD.fl.free)} short every week. Nothing goes to the emergency fund on Sunday: what’s left stays for next week’s shop. The gap has to close before anything else, or it ends up on the card.</div>` : ''}
     <p class="mut fs88">The shop, cigarettes and drinks come first: they’re already taken out before anything is called free. Sunday’s amount is only what is really left in the Joint account by then. If nothing is left, nothing goes, and that’s fine.</p>
     ${AD.sweep >= 1 && AD.sweepTo === 'card' ? `<p class="mut fs88">Log it in Money → Transfers (Joint → AIB card): the card balance, the €0 date and the report follow. About ${Math.max(1, Math.round(AD.sweep / Math.max(1, num(st().cardWeekly)) * 7))} days less of card debt.</p>` : AD.sweep >= 1 && AD.sweepTo === 'ef' ? '<p class="mut fs88">Log it in Money → Transfers (Joint → Emergency fund).</p>' : ''}
-    ${AD.ready.length ? `<h3>Money that has to be ready</h3><div class="ledger">${AD.ready.map(r => `<div class="lrow"><span class="d">${fWD.format(r.d)} ${dshort(r.d)}</span><span class="n">${r.ok ? '✓' : '<b class="neg">✕</b>'} ${esc(r.name)} <small>${esc(r.where)}: ${money(r.before)} there before it</small></span><span class="a">${money(r.amt)}</span></div>`).join('')}</div>` : ''}
+    ${AD.ready.length ? `<h3>Money that has to be ready</h3><div class="ledger">${AD.ready.map(r => noteRow(`${r.ok ? '✓' : '<b class="neg">✕</b>'} ${esc(r.name)}`, money(r.amt), `${esc(r.where)}: ${money(r.before)} there before it`, `${fWD.format(r.d)} ${dshort(r.d)}`)).join('')}</div>` : ''}
 </section>`;
 }
 /* ==== Rory's weekly report: its numbers, its charts, page 1, every detail, the PDF ==== */
@@ -6609,7 +6630,7 @@ function lineChartSVG(past, future, C, opts = {}){
     ${past.length > 1 ? `<path d="${path(past)}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
     ${fut.length > 1 ? `<path d="${path(fut)}" fill="none" stroke="${col}" stroke-width="2.5" stroke-opacity=".7" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
     ${past.map(p => `<circle cx="${x(p.d).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${p === now ? 6 : 3.5}" fill="${col}" stroke="${C.surface}" stroke-width="2"><title>${esc(dlong(p.d))}: ${esc(money(p.v))}</title></circle>`).join('')}
-    ${monoText((x(now.d) + 9).toFixed(1), (y(now.v) - 9).toFixed(1), `${esc(shortMoney(now.v))} now`, C.ink, {fs: 13, bold: true})}
+    ${monoText((x(now.d) + 9).toFixed(1), (y(now.v) + (now.v < 0 ? 17 : -9)).toFixed(1), `${esc(shortMoney(now.v))} now`, C.ink, {fs: 13, bold: true})}
     ${end ? `<circle cx="${x(end.d).toFixed(1)}" cy="${y(end.v).toFixed(1)}" r="6" fill="${C.surface}" stroke="${col}" stroke-width="2.5"/><text x="${(x(end.d) + 10).toFixed(1)}" y="${(y(end.v) - 6).toFixed(1)}" font-size="12" font-weight="600" fill="${C.ink}" font-family="IBM Plex Sans, sans-serif">${esc(opts.endLabel || shortMoney(end.v))}</text>${monoText((x(end.d) + 10).toFixed(1), (y(end.v) + 9).toFixed(1), esc(fMYL.format(end.d)), C.muted)}` : ''}
     ${x(now.d) - L > 70 ? monoText(L, H - 8, esc(dshort(t0)), C.muted) : ''}
     ${future.length ? monoText(x(now.d).toFixed(1), H - 8, 'today', C.muted, {anchor: x(now.d) - L > 70 ? 'middle' : 'start'}) : ''}
@@ -7270,16 +7291,16 @@ function vWeek(){
 const SETF = [
   ['incomeThiago', 'Thiago’s income per week (€)', 'Illness benefit'],
   ['incomeRory', 'Rory’s income per week (€)', 'Salary after tax'],
-  ['keepThiago', 'Thiago keeps per week (€)', 'Stays in his personal account'],
-  ['keepRory', 'Rory keeps per week (€)', 'Pension, LeapCard, his own room'],
+  ['keepThiago', 'Thiago keeps per week (€)', 'Stays in his personal account', '0'],
+  ['keepRory', 'Rory keeps per week (€)', 'Pension, LeapCard, his own room', '0'],
   ['transferBills', 'Weekly transfer to the Bills Pocket (€)', 'From the Joint account; Vaults are worked out from the bills'],
   ['cardWeekly', 'Weekly transfer to AIB savings (€)', 'From the Joint account; pays the AIB credit card'],
   ['cardLimit', 'AIB credit card limit (€)', ''],
   ['cardDueDay', 'AIB card payment due day', 'Day of the month, e.g. 29'],
-  ['cardStatementDay', 'AIB card statement day', 'Printed on the statement as "Statement date"'],
+  ['cardStatementDay', 'AIB card statement day', 'Printed on the statement as “Statement date”'],
   ['cardApr', 'AIB credit card APR (%)', 'Used until the first statement’s interest is typed, and as the upper limit'],
-  ['ruleThreshold', 'Wishlist rule starts at (€)', 'Default 20'],
-  ['coolHours', 'Wishlist waiting time (hours)', 'Default 48']
+  ['ruleThreshold', 'Wishlist rule starts at (€)', '€20 if empty', '20'],
+  ['coolHours', 'Wishlist waiting time (hours)', '48 if empty', '48']
 ];
 function setPayday(w, v, ro){   // how often each of us is paid, and on which day
   const W = WHO_INC[w], f = FREQ_PAY[v[W.freq]] ? v[W.freq] : 'weekly', k = W.day;
@@ -7295,10 +7316,10 @@ function vSetup(){
   return `<section class="panel"><header><h2>The fixed numbers</h2></header><p class="mut">Changing any of them is recorded in History and shows in that week’s report.</p>
     <div class="form"><h3>What comes in</h3>${['thiago', 'rory'].map(w => { const k = WHO_INC[w].type, cur = v[k] || WHO_INC[w].def; return `<div class="fld"><label for="f_set_${k}">${WHO_INC[w].name}’s income is <small>For bank holidays and reminders</small></label><select id="f_set_${k}" data-f="set.${k}"${ro ? ' disabled' : ''}>${Object.entries(INC_TYPE).map(([x, l]) => `<option value="${x}"${cur === x ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`; }).join('')}
 ${['thiago', 'rory'].map(w => setPayday(w, v, ro)).join('')}
-      ${SETF.map(([k, l, h]) => { const head = {transferBills: 'What goes out each week', cardLimit: 'The AIB card', ruleThreshold: 'The wishlist rule'}[k], wP = /Thiago$/.test(k) ? 'thiago' : /Rory$/.test(k) ? 'rory' : null, fP = wP && /^(income|keep)/.test(k) ? (FREQ_PAY[v[WHO_INC[wP].freq]] ? v[WHO_INC[wP].freq] : 'weekly') : null;
+      ${SETF.map(([k, l, h, ph = '']) => { const head = {transferBills: 'What goes out each week', cardLimit: 'The AIB card', ruleThreshold: 'The wishlist rule'}[k], wP = /Thiago$/.test(k) ? 'thiago' : /Rory$/.test(k) ? 'rory' : null, fP = wP && /^(income|keep)/.test(k) ? (FREQ_PAY[v[WHO_INC[wP].freq]] ? v[WHO_INC[wP].freq] : 'weekly') : null;
         if (fP) l = l.replace('per week', PER_PAY[fP]);
         if (k === 'incomeThiago' || k === 'incomeRory'){ const w = k === 'incomeThiago' ? 'thiago' : 'rory', ty = v[WHO_INC[w].type] || WHO_INC[w].def, ib = fact('illnessBenefit'); h = ty === 'welfare' ? `Social welfare, e.g. Illness Benefit · maximum ${money(factV('illnessBenefit')).replace('.00', '')} a week${ib.next && iso(today()) < ib.next.from ? `, ${money(ib.next.v).replace('.00', '')} from ${dshort(pd(ib.next.from))}` : ''}` : ty === 'salary' ? 'Take-home pay, after tax' : 'What arrives each time'; }
-        if (fP && fP !== 'weekly' && num(v[k]) > 0){ const wv = fP === 'fortnightly' ? num(v[k]) / 2 : num(v[k]) * 12 / 52; h = `${h ? h + ' · ' : ''}about ${money(wv)} a week, ${money(wv * 52 / 12)} a month`; } return `${head ? `<h3>${head}</h3>` : ''}<div class="fld"><label for="f_set_${k}">${l}${h ? ` <small>${h}</small>` : ''}</label><input id="f_set_${k}" data-f="set.${k}" inputmode="decimal" value="${esc(v[k] ?? '')}"${ro ? ' disabled' : ''}></div>`; }).join('')}
+        if (fP && fP !== 'weekly' && num(v[k]) > 0){ const wv = fP === 'fortnightly' ? num(v[k]) / 2 : num(v[k]) * 12 / 52; h = `${h ? h + ' · ' : ''}about ${money(wv)} a week, ${money(wv * 52 / 12)} a month`; } return `${head ? `<h3>${head}</h3>` : ''}<div class="fld"><label for="f_set_${k}">${l}${h ? ` <small>${h}</small>` : ''}</label><input id="f_set_${k}" data-f="set.${k}" inputmode="decimal" value="${esc(v[k] ?? '')}" placeholder="${ph}"${ro ? ' disabled' : ''}></div>`; }).join('')}
       <h3>How the app counts</h3><div class="fld"><label for="f_set_weekStart">Week starts on</label><select id="f_set_weekStart" data-f="set.weekStart"${ro ? ' disabled' : ''}>${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map((d, i) => `<option value="${i}"${String(v.weekStart ?? 1) === String(i) ? ' selected' : ''}>${d}</option>`).join('')}</select></div>
       <div class="fld"><label for="f_set_vaultMode">Vaults for bills that don’t come monthly</label><select id="f_set_vaultMode" data-f="set.vaultMode"${ro ? ' disabled' : ''}><option value="one"${(v.vaultMode || 'one') === 'one' ? ' selected' : ''}>One for all (recommended)</option><option value="each"${v.vaultMode === 'each' ? ' selected' : ''}>One per bill</option></select></div>
       <div class="fld wide"><label class="chk"><input type="checkbox" id="f_set_holdBills" data-f="set.holdBills"${v.holdBills ? ' checked' : ''}${ro ? ' disabled' : ''}> Some bills aren’t in the system yet: keep the extra in the Bills Pocket as a reserve</label><small class="mut">Untick once every bill is added. Plan → Budget → Bills Pocket review then shows if less is enough and where the rest goes.</small></div>
@@ -7387,7 +7408,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.28';
+const APP_VERSION = '2026.12.28-2';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);

@@ -37,7 +37,7 @@ function weekStartOf(d){ const ws = num(S.settings.weekStart ?? 1); const diff =
 function weekLabel(ws){ const we = addDays(ws, 6); return ws.getMonth() === we.getMonth() ? `${ws.getDate()}–${we.getDate()} ${new Intl.DateTimeFormat('en-IE',{month:'short',year:'numeric'}).format(we)}` : `${dshort(ws)} – ${dlong(we)}`; }
 /* ---------- vocabulary ---------- */
 const ACC = {
-  bills:  {label:'Bills Pocket (in the Joint account)', short:'Bills Pocket', c:'bills'},
+  bills:  {label:'Bills Pocket (Joint account)', short:'Bills Pocket', c:'bills'},
   joint:  {label:'Joint account (day to day)', short:'Joint', c:'joint'},
   aib:    {label:'AIB savings', short:'AIB savings', c:'pocket'},
   thiago: {label:"Thiago's personal account", short:'Thiago', c:'personal'},
@@ -127,14 +127,14 @@ function field(form, key, label, opts = {}){   // one labelled control bound to 
 }
 const formEnd = (show, act, label, attrs = '') => `${errLine(show)}<div class="actions"><button class="btn strong" data-act="${act}"${attrs}>${label}</button></div>`;   // a small form's last line: its error, then its save button
 const errLine = (show = true) => S.err && show ? `<p class="err">${esc(S.err)}</p>` : '';   // the last error, under the form it belongs to
-const noteRow = (name, value, note) => `<div class="lrow nrow"><span class="n">${name}</span><span class="a">${value}</span>${note ? `<small>${note}</small>` : ''}</div>`;   // a name and its number on one line, and a longer note with the whole width under them
+const noteRow = (name, value, note, day) => `<div class="lrow nrow">${day ? `<span class="d">${day}</span>` : ''}<span class="n">${name}</span><span class="a">${value}</span>${note ? `<small>${note}</small>` : ''}</div>`;   // a name and its number on one line, and a longer note with the whole width under them
 function pickList(key, label, act, rows){   // bills to choose from, any number of them: one line each with its monthly amount, folded until it's needed. rows: [id, name, a month, chosen]
   const on = rows.filter(r => r[3]);
   return `<details data-fold="${key}"${(S.eOpen || {})[key] ?? on.length > 0 ? ' open' : ''}><summary>${label}${on.length ? ` <span class="mut fw4">· ${esc(on.map(r => r[1]).join(', '))}</span>` : ''}</summary><div class="ios-list">${rows.map(([id, n, m, sel]) => `<button type="button" class="ios-row bare" data-act="${act}" data-k="${esc(id)}" aria-pressed="${!!sel}"><span class="txt">${esc(n)}</span><span class="end">${money(m).replace('.00', '')}${ico('check')}</span></button>`).join('')}</div></details>`;
 }
 function seg(form, key, choices){
   const v = (S.f[form] || {})[key] ?? '';
-  return `<div class="seg" role="group">${choices.map(([val, txt]) => `<button type="button" data-act="seg" data-form="${form}" data-key="${key}" data-val="${esc(val)}" aria-pressed="${String(v) === String(val)}">${esc(txt)}</button>`).join('')}</div>`;
+  return `<div class="seg${choices.length % 2 === 0 && choices.reduce((n, c) => n + String(c[1]).length, 0) > 30 ? ' two' : ''}" role="group">${choices.map(([val, txt]) => `<button type="button" data-act="seg" data-form="${form}" data-key="${key}" data-val="${esc(val)}" aria-pressed="${String(v) === String(val)}">${esc(txt)}</button>`).join('')}</div>`;
 }
 /* ---------- a small picture of one line over time, and how fast it goes ---------- */
 function slopePerWeek(pts){

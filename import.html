@@ -337,8 +337,7 @@ tfoot td{font-weight:600;background:var(--rule2)}
 .payrow{border:1px solid var(--rule);border-radius:12px;padding:12px;background:var(--sheet)}
 .payrow.open{border-color:var(--ink)}
 .paymain{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline}   /* the name and its amount on one line, the note and when under them */
-.paymain>div{display:contents}.paymain>div:first-child small{grid-area:2/1}.paymain small{color:var(--muted)}
-.payr>*{text-align:right}.payr .mono{font-weight:700;grid-area:1/2}
+.paymain small{grid-column:1/-1;color:var(--muted)}.paymain .mono{font-weight:700;text-align:right}
 .payform{display:grid;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)}
 
 @media (max-width:600px){.gtiles.three{grid-template-columns:1fr}}
@@ -459,8 +458,8 @@ tfoot td{font-weight:600;background:var(--rule2)}
 details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);padding:6px 0}
 .preview{border:1px dashed var(--rule);border-radius:12px;padding:12px}
 /* plan */
-.rung{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 0}.rung + .rung{border-top:.5px solid var(--rule)}
-.rung > div{display:contents}.rung > :last-child{grid-row:1;grid-column:3}
+.rung{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 12px;align-items:start;padding:12px 0}.rung + .rung{border-top:.5px solid var(--rule)}
+.rung > div{display:contents}.rung b{line-height:22px;padding-top:4px}.rung > :last-child{grid-row:1;grid-column:3;margin-top:6px}.rung > .chip:last-child{margin-top:3px}
 .rung .rn{grid-row:span 2;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 .95rem var(--f-display);border:2px solid var(--rule);color:var(--muted)}
 .rung.done .rn{background:var(--ok);border-color:var(--ok);color:var(--sheet)}
 .rung.now .rn{background:var(--ink);border-color:var(--ink);color:var(--sheet)}
@@ -539,32 +538,42 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] .banner{border:0;border-radius:14px;background:var(--warn-t)}
 [data-look="ios"] .tip,[data-look="ios"] .advice{border-left:0;border-radius:12px;background:var(--accent-t)}
 [data-look="ios"] .chip{border-radius:999px;font-weight:600}
+/* small labels on Thiago's screens: a soft pill in normal letters (Rory's report and its preview keep theirs) */
+[data-look="ios"] body:not(.rorymode) :is(.chip,.acc,.who):not(.preview *,.gate *){display:inline-block;font:600 var(--fs-note)/18px var(--f-body);letter-spacing:0;text-transform:none;border:0}
+[data-look="ios"] body:not(.rorymode) :is(.chip,.acc,.who):not(.preview *,.gate *)::first-letter{text-transform:uppercase}
+[data-look="ios"] body:not(.rorymode) :is(.chip,.acc):not(.preview *,.gate *){padding:3px 10px;border-radius:999px}
+[data-look="ios"] body:not(.rorymode) .chip.idle:not(.preview *,.gate *){background:var(--fill)}
+[data-look="ios"] body:not(.rorymode) .chart text:not(.preview *){font-family:var(--f-body);font-variant-numeric:tabular-nums}   /* the charts speak in the app's own letters */
 [data-look="ios"] table th{font:600 .78rem var(--f-body);text-transform:none;letter-spacing:0}
 /* controls */
 [data-look="ios"] .btn{border:0;border-radius:12px;background:var(--accent-t);color:var(--accent);font:600 1rem var(--f-body);min-height:44px;padding:10px 16px;letter-spacing:-.01em}
 [data-look="ios"] .btn.strong{background:var(--accent);color:#fff}
 [data-look="ios"] .btn.danger{background:var(--bad-t);color:var(--bad)}
 [data-look="ios"] .btn.small{min-height:32px;padding:5px 12px;border-radius:999px;font-size:var(--fs-note)}
+[data-look="ios"] :is(.vsave,.vweek) .btn.small{min-height:44px;padding:8px 16px;border-radius:12px;font-size:var(--fs-text)}[data-look="ios"] .vweek .actions .btn{flex:1 1 100%}   /* a button that does the card's work, or sits next to a box, is as tall as the others */
+[data-look="ios"] .lrow > .linkbtn{grid-column:1;justify-self:start}[data-look="ios"] body:not(.rorymode) table.cards .who:not(.preview *),[data-look="ios"] body:not(.rorymode) .kv .who:not(.preview *){font:inherit;color:inherit}[data-look="ios"] body:not(.rorymode) .todo li:not(.preview *){color:var(--ink)}
 [data-look="ios"] .btn.small,[data-look="ios"] .linkbtn{position:relative}[data-look="ios"] .btn.small::after,[data-look="ios"] .linkbtn::after{content:"";position:absolute;inset:-7px -4px}[data-look="ios"] .linkbtn::after{inset:-13px -8px}   /* small to the eye, 44 px for the finger */
 [data-look="ios"] .linkbtn{text-decoration:none}
 [data-look="ios"] .actions:has(> .btn.strong) > .btn:not(.small){flex:1 1 auto}   /* next to a main button, the others fill their line too */
+[data-look="ios"] body:not(.rorymode) :is(.panel,.stack,.foldbody) .actions > .btn:only-child:not(.small){flex:1 1 100%}[data-look="ios"] .verdict .btn:not(.strong),[data-look="ios"] .banner .btn:not(.strong){background:var(--sheet)}
 [data-look="ios"] .btn:active{opacity:.6}
 [data-look="ios"] .fld label,[data-look="ios"] .fld .label{font:500 .85rem var(--f-body);color:var(--muted);text-transform:none;letter-spacing:0}
-[data-look="ios"] input:not([type=checkbox]):not([type=radio]),[data-look="ios"] select,[data-look="ios"] textarea{border:0;border-radius:10px;background:var(--fill);font-size:17px;min-height:44px;padding:10px 12px}
+[data-look="ios"] input:not([type=checkbox]):not([type=radio]),[data-look="ios"] select,[data-look="ios"] textarea{border:0;border-radius:10px;background:var(--fill);font-size:17px;min-height:44px;padding:10px 12px;width:100%;min-width:0;margin:0}
 [data-look="ios"] input:focus,[data-look="ios"] select:focus,[data-look="ios"] textarea:focus{outline:2px solid var(--accent);outline-offset:0}
 [data-look="ios"] .seg{background:var(--fill);border:0;border-radius:9px;padding:2px;gap:2px}
-[data-look="ios"] .seg button{flex:1 1 auto;border:0;border-radius:7px;background:transparent;color:var(--ink);font:500 .9rem var(--f-body);min-height:36px;padding:6px 8px}[data-look="ios"] .actions > .seg,[data-look="ios"] .stack > .actions > .btn{flex:1 1 auto}[data-look="ios"] .panel > header > .seg{flex:1 1 100%}   /* the choices share the whole line */
+[data-look="ios"] .seg button{flex:1 1 0;min-width:max-content;border:0;border-radius:7px;background:transparent;color:var(--ink);font:500 .9rem var(--f-body);min-height:40px;padding:6px 7px}[data-look="ios"] .seg.two{display:grid;grid-template-columns:1fr 1fr}[data-look="ios"] .seg.two button{min-width:0;text-wrap:balance}[data-look="ios"] .actions > .seg,[data-look="ios"] .stack > .actions > .btn{flex:1 1 auto}[data-look="ios"] .panel > header > .seg{flex:1 1 100%}   /* the choices share the whole line */
 [data-look="ios"] .chk input{flex:none}
 [data-look="ios"] .mvnote{border-left:0;border-radius:12px;margin:0;padding:10px 12px;font-size:var(--fs-text)}[data-look="ios"] .empty{border:0;border-radius:12px;background:var(--fill2)}
 [data-look="ios"] :is(p,li,small,.gate span,.lrow .n){text-wrap:pretty}   /* no word alone on the last line */
 [data-look="ios"] .panel[id]{scroll-margin-top:calc(60px + env(safe-area-inset-top,0px))}   /* a card opened by a button stops under the small bar, never behind it */
-[data-look="ios"] :is(.txt,.ios-tile,.gt,.kv,.lrow,.fold > summary,.fld > label) small:not(.src)::first-letter{text-transform:uppercase}   /* the small note under a name always starts with a capital */
+[data-look="ios"] :is(.txt,.ios-tile,.gt,.kv,.lrow,.fold > summary,.fld > label,.paymain) small:not(.src)::first-letter,[data-look="ios"] .rung .rw::first-letter{text-transform:uppercase}   /* the small note under a name always starts with a capital */
 [data-look="ios"] a:not(.ios-row,.btn){color:var(--accent);text-decoration:none}
+[data-look="ios"] .clegend:not([class*=fit]){gap:6px 0}[data-look="ios"] .clegend .v{padding-left:10px}[data-look="ios"] .clegend .p{min-width:3.1em;padding-left:8px}[data-look="ios"] .clegend .tot{margin-top:2px;padding-top:8px;border-top:.5px solid var(--rule)}
 [data-look="ios"] .clegend > span:has(> .sw){padding-left:20px;text-indent:-20px}[data-look="ios"] .efrow b{margin-left:auto}[data-look="ios"] .cats{gap:14px}[data-look="ios"] .catrow,[data-look="ios"] .prow{row-gap:6px}
 /* a form inside a card is part of it: no box in a box, a thin line before it */
 [data-look="ios"] .panel .formbox{border:0;border-radius:0;padding:0}[data-look="ios"] .panel > * + .formbox:not(.mt8),[data-look="ios"] .two > * + .formbox{border-top:.5px solid var(--rule);padding-top:var(--pad);margin-top:4px}
 
-[data-look="ios"] input[type=checkbox]{accent-color:var(--okf);width:22px;height:22px}
+[data-look="ios"] input[type=checkbox]{accent-color:var(--okf);width:22px;height:22px;margin:0;flex:none}
 
 /* a line that opens inside a card: the same look as the cards that open, never the browser's triangle */
 [data-look="ios"] details:not(.fold,.eline,.bfold) > summary:not(.ios-row){display:block;position:relative;padding:12px 24px 12px 0;list-style:none;font:600 var(--fs-text)/20px var(--f-body);color:var(--ink)}
@@ -574,7 +583,9 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] .panel > * + details:not(.eline){border-top:.5px solid var(--rule)}[data-look="ios"] .panel > details + details{margin-top:calc(-1 * var(--col))}
 [data-look="ios"] .panel > details[open]:not(.eline){padding-bottom:var(--col)}[data-look="ios"] .panel > details > :not(summary) + *{margin-top:var(--col)}
 [data-look="ios"] .panel > * + h3{margin-top:8px}
-[data-look="ios"] textarea{field-sizing:content}
+[data-look="ios"] textarea{field-sizing:content;resize:none}
+[data-look="ios"] body:not(.rorymode) select{appearance:none;-webkit-appearance:none;padding-right:36px;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%238E8E93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:14px}
+[data-look="ios"] body:not(.rorymode) :is(input[type=date],input[type=time],input[type=month]){appearance:none;-webkit-appearance:none;display:block;text-align:left}[data-look="ios"] ::-webkit-date-and-time-value{text-align:left;margin:0}
 /* large title and the small bar that appears when scrolling */
 .ios-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top,0px)) 0 var(--gap)}
 .ios-title h1{font:700 var(--fs-title)/44px var(--f-display);letter-spacing:.01em}
@@ -601,7 +612,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .iostabs .badge{position:absolute;top:-2px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--badf);color:#fff;font:600 .7rem/18px var(--f-body);padding:0 5px}
 /* Today */
 .ios-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.ios-tile{background:var(--sheet);border:0;border-radius:18px;padding:14px;text-align:left;display:grid;gap:4px;cursor:pointer;min-width:0;color:var(--ink)}
+.ios-tile{background:var(--sheet);border:0;border-radius:var(--r);padding:var(--pad);text-align:left;display:grid;align-content:start;gap:4px;cursor:pointer;min-width:0;color:var(--ink)}
 .ios-tile .t{display:flex;align-items:center;gap:6px;font:600 .82rem var(--f-body);color:var(--muted)}
 .ios-tile .t svg{width:16px;height:16px}
 .ios-tile > b{font:700 1.6rem/1.15 var(--f-display);font-variant-numeric:tabular-nums;letter-spacing:-.02em;overflow-wrap:anywhere}.ios-tile > b.lg{font-size:var(--fs-head);line-height:1.84rem}
@@ -618,6 +629,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .ios-row.long{align-items:start}.ios-row.long .dot{margin-top:5px}.ios-row.long .end{align-self:center}
 .ios-row .dot{width:10px;height:10px;border-radius:50%;background:var(--muted);margin:0 6px}
 .ios-row .dot.bad{background:var(--badf)} .ios-row .dot.warn{background:var(--warnf)} .ios-row .dot.ok{background:var(--okf)} .ios-row .dot.idle{background:#C7C7CC}
+[data-look="ios"] body:not(.rorymode) .ios-list:not(:has(.dot:not(.idle))) .ios-row:has(> .dot){--lead:calc(-1 * var(--col));grid-template-columns:minmax(0,1fr) auto}[data-look="ios"] body:not(.rorymode) .ios-list:not(:has(.dot:not(.idle))) .ios-row > .dot{display:none}   /* a list where every dot is grey says nothing with them: the text starts at the edge */
 .ios-row .txt{font-size:var(--fs-text);line-height:1.35}
 .ios-row .txt small{display:block;color:var(--muted);font-size:var(--fs-note);text-wrap:pretty}
 .ios-row .end{display:flex;align-items:center;gap:6px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -661,19 +673,21 @@ a.ios-row{text-decoration:none}
 .ios-chip svg{width:19px;height:19px}
 .ios-row .txt > b{font-weight:600;font-size:var(--fs-row)}
 .ios-list.folds > details > summary.ios-row{min-height:62px}
-.foldbody{display:flex;flex-direction:column;padding:0 var(--pad) var(--pad)}.foldbody > * + *{margin-top:var(--col)}.foldbody > .btn,.foldbody > .ios-more{align-self:start}.foldbody .panel{padding:0}.foldbody .panel > header h2{font-size:var(--fs-row)}
+.foldbody{display:flex;flex-direction:column;padding:0 var(--pad) var(--pad)}.foldbody > * + *{margin-top:var(--col)}.foldbody > .btn,.foldbody > .ios-more{align-self:start}.panel > details > summary.ios-row{--in:0px}.panel > details > .foldbody{padding-left:0;padding-right:0}   /* a fold inside a card uses the card's own edges */
+.foldbody .panel{padding:0}.foldbody .panel > header h2{font-size:var(--fs-row)}
 .foldbody p{font-size:var(--fs-text);line-height:1.45;text-wrap:pretty}.foldbody .txt > b{font-size:var(--fs-text)}
 /* rows inside an opened line: the same text column, and the numbers in one column with the line's own */
 .foldbody .ios-row{--lead:34px;--in:0px}.foldbody .ios-row .dot{margin-left:12px;margin-right:12px}.foldbody > .ios-row + *{margin-top:0}.foldbody div.ios-row{padding-right:20px}.foldbody .ios-more{margin-left:calc(34px + var(--col))}
 .ios-tile.hub{align-content:start;gap:3px}
 .ios-tile.hub .t{color:var(--ink);font-size:.95rem;gap:8px;margin-bottom:8px}.ios-tile.hub .ios-chip{width:30px;height:30px;border-radius:9px}
 .fold{background:var(--sheet);border-radius:16px;min-width:0}
-.fold > summary{display:flex;align-items:center;gap:10px;min-height:60px;padding:10px 14px 10px 16px;list-style:none}
+.fold > summary{display:flex;align-items:center;gap:10px;min-height:60px;padding:10px var(--pad);list-style:none}
 .fold > summary::-webkit-details-marker{display:none}
 .fold > summary .txt{flex:1;min-width:0}.fold > summary b{font-weight:600;font-size:1.02rem}.fold > summary small{display:block;color:var(--muted);font-weight:400}
 .fold > summary > svg{flex:none;width:14px;height:14px;color:var(--muted);opacity:.6}.fold[open] > summary > svg{transform:rotate(90deg)}
 .fold > .panel{padding-top:4px}.said{display:none!important}
-.stack > .fold + .fold{margin-top:calc(1px - var(--gap));border-top-left-radius:0;border-top-right-radius:0}
+.stack > .fold + .fold{margin-top:calc(-1 * var(--gap));border-top-left-radius:0;border-top-right-radius:0}
+.stack > .fold + .fold > summary{position:relative}.stack > .fold + .fold > summary::before{content:"";position:absolute;top:0;left:var(--pad);right:0;border-top:.5px solid var(--rule)}
 .stack > .fold:has(+ .fold){border-bottom-left-radius:0;border-bottom-right-radius:0}
 .ios-row.bare{--in:0px;--lead:calc(-1 * var(--col));grid-template-columns:minmax(0,1fr) auto;min-height:44px}.ios-row.bare + .ios-row.bare::before{right:0}.ios-row[aria-pressed="true"]{color:var(--accent);font-weight:600}.ios-row[aria-pressed="true"] .end svg{color:var(--accent);opacity:1}.ios-row[aria-pressed="false"] .end svg{visibility:hidden}   /* a row of choices inside a card */
 /* Week: the dates between the two arrows */
@@ -729,7 +743,7 @@ body.sheet-open{overflow:hidden}
   [data-look="ios"] table.cards td.c-empty{display:none}
   [data-look="ios"] table.cards td.c-wide{grid-column:1/-1}
   [data-look="ios"] table.cards td.c-act{grid-column:1/-1}
-  [data-look="ios"] table.cards td.c-act .btn{width:100%}[data-look="ios"] table.cards td.c-act:has(> .btn.small:only-child){grid-column:auto;align-self:end}[data-look="ios"] table.cards td.c-act > .btn.small:only-child{width:auto}
+  [data-look="ios"] table.cards td.c-act .btn{width:100%}[data-look="ios"] table.cards td.c-act:has(> .btn.small:only-child){align-self:end}[data-look="ios"] table.cards td.c-act > .btn.small:only-child{width:auto}
   [data-look="ios"] table.cards td:has(> .vsave){grid-column:1/-1}
   [data-look="ios"] table.cards.trio tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;column-gap:10px}   /* two dates and a number: one line */
   [data-look="ios"] table.cards tfoot,[data-look="ios"] table.cards tfoot tr{display:block}
@@ -780,7 +794,7 @@ ul.cmpwhy{list-style:none;padding-left:0}
   [data-look="ios"] .lrow{padding-left:0;padding-right:0}
   .lrow .d{grid-area:d;font-size:.78rem}
   .lrow .d:empty{display:none}
-  .lrow > small{grid-area:3/1/auto/-1;color:var(--muted)}.lrow.lwide > small{grid-row:4}.lrow.nrow:not(.lwide){grid-template-columns:minmax(0,1fr) auto}
+  .lrow > small{grid-area:3/1/auto/-1;color:var(--muted);font-size:var(--fs-note)}.lrow.lwide > small{grid-row:4}.lrow.nrow:not(.lwide){grid-template-columns:minmax(0,1fr) auto}
   .lrow .n{grid-area:n}
   .lrow .a{grid-area:a;overflow-wrap:anywhere}
   .lrow .a .btn{margin-top:4px}
@@ -817,11 +831,17 @@ ul.cmpwhy{list-style:none;padding-left:0}
 [data-look="ios"] .realamt input:not([type=checkbox]){width:104px;min-height:40px;text-align:right}
 /* what went to the card this week: the usual amounts on one line, another amount under them */
 [data-look="ios"] .cardpay{gap:8px}[data-look="ios"] .cardpay > .mut{flex:1 1 100%}[data-look="ios"] .cardpay .btn[data-v]:not([data-v=""]){flex:1 1 20%}[data-look="ios"] .cardpay input{flex:1 1 40%;width:0}[data-look="ios"] .cardpay .btn{min-height:44px;border-radius:12px;font-size:var(--fs-text)}[data-look="ios"] .cardpay .btn.on{background:var(--accent);color:#fff}
-[data-look="ios"] .acc{font-size:.68rem}
 /* Plan → Ready: kit rows with their buttons under the name */
 .lrow.prow{grid-template-areas:"d d" "n a" "b b"}.lrow.toget .d{display:none}
 .lrow .pbtns{grid-area:b;display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:flex-start}
 .lrow.prow.done .n b{color:var(--muted)}
+/* one scale of letters on Thiago's screens: 16 for a name and its amount, 15 for text, 13 for notes and labels (Rory's report and its preview keep theirs) */
+[data-look="ios"] body:not(.rorymode) main :is(.kv,.eline > summary,.lrow,table.cards,.clegend,.catrow,.prow,.efrow,.panel > p,.formbox > p,.verdict > p,.person > ul,.chk,ul.plain,.ios-tile .t):not(.preview *){font-size:var(--fs-text)}
+[data-look="ios"] body:not(.rorymode) main :is(.lrow .a,.lrow .n,.ios-row .txt > b,.fh > b):not(.preview *,.lwide .a,.prow .n){font-size:var(--fs-row)}
+[data-look="ios"] body:not(.rorymode) main :is(small,.fld > label:not(.chk),.fld > .label,.label,.lrow .d,.rw,.cycleg,.ckey,.pkey,.srcs,.czlab):not(.preview *,.hn > *){font-size:var(--fs-note)}
+[data-look="ios"] body:not(.rorymode) main h3:not(.preview *,.verdict *){font-size:1.0625rem}[data-look="ios"] body:not(.rorymode) main .uscale:not(.preview *){font-size:var(--fs-tag)}
+[data-look="ios"] body:not(.rorymode) main :is(.fs90,.fs92):not(.preview *){font-size:var(--fs-text)!important}[data-look="ios"] body:not(.rorymode) main :is(.fs85,.fs88):not(.preview *){font-size:var(--fs-note)!important}[data-look="ios"] body:not(.rorymode) .lrow.tot b:not(.preview *){font-weight:600}
+[data-look="ios"] body:not(.rorymode) .fold > .panel > header + :is(.ios-list,.ledger){margin-top:-8px}[data-look="ios"] table.cards td:has(> .vsave){margin-top:6px}
 /* ==== variants and one-setting helpers: they come last, so they win ==== */
 /* small variants of components (the screens used to write them as style="…") */
 .banner.bad{border-color:var(--bad);background:var(--bad-t)}

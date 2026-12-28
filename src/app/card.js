@@ -33,7 +33,7 @@ function vCycle(){
   const onStmt = cycleCharges(prev, cur);
   const cs = cardState();
   return `<section class="panel"><header><h2>Billing cycle</h2><span class="mut fs85">Payment due on the ${ordinal(cc.due)} · statement ${cc.estimated ? 'day estimated' : `on the ${ordinal(cc.sd)}`}</span></header>
-    ${cc.estimated ? '<div class="banner">The statement day is an <b>estimate</b> (about 25 days before the due date). Find "Statement date" on your AIB statement and add it in Settings for exact dates.</div>' : ''}
+    ${cc.estimated ? '<div class="banner">The statement day is an <b>estimate</b> (about 25 days before the due date). Find “Statement date” on your AIB statement and add it in Settings for exact dates.</div>' : ''}
     ${cs && cs.bal > 0 ? `<div class="banner bad"><b>While the card owes ${money(cs.bal)}, there is no good day to buy on it.</b> AIB’s interest-free days only apply when the full balance is paid on time every month. Until then, timing doesn’t make a purchase free, and rule 3 still stands: wants never go on the card. Use this to know when payments are due, and for real needs only.</div>` : '<p class="tip">The card is clear. Pay the full statement balance by the due date every month and purchases cost no interest. Buying the day after the statement date gives the longest time to pay.</p>'}
     <div class="cyc" role="img" aria-label="Current cycle: statement ${dlong(cur.S)}, payment due ${dlong(cur.D)}">
       <div class="cyctrack"><i class="seg l0" style="width:${pos(cur.S)}"></i>
