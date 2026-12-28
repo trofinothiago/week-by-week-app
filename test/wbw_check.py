@@ -363,7 +363,9 @@ with sync_playwright() as p:
         want = [i for i in ('rory', 'thiago', 'bills', 'vaults', f'due-kitgap-{due}', 'aib', 'ef') if i in ids]
         check('Route: the pays, the bills, what a pot is short of, the bill out of the Vault, the card, then the fund', ids == want and {'bills', 'vaults', 'aib', f'due-kitgap-{due}'} <= set(ids), ids)
         if 'vaults' not in by or 'aib' not in by: return
-        check('Route: a Vault bill with no payday left gets exactly what it’s missing (30 less the 12 it has)', by['vaults']['amt'] >= a['plan']['vaults'] + 18 - .01 and by['vaults']['extra'] >= 18 - .01, by['vaults'])
+        fits = ev("() => { const N = woNow(); return N.w.limit + vaultFill().reduce((t, g) => t + g.amt, 0) - N.r.spent >= vaultGaps().reduce((t, g) => t + g.amt, 0); }")   # a week with no money for it leaves the bill short, and says so
+        if not fits: check('Route: with no money for it this week, the Vault bill shows short', ev("() => woCover().rows.find(x => x.name === 'Kit gap').ok") is False)
+        else: check('Route: a Vault bill with no payday left gets exactly what it’s missing (30 less the 12 it has)', by['vaults']['amt'] >= a['plan']['vaults'] + 18 - .01 and by['vaults']['extra'] >= 18 - .01, by['vaults'])
         room = a['start'] - sum(x['amt'] for x in st if x['from'] == 'Joint')
         check('Route: a need bought on the card is paid back with the week’s payment, a want isn’t, and never with the money to live on', a['step'] - .01 <= by['aib']['amt'] <= a['step'] + 5 + .01 and (by['aib']['amt'] > a['step'] + 4.99 or room <= a['left'] + .01), [by['aib'], a['step'], room, a['left']])
         ev("() => { S.tab = 'today'; render(); }"); check('Route: Today shows it with one button, and fits the phone', ev("() => document.querySelectorAll('[data-act=routeDone]').length") == 1 and not ev(PROBE), ev(PROBE)[:3])
@@ -375,7 +377,7 @@ with sync_playwright() as p:
         off = {k: [d(k), s(lambda x: x['to'] == n) - s(lambda x: x['from'] == n)] for k, n in name.items() if b['acc'][k] is not None and abs(d(k) - s(lambda x: x['to'] == n) + s(lambda x: x['from'] == n)) > .011}
         check('Route: after the last tap every account holds exactly what the route said, and the card owes that much less', b['steps'] is None and not off and abs(d('card') + s(lambda x: x['to'] == 'AIB card')) < .011, [off, d('card'), b['steps']])
         check('Route: doing it doesn’t change the money to live on', abs(b['left'] - a['left']) < .011 or abs(b['limit'] - a['limit']) < .011, [a['left'], b['left'], a['limit'], b['limit']])
-        check('Route: the Vault bill has all its money', ev("() => vaultStatus(S.bills.find(b => b.id === 'kitgap')).est") >= 29.99 and ev("() => !vaultGaps().length"))
+        if fits: check('Route: the Vault bill has all its money', ev("() => vaultStatus(S.bills.find(b => b.id === 'kitgap')).est") >= 29.99 and ev("() => !vaultGaps().length"))
         ev(f"async () => {{ for (const [ws, id] of {json.dumps([[x['wsI'], x['id']] for x in st])}) if ((S.weeks[ws].transfers || {{}})[id]) await weekUpdate(ws, {{transfers: {{[id]: false}}}}); }}"); w(900)
         c = ev(G); check('Route: undoing the transfers takes back what went with them too', all(c['acc'][k] is None or abs(c['acc'][k] - a['acc'][k]) < .011 for k in a['acc']) and ev("() => !S.moves.some(m => m.step)"), [a['acc'], c['acc']])
         big = ev("() => { const keep = S.bills; S.bills = keep.map(b => b.id === 'kitgap' ? {...b, amount: 5000} : b); const R = route(), v = R && R.steps.find(s => s.id === 'vaults'), r = woCover().rows.find(x => x.name === 'Kit gap'); const o = {extra: v ? v.extra : 0, ok: r && r.ok}; S.bills = keep; return o; }")
@@ -773,7 +775,7 @@ with sync_playwright() as p:
             const f = [...V.querySelectorAll('.fold')], root = V.querySelector('.stack'), direct = [...root.children].filter(x => x.matches('section.panel') && x.querySelector(':scope > header > h2'));
             if (f.some(d => d.open && !d.querySelector(':scope > [data-open]')) || direct.length > 1 || f.some(d => !d.querySelector('summary b').textContent.trim()) || (sub && !V.querySelector('.ios-back'))) out.bad.push(`${tab}/${sub || ''}`); }
           return out; }""")
-        check('Layout: Today shows the way out’s week first while it runs (else the real money), with the real money in the Joint in its first figure, then the payday route while there is one, one solid button (none when the route is all there is), then the rest folded; no To do line is lost', r['hero'] and (r['solid'] == 1 or (r['route'] and r['solid'] == 0)) and r['todayClosed'] and r['lost'] == 0 and r['h'] < 1000, r)
+        check('Layout: Today shows the way out’s week first while it runs (else the real money), with the real money in the Joint in its first figure, then the payday route while there is one, one solid button (none when the route is all there is), then the rest folded; no To do line is lost', r['hero'] and (r['solid'] == 1 or (r['route'] and r['solid'] == 0)) and r['todayClosed'] and r['lost'] == 0 and r['h'] < 1070, r)   # 1000 until “I need money” got its own line (28 Dec 2026)
         al = ev("""() => { const V = document.getElementById('view'), L = e => Math.round(e.getBoundingClientRect().left), R = e => Math.round(e.getBoundingClientRect().right), one = a => new Set(a).size === 1, q = s => [...V.querySelectorAll(s)];
           S.tab = 'today'; S.todayOpen = ''; S.eOpen = {'today:head': true, 'today:todo': true, 'today:out': true, 'today:more': true}; render();
           const wide = q('.ios-hero, .ios-title.root').every(x => L(x) === 0 && R(x) === document.documentElement.clientWidth);   // the blue and the week's number go from edge to edge; what's in them starts and ends with the cards
