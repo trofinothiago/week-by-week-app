@@ -21,7 +21,8 @@ function woTopUp(ws){   // what the pots are short of this week (a dip in the Bi
 }
 function woPocketTop(ws){   // the Bills Pocket's part of it: one share a payday, less what already went in by hand that week
   const T = pocketNext(); if (!T || !(T.days.length > 1 ? T.days : [T.by]).some(d => inWeek(iso(d), ws))) return 0;
-  return T.days.length > 1 ? Math.max(0, woR(T.each - woPut(ws, ['bills']))) : T.amt;
+  const cur = weekStartOf(today()), w = iso(ws) === iso(cur) && woPlan() ? woTrack().weeks.find(x => x.now) : null, room = w ? Math.max(0, woR(w.limit - w.real.spent)) : Infinity;   // never more than the week has: what doesn't fit stays short, and To do says so
+  return Math.min(room, T.days.length > 1 ? Math.max(0, woR(T.each - woPut(ws, ['bills']))) : T.amt);
 }
 const woPut = (ws, to = ['bills', 'vaults', 'ef']) => woR(S.moves.filter(m => m.from === 'joint' && to.includes(m.to) && inWeek(m.date || '', ws)).reduce((t, m) => t + num(m.amount), 0));   // money put back in a pot by hand that week
 function woWeek(ws){   // one week as it really went: everything bought with shared money (less what came back), what went on the card, real emergencies apart, the pots opened by hand

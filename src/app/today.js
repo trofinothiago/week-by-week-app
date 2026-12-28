@@ -2,7 +2,7 @@
 function vTodayIOS(){   // how much there is, the one thing to do, and the rest one tap away
   const fl = flow(), t = today(), ws = weekStartOf(t), we = addDays(ws, 6), cs = cardState(), sk = streak(), pr = project(0);
   const J = jointShow(ws), P = fl.configured ? planState() : null, known = essentialsKnown();
-  const todos = todoList(), R = route(), nx = R && !(todos[0] && todos[0].st === 'bad') && !payToDo().some(x => !inRoute(x)) ? {html: '', used: 0} : iosNext(todos), rest = todos.slice(nx.used);
+  const todos = todoList(), R = lastWeekOpen() ? null : route(), nx = R && !(todos[0] && todos[0].st === 'bad') && !payToDo().some(x => !inRoute(x)) ? {html: '', used: 0} : iosNext(todos), rest = todos.slice(nx.used);
   const ef = P ? P.sim.e0.amount : num(PL().efBalance), big = J.now != null ? J.now : J.v, N = woNow(), AD = fl.configured ? advisor() : null, wait = !!R && !R.ready && R.now != null && R.now < R.left;   // before payday the Joint can hold less than the week's limit: the smaller one is what we have
   const stat = (label, v, sub, to, icon, col, part) => `<button type="button" class="ios-row" data-act="tab" data-to="${to}"><span class="ios-chip ${col}">${ico(icon)}</span><span class="txt">${label}<small>${sub}</small></span><span class="end"><b>${v}</b>${ico('chev')}</span>${part == null ? '' : `<span class="bar ${col}" aria-hidden="true"><i style="width:${Math.round(Math.min(1, Math.max(0, part)) * 100)}%"></i></span>`}</button>`;
   const lim = num(st().cardLimit), card = stat('Card owes', cs ? m0(cs.bal) : '—', cs ? (pr && pr.payoff ? `€0 by ${fMYL.format(pr.payoff).replace(/ 20/, ' ’')}` : 'not clear yet') : 'Log it', 'debts', 'card', 'c-card', cs && lim > 0 ? cs.bal / lim : null), fund = stat('Emergency fund', m0(ef), P ? `of ${m0(P.sim.T.starter)}` : '', 'plan', 'umbrella', 'c-bills', P && P.sim.T.starter > 0 ? ef / P.sim.T.starter : null);
@@ -15,14 +15,19 @@ function vTodayIOS(){   // how much there is, the one thing to do, and the rest 
   const items = billsInRange(t, we), fD = new Intl.DateTimeFormat('en-IE', {weekday: 'short'}), left = items.filter(it => !itemPaid(it)), still = left.reduce((a, it) => a + itemAmt(it), 0);
   const outRow = it => { const paid = itemPaid(it), acc = it.b ? ACC[it.b.account]?.short || '' : it.kl ? 'Klarna' : it.ln ? 'Finance' : it.due ? 'AIB card' : 'Card'; return `<div class="ios-row${paid ? ' done' : ''}"><span class="ios-day"><small>${esc(fD.format(it.d))}</small><b>${it.d.getDate()}</b></span><span class="txt">${esc(String(itemName(it)))}<small>${esc(acc)}${paid ? ' · paid' : ''}</small></span><span class="end">${paid ? ico('check') : ''}${it.due ? 'Pay' : `${it.b && it.b.variable && !paid ? '≈ ' : ''}${money(itemAmt(it))}`}</span></div>`; };
   const bad = rest.filter(x => x.st === 'bad').length, open = S.wishlist.filter(w => w.status === 'waiting').length;
-  return `<div class="stack">${hero}${routePanel()}${nx.html}${achTodayCard()}<div class="ios-list folds">
+  return `<div class="stack">${hero}${lastWeekOpen() ? '' : routePanel()}${nx.html}${achTodayCard()}<div class="ios-list folds">
     ${rest.length ? foldRow('today:todo', 'check', 'c-joint', 'To do', bad ? `${bad} need${bad === 1 ? 's' : ''} attention` : 'When you have a minute', `${shown.map(todoRow).join('')}${rest.length > 4 ? `<button class="ios-more" data-act="todoAll">${S.todoAll ? 'Show less' : `Show all ${rest.length}`}</button>` : ''}`, rest.length) : ''}
     ${foldRow('today:out', 'week', 'c-bills', 'Going out this week', left[0] ? `Next: ${esc(String(itemName(left[0])))}, ${fD.format(left[0].d)} ${left[0].d.getDate()}` : 'Nothing else goes out', items.map(outRow).join('') || '<p class="mut">Nothing else goes out this week.</p>', money(still))}
     ${S.canWrite ? `<button type="button" class="ios-row" data-act="todayOpen" data-v="need"><span class="ios-chip c-personal">${ico('wallet')}</span><span class="txt"><b>I need money</b><small>What each account would cost</small></span><span class="end">${ico('chev')}</span></button>` : ''}
     ${open ? foldRow('today:more', 'leaf', 'c-pocket', 'Wishlist', `${open} waiting`, wishPanel(AD, {compact: true})) : ''}</div></div>`;
 }
+const lastWeekOpen = () => once('lastWeekOpen', () => {   // how many of last week's transfers nobody confirmed: every balance waits for them. A card payment on its own isn't counted: the way out already follows what was really paid
+  const w0 = addDays(weekStartOf(today()), -7), W0 = S.weeks[iso(w0)] || {}, tr = W0.transfers || {}, s0 = pd(st().startedOn); if (!flow().configured || !s0 || s0 > w0) return 0;
+  const n = stepsFor(w0).filter(x => x.amount > 0 && !['aib', 'card'].includes(x.id) && !tr[x.id]).length;
+  return n ? n + (weekCardPay(iso(w0)) ? 0 : 1) : 0;
+});
 function todayTop(main, R, N, AD, wait){   // Today's big number while the way out runs: what's left to live on, or what the Joint really holds until payday when that's less
-  const v = weekLeft(), less = !R && v < N.left - .005, more = `${AD ? `<small>For wants: ${money(AD.allowance)} · ${MODE[AD.mode].label.toLowerCase()} week</small>` : ''}${N.slips.length ? `<small class="neg">This week repeats its step: ${N.slips.map(x => WO_SLIP[x]).join(', ')}.</small>` : ''}`;
+  const v = weekLeft(), open = lastWeekOpen(), less = !R && v < N.left - .005, more = open ? '<small class="neg">Last week isn’t confirmed yet: this number will change.</small>' : `${AD ? `<small>For wants: ${money(AD.allowance)} · ${MODE[AD.mode].label.toLowerCase()} week</small>` : ''}${N.slips.length ? `<small class="neg">This week repeats its step: ${N.slips.map(x => WO_SLIP[x]).join(', ')}.</small>` : ''}`;
   if (wait) return main('spending', 'In the Joint until payday', money(R.now), R.now < 0, `<small>Payday is ${fDay.format(R.day)} ${dshort(R.day)}. Then ${money(R.left)} to live on until Sunday.</small>${more}`);
   return main('wayout', `Way out · step ${N.w.k} of ${N.P.W.steps}`, money(v), v < 0, `<small>${v < 0 ? 'over this week’s limit' : less ? 'all the Joint has until payday' : 'left to live on this week'} · ${money(N.w.card)} to the card</small>${more}`);
 }
@@ -102,8 +107,7 @@ function todoIncome({t, ws}, add){   // paydays moved by a bank holiday, social 
 }
 function todoWeek({t, ws, wsI, fl}, add, out){   // the week: card charges to log, the money check, the advisor, the plan, the report to Rory
   for (const e of S.cardlog.filter(e => e.type === 'scheduled' && !S.spending.some(x => x.sched === e.id))) out.push({st: 'bad', txt: `Log ${e.note || 'a card charge'} as a purchase: ${money(e.amount)}, on the card ${dshort(pd(e.date))}. Rory’s report doesn’t show it yet. Say who it’s for, need or want, and whether Rory knew.`, act: 'schLog', id: e.id, btn: 'Log it'});
-  { const w0 = addDays(ws, -7), W0 = S.weeks[iso(w0)] || {}, t0 = W0.transfers || {}, s0 = pd(st().startedOn), miss = fl.configured && s0 && s0 <= w0 ? stepsFor(w0).filter(x => x.amount > 0 && x.id !== 'card' && !(x.id === 'aib' ? weekCardPay(iso(w0)) : t0[x.id])) : [];   // a transfer left unconfirmed last week: every balance would be wrong and nothing else says so
-    if (miss.length) out.unshift({st: 'bad', txt: `${miss.length} transfer${miss.length > 1 ? 's' : ''} of last week ${miss.length > 1 ? 'aren’t' : 'isn’t'} confirmed: ${miss.map(x => shortRoute(x.from, x.to)).join(', ')}. Confirm the ones that were made, so every balance is right.`, act: 'wkLast', id: '', btn: 'Open it'}); }
+  { const miss = lastWeekOpen(); if (miss) out.splice(out.filter(x => x.top).length, 0, {st: 'bad', txt: `Confirm last week’s transfers first: ${miss === 1 ? '1 is' : `${miss} are`} still open. Until then the balances here aren’t right. One that wasn’t made: save it as 0.`, act: 'wkLast', id: '', btn: 'Open'}); }   // under an official warning, above everything else
   const lastChk = sortedChecks().pop();
   if (fl.configured && (!lastChk || pd(lastChk.date) < ws)) add('idle', 'This week’s money check: copy 6 balances, 2 minutes.', 'week', 'Do it');
   { const AD = fl.configured ? advisor() : null;   // the advisor's week: tighten, Sunday's sweep, wishlist answers

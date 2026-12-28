@@ -54,7 +54,7 @@ function pocketFill(ws){   // what goes to the Bills Pocket on top of the week's
 }
 const cardWhy = (base, back, w, part) => [base > .005 ? `${eur0(base)} is this week’s payment${w.minUp > .005 ? ' (with AIB’s 10%)' : ''}` : '', back > .005 ? `${eur0(back)} pays back ${part ? 'part of ' : ''}what we bought on it` : ''].filter(Boolean).join(', ');
 function routeSteps(ws, day){   // this week's transfers in order: base is the week's own amount, extra what goes with it
-  const wsI = iso(ws), tr = (S.weeks[wsI] || {}).transfers || {}, x = Object.fromEntries(stepsFor(ws).map(y => [y.id, y])), T = pocketNext(), top = tr.bills ? 0 : pocketFill(ws), dip = tr.bills ? 0 : woPocketTop(ws), out = [];
+  const wsI = iso(ws), tr = (S.weeks[wsI] || {}).transfers || {}, x = Object.fromEntries(stepsFor(ws).map(y => [y.id, y])), T = pocketNext(), late = !!T && !T.days.length, dip = tr.bills || late ? 0 : woPocketTop(ws), top = tr.bills ? 0 : woR(pocketFill(ws) - (late ? woPocketTop(ws) : 0)), out = [];
   const add = (id, from, to, base, extra, why, more = {}) => {
     const done = !!tr[id] && !(extra > .005), was = done ? woR(stepSent(wsI, x[id] || {id, amount: base}) + stepExtras(wsI, id).reduce((t, m) => t + num(m.amount), 0)) : 0;
     if (tr[id]) base = 0;
