@@ -68,7 +68,7 @@ function payNow(){   // every payment whose day has come (from the system start,
       out.push({key: `s:${iso(wsX)}:${x.id}`, kind: 'step', x, ws: wsX, on, name: `${x.from} → ${x.to}${pdx && pdx.moved ? ` (early: ${pdx.why})` : ''}`, amount: x.amount, logged: trX[x.id] || null, late: on < t});
     }
   }
-  for (const m of dueMoves(from, Math.max(0, dayDiff(from, t)))) if (!m.abroad) out.push({key: `m:${m.w}:${m.id}`, kind: 'move', m, on: m.sendBy, name: `${m.from} → ${m.to}`, amount: m.amount, logged: moveDone(m) || null, late: m.sendBy < t});
+  for (const m of dueMoves(from, Math.max(0, dayDiff(from, t)))) if (!m.abroad && !vaultHeld(m)) out.push({key: `m:${m.w}:${m.id}`, kind: 'move', m, on: m.sendBy, name: `${m.from} → ${m.to}`, amount: m.amount, logged: moveDone(m) || null, late: m.sendBy < t});
   const cc = cardCycles();
   if (cc && cs) for (const c of cc.list) if (c.D && c.D >= from && c.D >= addDays(t, -7) && c.D <= t){
     const k = 'stmt-' + iso(c.D), w = iso(weekStartOf(c.D)), paid = S.cardlog.filter(e => e.type === 'payment' && e.date > iso(c.S) && e.date <= iso(c.D)).reduce((a, e) => a + num(e.amount), 0);
@@ -225,21 +225,22 @@ function loggedThisWeek(){
   S.wise.filter(w => inWeek(w.date || '', ws) && !activeBills().some(b => (b.history || []).some(h => h.wiseId === w.id))).forEach(w => rows.push({d: w.date, n: 'Wise → Nubank', s: w.purpose, a: num(w.eur), undo: ''}));
   { const w = S.weeks[iso(ws)] || {}, tr = w.transfers || {}, at = w.transfersAt || {};
     for (const x of transferSteps().filter(y => tr[y.id] && y.amount != null && !(['aib', 'card'].includes(y.id) && weekCardPay(iso(ws))))) rows.push({d: (at[x.id] || iso(cardPayday(ws))).slice(0, 10), n: shortRoute(x.from, x.to.split(' · ')[0]), s: x.to.split(' · ')[1], a: stepSent(iso(ws), x), undo: ed ? `<button class="linkbtn" data-act="tickKey" data-w="${iso(ws)}" data-id="${esc(x.id)}" data-v="0">Undo</button>` : ''}); }
-  for (const m of movesIn(ws, addDays(ws, 6))) rows.push({d: m.date, n: mvRoute(m), s: `${m.note ? `${m.note} · ` : ''}by hand`, a: num(m.amount), undo: ed ? `<button class="linkbtn" data-act="mvUndo" data-id="${esc(m.id)}">Undo</button>` : ''});
+  for (const m of movesIn(ws, addDays(ws, 6))) rows.push({d: m.date, n: mvRoute(m), s: m.step ? m.note : `${m.note ? `${m.note} · ` : ''}by hand`, a: num(m.amount), undo: ed ? `<button class="linkbtn" data-act="mvUndo" data-id="${esc(m.id)}">Undo</button>` : ''});
   for (const m of dueMoves(addDays(ws, -3), 12).filter(m => !m.abroad && inWeek(iso(m.sendBy), ws) && ((S.weeks[m.w] || {}).transfers || {})[m.id])) rows.push({d: iso(m.sendBy), n: shortRoute(m.from, m.to), s: m.b.name, a: m.amount, undo: ed ? `<button class="linkbtn" data-act="tickKey" data-w="${m.w}" data-id="${esc(m.id)}" data-v="0">Undo</button>` : ''});
   if (!rows.length) return '';
   rows.sort((x, y) => x.d.localeCompare(y.d));
   return `<h3>Done this week</h3><div class="paidlist">${rows.map(r => `<div><span>✓</span><span>${esc(r.n)}<small>${esc(dshort(pd(r.d)))}${r.s ? ` · ${esc(r.s)}` : ''}</small></span><span class="mono">${money(r.a)}</span><span>${r.undo}</span></div>`).join('')}</div>`;
 }
 function payTodayPanel(){   // what to pay or move today, each thing on its day (the Pay tab until 21 Dec 2026, now on top of Week)
-  const t = today(), all = payNow(), todo = all.filter(x => !x.logged), nx = payNext();
+  const R = route(), on = R && R.ready, todo = payToDo().filter(x => !on || !inRoute(x)), nx = payNext(), t = today();
   const extraOpen = S.payOpen === 'extra';
   const extra = S.canWrite ? `<details class="payextra"${extraOpen || S.payOpen === 'early' ? ' open' : ''}><summary>Paid something that isn’t listed here?</summary>
       ${[['payOpen" data-k="extra', 'Extra payment to the card'], ['todayOpen" data-v="log', 'It was a purchase'], ['goMove', 'I moved money between accounts'], ['payOpen" data-k="early', 'A bill, paid early']].map(([act, l]) => `<button type="button" class="ios-row bare" data-act="${act}"><span class="txt">${l}</span><span class="end">${ico('chev')}</span></button>`).join('')}${S.payOpen === 'early' ? payEarlyForm() : ''}
       ${extraOpen ? `<div class="payform"><div class="form">${field('pay', 'amount', 'Extra payment to the card (€)', {money: true, ph: '400'})}${field('pay', 'date', 'Date', {type: 'date'})}${field('pay', 'note', 'What was it', {ph: 'Money from a sale'})}</div>${errLine(!String(S.errAt || '').startsWith('pp'))}<div class="actions"><button class="btn strong" data-act="cardPay" data-type="payment">Log extra payment</button></div></div>` : ''}</details>` : '';
   const nextLine = nx.length ? `<p class="mut paynext">Next: ${nx.map(x => esc(x.name)).join(', ')} · ${dayDiff(t, nx[0].on) === 1 ? 'tomorrow' : `${fWD.format(nx[0].on)} ${dshort(nx[0].on)}`}</p>` : '';
   return `<section class="panel"><header><h2>To do today</h2><span class="mut fs85">Each thing shows on its day</span></header>
-      ${todo.length ? `<div class="paylist">${todo.map(payRow).join('')}</div>` : `<div class="payclear"><b>✓ Nothing to pay or move today.</b></div>`}
+      ${on ? `${routeList(R)}${todo.length ? '<h3>Also today</h3>' : ''}` : ''}
+      ${todo.length ? `<div class="paylist">${todo.map(payRow).join('')}</div>` : on ? '' : `<div class="payclear"><b>✓ Nothing to pay or move today.</b></div>`}
       ${nextLine}
       ${loggedThisWeek()}
       ${extra}</section>`;

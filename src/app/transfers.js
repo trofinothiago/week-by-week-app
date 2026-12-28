@@ -119,6 +119,7 @@ async function weekUpdate(wsI, patch, quiet){
   delete body.id; stampTicks(cur, body);
   try {
     await weekSet(wsI, body);
+    for (const [k, v] of Object.entries(patch.transfers || {})) if (!v && (cur.transfers || {})[k]) for (const m of stepExtras(wsI, k)) await moveDel(m.id);   // what went out in the same transfer comes back with it
     if (!quiet && patch.transfers) for (const [k, v] of Object.entries(patch.transfers)) if (!!v !== !!(cur.transfers || {})[k]) await logChange('transfer', `${v ? 'Done' : 'Undone'}: ${stepLabel(k, wsI)} (week of ${weekLabel(pd(wsI))})`);
   } catch (e) { writeErr(e); }
 }
@@ -234,19 +235,18 @@ async function moveSave(){
     else { S.f.amt = {...(S.f.amt || {}), [`${step.wsI}.${step.id}`]: String(amt)}; await stepSave(step.wsI, step.id, false); }
     blank(); render(); return;
   }
-  const ts = `${Date.now()}${Math.random().toString(36).slice(2, 6)}`, id = 'mv' + ts, at = new Date().toISOString(), done = [];   // never the same id twice, even on a double tap
-  const doc = {date: f.date, from: f.from, to: f.to, amount: amt, note: String(f.note || '').trim(), at};
-  let bill = null;
-  if (f.from === 'vaults' && f.bill){ bill = S.bills.find(x => x.id === f.bill) || null; if (bill){ doc.bill = bill.id; const dm = dueMoves(addDays(pd(f.date), -3), 21).find(m => m.b.id === bill.id && !moveDone(m)); if (dm) doc.due = {w: dm.w, id: dm.id}; } }
-  if (f.to === 'card') doc.cardId = 'mvc' + ts;
-  try {
-    await S.db.doc('moves/' + id).set(doc);
-    if (doc.cardId){ await S.db.doc('cardlog/' + doc.cardId).set({type: 'payment', date: doc.date, amount: amt, note: doc.note || `Extra payment from ${mvShort(f.from)}`, at, moveId: id}); done.push('card payment logged'); }
-    if (doc.due){ await weekUpdate(doc.due.w, {transfers: {[doc.due.id]: true}}, true); done.push(`${bill.name}: Vault move ticked`); }
-    const why = mvBreak(doc) === 1 ? ' (taken from the Bills Pocket by hand: rule 1)' : mvBreak(doc) === 2 ? ' (Vault money used for something other than its bill: rule 2)' : f.from === 'ef' && f.to !== 'cash' ? ' (emergency fund used: refilling it comes first)' : f.to === 'cash' ? ' (cash at home: part of the emergency fund)' : bill ? ` (for ${bill.name})` : '';
-    await logChange('transfer', `Moved ${money(amt)} from ${mvName(f.from)} to ${mvName(f.to)} on ${dshort(pd(doc.date))}${doc.note ? `: ${doc.note}` : ''}${why}${done.length ? `. Done automatically: ${done.join('; ')}` : ''}`, {tell: mvBreak(doc) || (f.from === 'ef' && f.to !== 'cash') ? 'pots' : 'moves'});
-    blank(); toast('Move logged'); render();
-  } catch (e) { writeErr(e); }
+  const doc = {date: f.date, from: f.from, to: f.to, amount: amt, note: String(f.note || '').trim(), at: new Date().toISOString()};
+  if (f.from === 'vaults' && f.bill){ const bill = S.bills.find(x => x.id === f.bill); if (bill){ doc.bill = bill.id; const dm = dueMoves(addDays(pd(f.date), -3), 21).find(m => m.b.id === bill.id && !moveDone(m)); if (dm) doc.due = {w: dm.w, id: dm.id}; } }
+  try { await moveWrite(doc); blank(); toast('Move logged'); render(); } catch (e) { writeErr(e); }
+}
+async function moveWrite(doc){   // a move and all that follows from it: the card payment, the Vault tick, the History line
+  const ts = `${Date.now()}${Math.random().toString(36).slice(2, 6)}`, id = 'mv' + ts, done = [], bill = S.bills.find(x => x.id === doc.bill), used = doc.from === 'ef' && doc.to !== 'cash';   // never the same id twice, even on a double tap
+  if (doc.to === 'card') doc.cardId = 'mvc' + ts;
+  await S.db.doc('moves/' + id).set(doc);
+  if (doc.cardId){ await S.db.doc('cardlog/' + doc.cardId).set({type: 'payment', date: doc.date, amount: doc.amount, note: doc.note || `Extra payment from ${mvShort(doc.from)}`, at: doc.at, moveId: id}); done.push('card payment logged'); }
+  if (doc.due){ await weekUpdate(doc.due.w, {transfers: {[doc.due.id]: true}}, true); done.push(`${bill.name}: Vault move ticked`); }
+  const why = mvBreak(doc) === 1 ? ' (taken from the Bills Pocket by hand: rule 1)' : mvBreak(doc) === 2 ? ' (Vault money used for something other than its bill: rule 2)' : used ? ' (emergency fund used: refilling it comes first)' : doc.to === 'cash' ? ' (cash at home: part of the emergency fund)' : bill ? ` (for ${bill.name})` : '';
+  await logChange('transfer', `Moved ${money(doc.amount)} from ${mvName(doc.from)} to ${mvName(doc.to)} on ${dshort(pd(doc.date))}${doc.note ? `: ${doc.note}` : ''}${why}${done.length ? `. Done automatically: ${done.join('; ')}` : ''}`, {tell: mvBreak(doc) || used ? 'pots' : 'moves'});
 }
 async function moveDel(id){   // one undo: the move, the card payment it logged and the Vault tick it set
   const m = S.moves.find(x => x.id === id); if (!m || !needDb()) return;

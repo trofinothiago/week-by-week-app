@@ -174,6 +174,7 @@ async function cardWkDel(wsI){   // one undo: the payment, both ticks (AIB savin
     const am = {...(cur.amounts || {})}; delete am.aib;
     const body = {...cur, amounts: am, transfers: {...(cur.transfers || {}), aib: false, card: false}, updatedAt: new Date().toISOString()}; delete body.id; stampTicks(cur, body);
     await weekSet(wsI, body);
+    for (const m of stepExtras(wsI, 'aib')) await moveDel(m.id);
     await logChange('card', old ? `Removed the card payment of ${money(old.amount)} for the week of ${weekLabel(pd(wsI))} (AIB savings and card ticks undone too)` : `Undone: AIB savings → AIB card (week of ${weekLabel(pd(wsI))})`);
     toast('Removed'); render();
   } catch (e) { writeErr(e); }

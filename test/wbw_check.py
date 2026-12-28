@@ -269,12 +269,12 @@ with sync_playwright() as p:
         const r = {listed: !!it, shown: document.getElementById('view').innerText.includes('Kit card bill')}; if (it){ S.f.chk['p_' + it.id] = true; r.owed = cardOwedFrom('chk', 'card').owed; }
         S.bills = bl; S.f.chk = {date: iso(today())}; render(); return r; }""")
     check('Money check: a bill charged to the card in the last 7 days (Claude) can be ticked as still pending, and counts in what we really owe', cb.get('listed') and cb.get('shown') and abs(cb.get('owed', 0) - 1022.14) < .005, cb)
-    jt = ev(r"""() => { S.tab = 'today'; S.todayOpen = ''; render(); const J = jointShow(weekStartOf(today())), w = jointWait(J), wo = !!woNow(), fm = wo ? m0 : money;   // with the way out running, the Joint is the hero's first figure, in whole euros
-        const tileT = wo ? ([...document.querySelectorAll('#view .ios-hero .hs button')].find(b => /Joint/.test(b.innerText)) || {innerText: ''}).innerText : document.querySelector('#view .ios-hero .hn').innerText;
+    jt = ev(r"""() => { S.tab = 'today'; S.todayOpen = ''; render(); const J = jointShow(weekStartOf(today())), w = jointWait(J), wo = !!woNow(), fm = wo ? m0 : money, before = !!route() && /until payday/.test(document.querySelector('#view .ios-hero .hn').innerText);   // with the way out running, the Joint is the hero's first figure, in whole euros
+        const tileT = wo && !before ? ([...document.querySelectorAll('#view .ios-hero .hs button')].find(b => /Joint/.test(b.innerText)) || {innerText: ''}).innerText : document.querySelector('#view .ios-hero .hn').innerText;
         const r = {wo, wait: w, tile: tileT.replace(/\s+/g, ' '), now: J.now, still: J.still, v: J.v}, real = J.now != null, free = v => v < -.005 ? fm(-v) + ' short' : fm(v) + ' free', T = tileT.replace(/\s+/g, ' ');
-        r.ok = !real ? !T.includes('In the Joint now') : T.includes('In the Joint now') && T.includes(fm(J.now)) && (w ? T.includes(fm(Math.abs(J.after))) && /after payday/.test(T) : J.still > .005 ? T.includes(free(J.v) + ' after ' + fm(J.still) + ' for the shop') : T.includes(free(J.v)));
+        r.ok = before ? T.includes(money(J.now)) && T.includes(money(route().left)) && J.now < route().left : !real ? !T.includes('In the Joint now') : T.includes('In the Joint now') && T.includes(fm(J.now)) && (w ? T.includes(fm(Math.abs(J.after))) && /after payday/.test(T) : J.still > .005 ? T.includes(free(J.v) + ' after ' + fm(J.still) + ' for the shop') : T.includes(free(J.v)));
         S.canWrite = false; S.tab = 'week'; render(); const rv = document.getElementById('view').innerText; r.rory = !real || (/in the joint now/i.test(rv) && rv.includes(m0(J.now)) && (w ? /after payday/i.test(rv) : J.still > .005 ? /for the shop/.test(rv) : true)); S.canWrite = true; render(); return r; }""")
-    check('Joint tile: always the money really in the Joint now (on Today’s top, or its first figure while the way out runs); before payday what will be free after it, after payday what the shop still needs and what is free (or short), on Today and in Rory’s report', jt['ok'] and jt['rory'], jt)
+    check('Joint tile: always the money really in the Joint now (on Today’s top, or its first figure while the way out runs); before payday what will be free after it (or, with a route ahead, what it leaves to live on), after payday what the shop still needs and what is free (or short), on Today and in Rory’s report', jt['ok'] and jt['rory'], jt)
     check('System (cleaner): the self-check stays; Claude’s check is one line with the detail folded; only ideas waiting show, keeping their number; What’s new folded', sy['one'] and sy['three'] and not sy['built'] and sy['rowHidden'] and sy['newsFolded'] and sy['selfCheck'] and sy['noIdeas'], sy)
     ev("() => render()")
     ev("() => { S.canWrite = false; render(); }"); rv = rview()
@@ -345,6 +345,41 @@ with sync_playwright() as p:
         check('Compare with the banks: typed amounts can be confirmed only when none is different', not none and same and not diff, [none, same, diff])
         act('qcClose')
     step('quick check', f_quick)
+
+    # ---- 2d. the payday route: every transfer in one order, one tap each, and the same money everywhere (28 Dec 2026) ----
+    def f_route():
+        load(NOW); mon = NOW.date() - datetime.timedelta(days=NOW.weekday()); day = ev("() => iso(cardPayday(weekStartOf(today())))"); T = datetime.datetime.fromisoformat(f'{day}T19:00:00')
+        load(T); due = (T.date() + datetime.timedelta(days=1)).isoformat()
+        ev(f"""async () => {{ const at = new Date(Date.now() - 6e4).toISOString();
+          await S.db.doc('config/plan').update({{wayOut: {{ref: 'kit', start: '{mon}', steps: 8, cardTo: 80, title: 'kit', agreedOn: '{mon}'}}}}); await S.db.doc('weeks/{mon}').set({{}});
+          for (const m of S.moves.filter(m => m.step || (m.to === 'card' && m.date >= '{mon}'))) await S.db.doc('moves/' + m.id).delete();
+          for (const e of S.cardlog.filter(e => e.type === 'payment' && e.date >= '{mon}')) await S.db.doc('cardlog/' + e.id).delete();
+          for (const x of S.spending.filter(x => x.paidFrom === 'card' && x.date >= '{mon}')) await S.db.doc('spending/' + x.id).delete();
+          await S.db.doc('bills/kitgap').set({{name: 'Kit gap', amount: 30, freq: 'annual', anchor: '{due}', account: 'card', vault: true, active: true, kind: 'debit', saved: 12, savedOn: '{mon}', savedAt: at, createdAt: at}});
+          await S.db.doc('spending/kitneed').set({{date: '{mon}', what: 'Kit need', amount: 5, cat: 'Groceries', paidFrom: 'card', who: 'both', kind: 'need', told: 'before', at}});
+          await S.db.doc('spending/kitwant').set({{date: '{mon}', what: 'Kit want', amount: 3, cat: 'Gaming', paidFrom: 'card', who: 'both', kind: 'planned', told: 'before', at}}); }}"""); w(900)
+        G = "() => { const R = route(); return {acc: accNow(), left: R ? R.left : woNow().left, limit: woNow().w.limit, start: R && R.start, steps: R ? R.steps.map(s => ({id: s.id, wsI: s.wsI, from: s.from, to: s.to, amt: s.amt, extra: s.extra, done: s.done})) : null, plan: Object.fromEntries(stepsFor(weekStartOf(today())).map(x => [x.id, x.amount])), step: woCardFor(weekStartOf(today()))}; }"
+        a = ev(G); st = a['steps'] or []; ids = [x['id'] for x in st if x['id'] in ('rory', 'thiago', 'bills', 'vaults', 'aib', 'ef') or 'kitgap' in x['id']]; by = {x['id']: x for x in st}
+        want = [i for i in ('rory', 'thiago', 'bills', 'vaults', f'due-kitgap-{due}', 'aib', 'ef') if i in ids]
+        check('Route: the pays, the bills, what a pot is short of, the bill out of the Vault, the card, then the fund', ids == want and {'bills', 'vaults', 'aib', f'due-kitgap-{due}'} <= set(ids), ids)
+        if 'vaults' not in by or 'aib' not in by: return
+        check('Route: a Vault bill with no payday left gets exactly what it’s missing (30 less the 12 it has)', by['vaults']['amt'] >= a['plan']['vaults'] + 18 - .01 and by['vaults']['extra'] >= 18 - .01, by['vaults'])
+        room = a['start'] - sum(x['amt'] for x in st if x['from'] == 'Joint')
+        check('Route: a need bought on the card is paid back with the week’s payment, a want isn’t, and never with the money to live on', a['step'] - .01 <= by['aib']['amt'] <= a['step'] + 5 + .01 and (by['aib']['amt'] > a['step'] + 4.99 or room <= a['left'] + .01), [by['aib'], a['step'], room, a['left']])
+        ev("() => { S.tab = 'today'; render(); }"); check('Route: Today shows it with one button, and fits the phone', ev("() => document.querySelectorAll('[data-act=routeDone]').length") == 1 and not ev(PROBE), ev(PROBE)[:3])
+        ev("() => { S.tab = 'week'; render(); }"); check('Route: Week shows the same next step, never the same transfer twice', ev("() => document.querySelectorAll('[data-act=routeDone]').length === 1 && !document.querySelector('[data-act=stepDone]')") and not ev(PROBE), ev(PROBE)[:3])
+        for _ in range(12):
+            if not ev("() => !!route() && !!document.querySelector('[data-act=routeDone]')"): break
+            ev("() => document.querySelector('[data-act=routeDone]').click()"); w(350)
+        b = ev(G); d = lambda k: round(b['acc'][k] - a['acc'][k], 2); s = lambda f: round(sum(x['amt'] for x in st if f(x)), 2); name = {'joint': 'Joint', 'bills': 'Bills Pocket', 'vaults': 'Vault', 'ef': 'Emergency fund'}
+        off = {k: [d(k), s(lambda x: x['to'] == n) - s(lambda x: x['from'] == n)] for k, n in name.items() if b['acc'][k] is not None and abs(d(k) - s(lambda x: x['to'] == n) + s(lambda x: x['from'] == n)) > .011}
+        check('Route: after the last tap every account holds exactly what the route said, and the card owes that much less', b['steps'] is None and not off and abs(d('card') + s(lambda x: x['to'] == 'AIB card')) < .011, [off, d('card'), b['steps']])
+        check('Route: doing it doesn’t change the money to live on', abs(b['left'] - a['left']) < .011 or abs(b['limit'] - a['limit']) < .011, [a['left'], b['left'], a['limit'], b['limit']])
+        check('Route: the Vault bill has all its money', ev("() => vaultStatus(S.bills.find(b => b.id === 'kitgap')).est") >= 29.99 and ev("() => !vaultGaps().length"))
+        ev(f"async () => {{ for (const [ws, id] of {json.dumps([[x['wsI'], x['id']] for x in st])}) if ((S.weeks[ws].transfers || {{}})[id]) await weekUpdate(ws, {{transfers: {{[id]: false}}}}); }}"); w(900)
+        c = ev(G); check('Route: undoing the transfers takes back what went with them too', all(c['acc'][k] is None or abs(c['acc'][k] - a['acc'][k]) < .011 for k in a['acc']) and ev("() => !S.moves.some(m => m.step)"), [a['acc'], c['acc']])
+        ev("() => { S.canWrite = false; render(); }"); check('Route: Rory’s view never shows it', ev("() => route() === null && !document.querySelector('[data-act=routeDone]')")); ev("() => { S.canWrite = true; }")
+    step('route', f_route)
 
     # ---- 2c. every entry moves the right accounts, by the right amount, and the money check would agree (27 Dec 2026) ----
     def f_accounts():
@@ -706,16 +741,16 @@ with sync_playwright() as p:
         ev("() => { window.__closed = true; S.eOpen = {}; }")   # as the app really starts: closed
         r = ev("""() => { const V = document.getElementById('view'), out = {}, J = jointShow(weekStartOf(today())), vis = e => e.getClientRects().length > 0;
           S.tab = 'today'; S.todayOpen = ''; render();
-          { const N = woNow(), H = document.querySelector('.ios-hero'); out.hero = N ? H.querySelector('.hn b').textContent === money(N.left) && H.querySelector('.hs').innerText.includes(m0(J.now != null ? J.now : J.v)) : H.querySelector('.hn b').textContent === money(J.now != null ? J.now : J.v); } out.solid = V.querySelectorAll('.ios-go').length;
-          out.todayClosed = [...V.querySelectorAll('.ios-list.folds > details')].length >= 2 && [...V.querySelectorAll('.ios-list.folds > details')].every(d => !d.open); out.h = Math.round(V.getBoundingClientRect().height);
-          const todos = todoList(), used = iosNext(todos).used; const flat = s => s.toLowerCase().replace(/[^\\p{L}\\p{N}€.%]/gu, ''); S.todoAll = true; render(); const txt = flat(V.textContent); out.lost = todos.slice(used).filter(x => !txt.includes(flat(x.txt))).length; S.todoAll = false;   // a line is drawn in two parts, what to do and its detail: every word and figure is still there
+          { const N = woNow(), H = document.querySelector('.ios-hero'); const R = route(); out.route = !!R; out.hero = R && !R.ready && R.now < R.left ? H.querySelector('.hn b').textContent === money(R.now) : N ? H.querySelector('.hn b').textContent === money(R ? R.left : N.left) && H.querySelector('.hs').innerText.includes(m0(J.now != null ? J.now : J.v)) : H.querySelector('.hn b').textContent === money(J.now != null ? J.now : J.v); } out.solid = V.querySelectorAll('.ios-go').length;
+          out.todayClosed = [...V.querySelectorAll('.ios-list.folds > details')].length >= 2 && [...V.querySelectorAll('.ios-list.folds > details')].every(d => !d.open); out.h = Math.round(V.getBoundingClientRect().height - ((V.querySelector('.route-l') || {closest: () => null}).closest('.panel')?.getBoundingClientRect().height || 0));
+          const todos = todoList(), used = V.querySelector('.ios-go') ? iosNext(todos).used : 0; const flat = s => s.toLowerCase().replace(/[^\\p{L}\\p{N}€.%]/gu, ''); S.todoAll = true; render(); const txt = flat(V.textContent); out.lost = todos.slice(used).filter(x => !txt.includes(flat(x.txt))).length; S.todoAll = false;   // a line is drawn in two parts, what to do and its detail: every word and figure is still there
           out.hubs = {}; for (const k of ['money', 'plan', 'settings']){ S.tab = k; S.sub[k] = ''; render(); const b = [...V.querySelectorAll('[data-act=sub]')]; out.hubs[k] = b.length === SUBS[k].length && b.every(x => vis(x) && !/—|NaN|undefined/.test(x.innerText)) && !V.querySelector('.ios-back'); }
           out.bad = []; for (const [tab, sub] of [['week'], ...['money', 'plan', 'settings'].flatMap(k => SUBS[k].map(x => [k, x[0]]))]){
             S.tab = tab; if (sub) S.sub[tab] = sub; S.eOpen = {}; render();
             const f = [...V.querySelectorAll('.fold')], root = V.querySelector('.stack'), direct = [...root.children].filter(x => x.matches('section.panel') && x.querySelector(':scope > header > h2'));
             if (f.some(d => d.open) || direct.length > 1 || f.some(d => !d.querySelector('summary b').textContent.trim()) || (sub && !V.querySelector('.ios-back'))) out.bad.push(`${tab}/${sub || ''}`); }
           return out; }""")
-        check('Layout: Today shows the way out’s week first while it runs (else the real money), with the real money in the Joint in its first figure, then one solid button, then the rest folded; no To do line is lost', r['hero'] and r['solid'] == 1 and r['todayClosed'] and r['lost'] == 0 and r['h'] < 1000, r)
+        check('Layout: Today shows the way out’s week first while it runs (else the real money), with the real money in the Joint in its first figure, then the payday route while there is one, one solid button (none when the route is all there is), then the rest folded; no To do line is lost', r['hero'] and (r['solid'] == 1 or (r['route'] and r['solid'] == 0)) and r['todayClosed'] and r['lost'] == 0 and r['h'] < 1000, r)
         al = ev("""() => { const V = document.getElementById('view'), L = e => Math.round(e.getBoundingClientRect().left), R = e => Math.round(e.getBoundingClientRect().right), one = a => new Set(a).size === 1, q = s => [...V.querySelectorAll(s)];
           S.tab = 'today'; S.todayOpen = ''; S.eOpen = {'today:head': true, 'today:todo': true, 'today:out': true, 'today:more': true}; render();
           const wide = q('.ios-hero, .ios-title.root').every(x => L(x) === 0 && R(x) === document.documentElement.clientWidth);   // the blue and the week's number go from edge to edge; what's in them starts and ends with the cards
@@ -1388,7 +1423,7 @@ with sync_playwright() as p:
             const pay = payNow().find(x => x.kind === 'card' && iso(x.ws) === iso(ws)); return {k: w.k, card: w.card, tC: flow().tC, cardFor: woCardFor(ws), step: stepsFor(ws).find(x => x.id === 'aib').amount, pay: pay ? pay.amount : w.card}; }""")
         check('Way out: in its first week every part of the app asks for step 1’s card payment (flow, the transfers, Pay)', T1['k'] == 1 and T1['tC'] == T1['card'] == T1['cardFor'] == T1['step'] == T1['pay'] == P['cards'][0], T1)
         ev("() => { S.tab = 'today'; render(); }"); tv = view()
-        check('Way out: Today shows the step and what’s left this week', 'Way out · step 1 of 8' in tv, tv[:400])
+        check('Way out: Today shows the step and what’s left this week (or, until payday, what the Joint holds and what’s left after it)', 'Way out · step 1 of 8' in tv or ('In the Joint until payday' in tv and 'to live on until Sunday' in tv), tv[:400])
         ev("() => { S.spending = S.spending.concat([{id: 'kitwo1', date: iso(today()), what: 'Kit way out shop', amount: 10, cat: 'Groceries', paidFrom: 'joint', who: 'both', kind: 'need', told: 'before', at: new Date().toISOString()}]); render(); }")
         ev("() => { S.f.check = {price: '5', paidFrom: 'card', who: 'both', need: 'yes', told: 'yes'}; }"); cv = ev("() => checkVerdict()")
         check('Way out: Check a purchase stops anything on the card, a need too', cv and cv['cls'] == 'bad' and 'frozen' in cv['h'], cv)

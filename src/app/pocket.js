@@ -190,7 +190,7 @@ function safeTransfer(opt = {}){   // the weekly amount the bills need: the aver
 function pocketTop(){   // a dip ahead: how much to put in once, by when, and the same in equal parts over the paydays before it
   const A = dueAdvice(); if (!A || !A.base.first) return null;
   const t = today(), by = addDays(A.base.first.d, -1), days = [], owed = Math.min(potOwed('bills').owe, A.topUp);
-  for (let ws = weekStartOf(t); ws <= by; ws = addDays(ws, 7)){ const d = cardPayday(ws); if (d > t && d <= by) days.push(d); }
+  for (let ws = weekStartOf(t); ws <= by; ws = addDays(ws, 7)){ const cp = cardPayday(ws), d = cp < t ? t : cp; if (d <= by && (cp > t || !((S.weeks[iso(ws)] || {}).transfers || {}).bills)) days.push(d); }   // this week's payday counts until its transfer is sent
   return {amt: A.topUp, by, first: A.base.first, owed, days, each: days.length > 1 ? Math.ceil(A.topUp / days.length) : 0};
 }
 function goMove(){ S.tab = 'money'; S.sub.money = 'transfers'; S.todayOpen = ''; S.err = ''; (S.eOpen ||= {})['fold:money/transfers:Move money between accounts'] = true; render(); document.getElementById('movesPanel')?.scrollIntoView({block: 'start'}); }   // the form for a move between accounts, open

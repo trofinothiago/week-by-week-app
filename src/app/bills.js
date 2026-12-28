@@ -168,12 +168,12 @@ function vaultIn(b, afterStamp, beforeDay){   // confirmed money into this bill'
       }
     }
   }
-  for (const m of S.moves){   // money moved into the Vault by hand is shared like the weekly transfer; money taken out for something else comes off every bill's part
+  for (const m of S.moves){   // money moved into the Vault for one bill is all that bill's; by hand it's shared like the weekly transfer; money taken out for something else comes off every bill's part
     if (m.to !== 'vaults' && !(m.from === 'vaults' && !m.bill)) continue;
     const stamp = mvStamp(m);
     if (afterStamp && !(stamp > afterStamp)) continue;
     if (m.date > until || (beforeDay && m.date >= beforeDay)) continue;
-    t += (m.to === 'vaults' ? 1 : -1) * num(m.amount) * vaultShare(b);
+    t += (m.to === 'vaults' ? 1 : -1) * num(m.amount) * (m.to === 'vaults' && m.bill ? (m.bill === b.id ? 1 : 0) : vaultShare(b));
   }
   return Math.round(t * 100) / 100;
 }

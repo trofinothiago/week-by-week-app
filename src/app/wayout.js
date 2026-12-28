@@ -15,12 +15,14 @@ function woProposal(){   // the plan as it would start: the next week whose card
 }
 const woCap = () => flowIn().cap;   // what stays in the Joint each week after the Bills Pocket, the Vault and the emergency fund
 const woCard = (W, k) => Math.round(W.cardTo * k / W.steps);   // the card payment at step k
-function woTopUp(ws){   // a one-off top-up the app asks for this week (a dip in the Bills Pocket ahead): it comes out of the week's money
-  const T = pocketTop(); if (!T) return 0;
-  const days = T.days.length > 1 ? T.days : [T.by];
-  return days.some(d => inWeek(iso(d), ws)) ? (T.days.length > 1 ? T.each : T.amt) : 0;
+function woTopUp(ws){   // what the pots are short of this week (a dip in the Bills Pocket ahead, a Vault bill with no payday left): it comes out of the week's money
+  return woR(woPocketTop(ws) + (iso(ws) === iso(weekStartOf(today())) ? vaultGaps().reduce((t, g) => t + g.amt, 0) : 0));
 }
-const woPut = ws => woR(S.moves.filter(m => m.from === 'joint' && ['bills', 'vaults', 'ef'].includes(m.to) && inWeek(m.date || '', ws)).reduce((t, m) => t + num(m.amount), 0));   // money put back in a pot by hand that week
+function woPocketTop(ws){   // the Bills Pocket's part of it: one share a payday, less what already went in by hand that week
+  const T = pocketTop(); if (!T || !(T.days.length > 1 ? T.days : [T.by]).some(d => inWeek(iso(d), ws))) return 0;
+  return T.days.length > 1 ? Math.max(0, woR(T.each - woPut(ws, ['bills']))) : T.amt;
+}
+const woPut = (ws, to = ['bills', 'vaults', 'ef']) => woR(S.moves.filter(m => m.from === 'joint' && to.includes(m.to) && inWeek(m.date || '', ws)).reduce((t, m) => t + num(m.amount), 0));   // money put back in a pot by hand that week
 function woWeek(ws){   // one week as it really went: everything bought with shared money (less what came back), what went on the card, real emergencies apart, the pots opened by hand
   const all = weekSpending(ws).filter(x => WO_FROM.includes(x.paidFrom || 'joint')), buys = all.filter(x => !x.emergency), em = all.filter(x => x.emergency), raids = S.moves.filter(m => inWeek(m.date || '', ws) && mvBreak(m));
   const sum = a => woR(a.reduce((t, x) => t + num(x.amount), 0)), wk = x => inWeek(x.date || '', ws);
@@ -71,7 +73,7 @@ function woCardFor(ws, W){   // the card payment a week asks for: the way out's 
 }
 function woState(W0){ return once(`woState|${W0 ? JSON.stringify(W0) : ''}`, () => {   // the track, with the top-ups still to make this week and ahead, ready to show
   const T = woTrack(W0), cur = weekStartOf(today()), need = essentialsLearned().amount;
-  const weeks = T.weeks.map(w => { if (w.past) return w; const topUp = Math.max(0, woR(woTopUp(w.ws) - w.put)); return topUp ? {...w, topUp, limit: woR(w.limit - topUp)} : w; });
+  const weeks = T.weeks.map(w => { if (w.past) return w; const topUp = woTopUp(w.ws); return topUp ? {...w, topUp, limit: woR(w.limit - topUp)} : w; });
   const at = T.live ? weeks.find(w => w.now) || (T.done ? weeks[weeks.length - 1] : weeks[0]) : weeks[0];
   return {...T, weeks, need, at, starts: T.live && pd(T.W.start) > cur, cleanN: weeks.filter(w => w.clean).length, slipN: weeks.filter(w => w.past && !w.clean).length,
     needFrom: need != null ? (weeks.find(w => T.cap - w.card < need - .005) || null) : null};   // a one-off top-up isn't a reason: only the step itself
@@ -99,7 +101,7 @@ function woHeadPanel(P, Y){   // where we are: why we're stuck and Rory's yes, o
     return `<section class="panel"><header><h2>Our way out</h2><span class="mut fs85">Step ${w.k} of ${P.W.steps}</span></header>
       <div class="bighead"><b class="${N.left < 0 ? 'neg' : ''}">${money(N.left)}</b><span>left to live on this week</span></div>
       ${N.slips.length ? `<p class="mvnote bad">This week repeats its step: ${N.slips.map(s => WO_SLIP[s]).join(', ')}.</p>` : ''}
-      <div class="ledger">${noteRow('This week’s limit', money(w.limit), `everything we buy from shared money${w.topUp ? ` · ${money(w.topUp)} of the week goes to the Bills Pocket` : ''}`)}
+      <div class="ledger">${noteRow('This week’s limit', money(w.limit), `everything we buy from shared money${w.topUp ? ` · ${money(w.topUp)} of the week tops up a pot for its bills` : ''}`)}
       ${noteRow('Bought so far', money(N.r.spent), N.r.card > .005 ? `<span class="neg">${money(N.r.card)} on the card</span>` : '')}${N.r.emerg > .005 ? noteRow('Real emergencies', money(N.r.emerg), `not counted in the limit (rule 8)${N.r.emergCard > .005 ? ` · ${money(N.r.emergCard)} went on the card, so the €0 date moves` : ''}`) : ''}${noteRow('To the card this week', money(w.card), w.k < P.W.steps ? `next step: ${money(woCard(P.W, w.k + 1))}` : 'the last step')}</div>${woStopBtn('Stop the way out')}</section>`;
   }
   if (!Y) return '';
@@ -150,7 +152,7 @@ function woAskBox(){   // the decision, with Rory: ask him, his answer in his wo
 const woStopBtn = label => S.canWrite ? `<div class="actions"><button class="linkbtn" data-act="woStop">${label}</button></div>` : '';
 function woStepRow(P, w, i){
   const cls = w.past ? (w.clean ? 'done' : 'slip') : w.now || (!P.live && i === 0) ? 'now' : 'later';
-  const sub = [`${money(w.limit)} to live on`, w.minUp > .005 ? `${money(w.minUp)} more for AIB’s 10%` : '', w.topUp ? `${money(w.topUp)} to the Bills Pocket` : '', w.jb ? `${money(w.jb)} of Joint bills` : '', w.real && w.real.emerg > .005 ? `${money(w.real.emerg)} real emergency, not counted` : '', w.past && !w.clean ? w.slips.map(s => WO_SLIP[s]).join(', ') : ''].filter(Boolean).join(' · ');
+  const sub = [`${money(w.limit)} to live on`, w.minUp > .005 ? `${money(w.minUp)} more for AIB’s 10%` : '', w.topUp ? `${money(w.topUp)} tops up a pot` : '', w.jb ? `${money(w.jb)} of Joint bills` : '', w.real && w.real.emerg > .005 ? `${money(w.real.emerg)} real emergency, not counted` : '', w.past && !w.clean ? w.slips.map(s => WO_SLIP[s]).join(', ') : ''].filter(Boolean).join(' · ');
   return `<div class="rung ${cls}"><span class="rn">${w.past && w.clean ? '✓' : w.k}</span><div><b>Week of ${dshort(w.ws)}</b><p>${esc(sub)}</p></div><span class="rw">${m0(w.card)} → card</span></div>`;
 }
 function woStepsPanel(P){   // the steps: a bit less to live on each week, the same bit more to the card
@@ -183,7 +185,8 @@ function woCover(){ return once('woCover', () => {   // every bill in the weeks 
   const t = today(), z = addDays(t, 7 * WO_COVER_WEEKS), T = pocketTop(), P = pocketSim({days: dayDiff(t, z), topUp: T ? T.amt : 0}), rows = [];
   if (P) for (const r of P.rows) rows.push({name: r.name, due: r.d, by: addDays(r.d, -1), from: 'Bills Pocket', prio: prioOf(r), amt: r.amt, ok: r.ok, short: r.ok ? 0 : woR(-r.after), top: !!(T && r.d >= T.first.d)});
   for (const b of vaultBills()){ const v = vaultStatus(b); if (!v.next || v.next > z) continue;
-    rows.push({name: b.name, due: v.next, by: v.out, from: 'Vault', prio: billPrio(b), amt: v.amt, ok: v.atOut >= v.amt - .005, short: woR(Math.max(0, v.amt - v.atOut)), weekly: v.weekly}); }
+    const gap = vaultGaps().some(g => g.b === b), cp = cardPayday(weekStartOf(t)), pay = cp < t ? t : cp, fix = gap && pay < v.next && !!woNow();   // payday's route fills it before it's charged
+    rows.push({name: b.name, due: v.next, by: fix ? pay : v.out, from: 'Vault', prio: billPrio(b), amt: v.amt, top: fix, ok: fix || v.atOut >= v.amt - .005, short: woR(Math.max(0, v.amt - v.atOut)), weekly: v.weekly}); }
   for (const x of accOut('joint', addDays(t, 1), z)) rows.push({name: x.name, due: x.d, by: addDays(x.d, -1), from: 'Joint', prio: prioOf(x), amt: x.amt, ok: true, short: 0});   // taken off that week's money to live on
   rows.sort((a, b) => a.by - b.by || a.prio - b.prio);
   return {rows, T, short: rows.filter(r => !r.ok)};
@@ -219,7 +222,7 @@ function woExtra(){ return once('woExtra', () => {   // extra money in the last 
     if (tr && am && has(am.a) && has(am.p) && num(am.a) > num(am.p) + .5){ const d = ((wk.transfersAt || {})[who] || iso(cardPayday(pd(wsI)))).slice(0, 10); if (d >= a) list.push({d, amt: woR(num(am.a) - num(am.p)), what: `${WHO_INC[who].name}’s pay, more than planned`}); } }
   if (!list.length) return null;
   const from = iso(addDays(pd(list.map(x => x.d).sort()[0]), -3)), got = woR(list.reduce((s2, x) => s2 + x.amt, 0));
-  const sent = woR(S.moves.filter(m => m.from === 'joint' && ['ef', 'bills', 'vaults', 'card', 'aib'].includes(m.to) && m.date >= from).reduce((s2, m) => s2 + num(m.amount), 0));   // moved on by hand since (a pay often lands a day or two before it's ticked): already placed
+  const sent = woR(S.moves.filter(m => m.from === 'joint' && !m.step && ['ef', 'bills', 'vaults', 'card', 'aib'].includes(m.to) && m.date >= from).reduce((s2, m) => s2 + num(m.amount), 0));   // moved on by hand since (a pay often lands a day or two before it's ticked): already placed
   const left = woR(got - sent); if (left < 1) return null;
   let rest = left; const plan = [];
   for (const [name, owe] of [['the emergency fund', efOwed()], ['the Bills Pocket', potOwed('bills').owe], ['the Vault', potOwed('vaults').owe]]){ const x = woR(Math.min(rest, owe)); if (x >= .5){ plan.push({name, amt: x}); rest = woR(rest - x); } }
@@ -230,7 +233,6 @@ function woExtra(){ return once('woExtra', () => {   // extra money in the last 
 function woTodos(out){   // To do: ask Rory, start it once he said yes, a week going over
   if (!flow().configured || !essentialsKnown() || !S.canWrite) return;
   const q = woAsked(), A = woAnswer(q), N = woNow();
-  if (N && N.slips.length) out.push({st: 'bad', txt: `Way out: this week repeats its step (${N.slips.map(s => WO_SLIP[s]).join(', ')}). Next week is a new chance.`, to: 'wayout'});
   { const C = woCover(), X = woPause(woState()); if (C.short.length) out.push({st: 'bad', txt: `${C.short[0].name} wouldn’t have all its money by ${dshort(C.short[0].by)}: ${money(C.short[0].short)} short. See Plan → Way out.`, to: 'wayout'});
     if (X && X.bills.length) out.push({st: 'warn', txt: `To keep the shop in the week of ${dshort(X.w.ws)}: pause ${X.bills.map(r => r.name).join(', ')} this time, with Rory.`, to: 'wayout'}); }
   { const X = woExtra(); if (X) out.push({st: 'warn', txt: `${money(X.left)} extra came in (${X.what}): ${X.plan.map(p => `${money(p.amt)} to ${p.name}`).join(', ')}. Extra money isn’t money to live on.`, to: 'transfers'}); }

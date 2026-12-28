@@ -41,12 +41,12 @@ function todoParts(txt){   // a To do line in two parts: what to do, and the det
   return m ? [m[1].replace(/:$/, ''), capital(m[2])] : [txt, ''];
 }
 function iosNext(todos){   // the one thing that matters most right now, as the screen's one solid button
-  const n = S.canWrite ? payToDo().length : 0, first = todos[0], act = first && first.act && first.btn && S.canWrite;
+  const due = S.canWrite ? payToDo().filter(x => !inRoute(x)) : [], n = due.length, first = todos[0], act = first && first.act && first.btn && S.canWrite;
   let it;
   if (first && first.st === 'bad') it = {icon: 'alert', t: todoParts(first.txt), to: first.to, act};
-  else if (n) it = {icon: 'euro', t: [`${n} thing${n > 1 ? 's' : ''} to confirm today`, payToDo().slice(0, 3).map(x => x.name.replace(/ → .*$/, '').replace(/’s personal$/, '')).join(', ') + (n > 3 ? '…' : '')], to: 'week', pay: true};
+  else if (n) it = {icon: 'euro', t: [`${n} thing${n > 1 ? 's' : ''} to confirm today`, due.slice(0, 3).map(x => x.name.replace(/ → .*$/, '').replace(/’s personal$/, '')).join(', ') + (n > 3 ? '…' : '')], to: 'week', pay: true};
   else if (first) it = {icon: first.st === 'warn' ? 'alert' : 'bolt', t: todoParts(first.txt), to: first.to, act};
-  else return {html: `<div class="ios-go ok"><span class="c">${ico('check')}</span><span class="txt"><b>All done</b><small>Nothing needs you today.</small></span></div>`, used: 0};
+  else return {html: route() ? '' : `<div class="ios-go ok"><span class="c">${ico('check')}</span><span class="txt"><b>All done</b><small>Nothing needs you today.</small></span></div>`, used: 0};
   const body = `<span class="c">${ico(it.icon)}</span><span class="txt"><b>${esc(it.t[0])}</b>${it.t[1] ? `<small>${esc(it.t[1])}</small>` : ''}</span>`;
   return {html: it.act ? `<div class="ios-go">${body}<button type="button" class="gobtn" data-act="${first.act}" data-id="${esc(first.id || '')}">${esc(first.btn)}</button></div>` : `<button type="button" class="ios-go" data-act="tab" data-to="${it.to || 'today'}">${body}${ico('chev')}</button>`, used: it.pay ? 0 : 1};
 }
@@ -343,6 +343,7 @@ document.addEventListener('click', async e => {
     case 'payEarly': await payEarly(); await enSync(); break;
     case 'payOpen': S.payOpen = S.payOpen === b.dataset.k ? null : b.dataset.k; S.err = ''; render(); break;
     case 'ppSave': await ppSave(b.dataset.k); await enSync(); break;
+    case 'routeDone': await routeDone(b.dataset.id, b.dataset.v === 'typed'); break;
     case 'stepDone': await stepSave(b.dataset.w, b.dataset.id, true); break;
     case 'stepAmt': await stepSave(b.dataset.w, b.dataset.id, false); break;
     case 'tickKey': await tickKey(b.dataset.w, b.dataset.id, b.dataset.v === '1'); break;
