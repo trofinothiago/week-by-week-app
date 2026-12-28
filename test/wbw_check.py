@@ -498,7 +498,7 @@ with sync_playwright() as p:
         for k in ('prsiOk', 'roryReliefOk'):
             v0 = ev(f"() => PL().{k} || null"); act('planTog', k=k); ok('Plan: tick ' + k, bool(ev(f"() => PL().{k} || null")) != bool(v0)); act('planTog', k=k); ok('Plan: untick ' + k, bool(ev(f"() => PL().{k} || null")) == bool(v0))
         q = "() => [num(st().cardWeekly), num(PL().efWeekly)]"; a = ev(q); act('planExtra', x=5); b = ev(q); ok('Plan: €5 more on the card', b == [a[0] + 5, a[1]], [a, b])
-        if b[1] > 0: act('planEfToCard'); c = ev(q); ok('Plan: the fund’s money to the card', c == [b[0] + b[1], 0], c)
+        if b[1] > 0: act('planEfToCard'); w(900); c = ev(q); ok('Plan: the fund’s money to the card', c == [b[0] + b[1], 0], c)
         act('planCardToEf'); c2 = ev(q); ok('Plan: the card’s money to the fund', c2[0] == 0 and abs(c2[1] - b[0] - b[1]) < .01, c2)
         # electricity: a reading, a bill and the tariff, each saved and taken back
         if ev("() => enOn()"):
