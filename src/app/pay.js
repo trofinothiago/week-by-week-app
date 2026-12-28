@@ -57,7 +57,7 @@ function payItems(from, to){   // bill payments whose pay day falls between from
 }
 function payNow(){   // every payment whose day has come (from the system start, up to 14 days back), paid or not
   const t = today(), from = payFrom(), out = payItems(from, t).filter(x => x.logged || !autoBill(x.b) || x.b.variable || dayDiff(x.on, t) <= 2);   // a direct debit takes itself: it stays 3 days for a check, then drops off; one whose amount changes stays until its real amount is logged
-  const ws = weekStartOf(t), cp = cardPayday(ws), cs = cardState(), s0 = st(), wkT = (S.weeks[iso(ws)] || {}).transfers || {};
+  const ws = weekStartOf(t), cs = cardState(), s0 = st();
   if (flow().configured) for (const wsX of [ws, addDays(ws, 7)]){   // this week's transfers from their payday, and next week's if a bank holiday brings the money into this week
     if (addDays(wsX, 6) < from) continue;
     const cpX = cardPayday(wsX), trX = (S.weeks[iso(wsX)] || {}).transfers || {};
@@ -104,7 +104,7 @@ function payHow(it){
   return `Paid from ${ACC[b.account]?.short || 'a personal'} account.`;
 }
 function payRow(it){
-  const t = today(), open = S.payOpen === it.key;
+  const open = S.payOpen === it.key;
   const auto = ['card', 'step', 'stmt'].includes(it.kind) || (it.kind === 'bill' && autoBill(it.b));
   const when = !it.late ? 'today' : auto ? `since ${fWD.format(it.on)} ${dshort(it.on)}` : `<span class="neg">late · ${fWD.format(it.on)} ${dshort(it.on)}</span>`;
   if (it.kind === 'step' || it.kind === 'move' || it.kind === 'stmt') return `<div class="payrow${open ? ' open' : ''}"><div class="paymain"><div><b>${esc(it.kind === 'step' ? shortRoute(it.x.from, it.x.to) : it.kind === 'move' ? shortRoute(it.m.from, it.m.to) : it.name)}</b><small>${esc(it.kind === 'step' ? `${it.x.when}. ${it.x.id === 'rory' || it.x.id === 'thiago' ? 'Weekly transfer.' : 'Weekly transfer from the Joint account.'}` : it.kind === 'move' ? `${it.m.b.name} is due ${fWD.format(it.m.due)} ${dshort(it.m.due)}. ${it.m.toCard ? 'Send the Vault money to AIB savings and pay it off the card.' : 'Move it today, so the direct debit finds the money.'}` : (M => `Due today. We pay ${money(M.due)} (10% of the statement, or the minimum of ${money(M.min)} if more${M.real ? '' : '; an estimate'}); paid since the statement of ${dshort(it.c.S)}: ${money(it.paid)}${it.paid >= M.due - .005 ? ' ✓' : `, ${money(M.due - it.paid)} still to pay`}. Check it in the AIB app.`)(cardMinFor(it.c)))}</small></div><div class="payr"><span class="mono">${it.amount != null ? money(it.amount) : ''}</span><small>${it.kind === 'stmt' && !it.late ? 'due today' : when}</small></div></div>
@@ -191,7 +191,7 @@ function weekTotals(ws){
     if (it.kl && (it.kl.p ? it.kl.p.paidFrom || 'card' : 'card') === 'card') continue;
     if (it.ln && it.ln.l && it.ln.l.paidFrom === 'card') continue;
     bills += itemAmt(it); }
-  const card = S.cardlog.filter(e => e.type === 'payment' && (e.weekly === iso(ws) || (!e.weekly && inWeek(e.date || '', ws)))).reduce((t, e) => t + num(e.amount), 0);
+  const card = cardPaysIn(ws).reduce((t, e) => t + num(e.amount), 0);
   const cats = {}; sp.forEach(x => { const c = x.kind === 'unknown' ? 'Unexplained' : x.cat || 'Other'; cats[c] = (cats[c] || 0) + num(x.amount); });
   return {ws, spend: sumAmt(sp), bills, card, cats, n: sp.length};
 }
@@ -217,7 +217,7 @@ function weekColsSVG(hist, C){
 }
 function loggedThisWeek(){
   const ws = weekStartOf(today()), rows = [], ed = S.canWrite;
-  S.cardlog.filter(e => e.type === 'payment' && (e.weekly === iso(ws) || (!e.weekly && inWeek(e.date || '', ws)))).forEach(e => rows.push({d: e.date, n: 'AIB card', s: e.weekly ? 'weekly payment' : e.note || 'extra payment', a: num(e.amount),
+  cardPaysIn(ws).forEach(e => rows.push({d: e.date, n: 'AIB card', s: e.weekly ? 'weekly payment' : e.note || 'extra payment', a: num(e.amount),
     undo: !ed ? '' : e.weekly ? `<button class="linkbtn" data-act="cardWkDel" data-w="${esc(e.weekly)}">Undo</button>` : `<button class="linkbtn" data-act="cardDel" data-id="${esc(e.id)}">Undo</button>`}));
   activeBills().forEach(b => (b.history || []).filter(h => pd(h.date) && inWeek(h.date, ws)).forEach(h => rows.push({d: h.date, n: occName(b, pd(h.due || h.date)), a: num(h.amount), s: b.account === 'nubank' ? 'via Wise' : '',
     undo: ed && h.at ? `<button class="linkbtn" data-act="ppUndo" data-id="${esc(b.id)}" data-at="${esc(h.at)}">Undo</button>` : ''})));

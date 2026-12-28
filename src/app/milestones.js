@@ -31,7 +31,7 @@ function achData(){ return once('achData', () => {   // every milestone reached 
   { const vals = sortedChecks().filter(c => has(c.ef));   // the emergency fund, from the money checks
     for (const m of ACH_BY.ef.marks){ const c = vals.find(x => num(x.ef) >= m - .005); if (c) push('ef', m, pd(c.date)); } }
   nth('chk', [...new Set(sortedChecks().map(c => c.date))].map(pd));
-  nth('told', S.spending.filter(x => x.told === 'before' && pd(x.date)).sort((a, b) => a.date.localeCompare(b.date) || (a.at || '').localeCompare(b.at || '')).map(x => pd(x.date)));
+  nth('told', S.spending.filter(x => x.told === 'before' && pd(x.date)).sort(oldest).map(x => pd(x.date)));
   { const ends = [];   // a loan paid off on its last instalment; every debt at €0 once the card is too
     for (const l of S.loans){ const ks = loanInst(l), last = ks[ks.length - 1]; if (last && last.paid){ ends.push(last.d); push('debt', `l-${l.id}`, last.d, `${l.lender ? l.lender + ' · ' : ''}${l.what || 'Loan'} paid off`); } }
     const card0 = out.find(x => x.id === 'card.0'), dz = debts();

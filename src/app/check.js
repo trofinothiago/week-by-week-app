@@ -1,6 +1,6 @@
 /* ==== the money check: typing it, and does the money add up ==== */
 const checkNet = c => num(c.joint) + num(c.bills) + num(c.vaults) + num(c.ef) + num(c.aib) - num(c.card) - otherDebtAt(c.date);
-function sortedChecks(){ return S.checks.filter(c => pd(c.date)).sort((a, b) => a.date.localeCompare(b.date) || (a.at || '').localeCompare(b.at || '')); }
+function sortedChecks(){ return S.checks.filter(c => pd(c.date)).sort(oldest); }
 function checksList(){   // every money check, newest first, with whether it added up and Delete (Week, step 2)
   const chks = sortedChecks(), N = {joint: 'Joint', bills: 'Bills Pocket', vaults: 'Vaults', ef: 'Emergency fund', aib: 'AIB savings', card: 'Card owes'};
   const adds = c => { const r = recFor(c.id); if (!r) return ''; const x = recState(r); return ` <span class="chip ${x}">${x === 'ok' ? '✓ adds up' : x === 'warn' ? `${money(Math.abs(r.gap))} explained` : `✕ ${r.gap < 0 ? '−' : '+'}${money(Math.abs(r.gap))}`}</span>`; };
@@ -67,7 +67,6 @@ const localDay = stamp => { const x = new Date(stamp); return isNaN(x) ? null : 
 const sharedBuy = x => ['joint', 'card', 'bills'].includes(x.paidFrom) && !x.sched;   // a purchase from our shared money (pre-orders are counted by their card charge); the month result and the year use this one rule
 const wiseDue = w => { const h = S.bills.flatMap(b => b.history || []).find(x => x.wiseId === w.id); return pd(h && h.due) || pd(w.date); };   // the due day a transfer to Brazil paid
 function flowRows(a, z, card0, opt = {}){ // money in and out of our shared accounts between a (exclusive) and z (inclusive); opt.own {a, z, done}: the bills are the ones due from a to z, whenever they were paid (done: only the ones already out, or only the ones still to leave)
-  const s = st(), fl = flow();
   const inR = d => d && d > a && d <= z, rows = [], sIn = (x, stamp) => opt.sA ? stamp > opt.sA && stamp <= opt.sZ && !!pd(x.date) : inR(pd(x.date));   // between two money checks: by the time it was logged
   const own = opt.own, inOwn = d => own.done == null || (own.done ? d <= today() : d > today());
   const add = (kind, name, amt, d) => { if (Math.abs(amt) >= 0.005) rows.push({kind, name, amt, d: d || null}); };
@@ -105,7 +104,7 @@ function reconcile(c0, c1){
   const sum = k => rows.filter(r => r.kind === k).reduce((t, r) => t + r.amt, 0);
   const expected = rows.reduce((t, r) => t + r.amt, 0), actual = poolOf(c1) - poolOf(c0), gap = actual - expected;
   const tol = Math.max(15, rows.reduce((t, r) => t + Math.abs(r.amt), 0) * 0.02);
-  return {a, z, rows, inSum: sum('in'), billSum: sum('bill'), spendSum: sum('spend'), outSum: sum('out'), cashSum: sum('cash'), expected, actual, gap, tol, ok: Math.abs(gap) <= tol, days: dayDiff(a, z), c0, c1, note: c1.gapNote || ''};
+  return {a, z, rows, inSum: sum('in'), billSum: sum('bill'), spendSum: sum('spend'), outSum: sum('out'), cashSum: sum('cash'), expected, actual, gap, tol, ok: Math.abs(gap) <= tol, days: dayDiff(a, z), c1, note: c1.gapNote || ''};
 }
 function recPairs(){ return once('recPairs', () => {   // the pairs of money checks to compare, oldest first; nothing is worked out here, because most screens only need the last one
   const all = sortedChecks().filter(chkComplete), cs = all.filter((c, i) => !(all[i + 1] && all[i + 1].date === c.date));   // two checks on the same day: the later one replaces the earlier

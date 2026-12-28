@@ -113,10 +113,10 @@ function payWeek(ws){   // what Pay says about a week, for the report
   return {unpaid, over: Math.round(over * 100) / 100, cardMissing};
 }
 function paydayRows(a, z){   // what each payday really brought into the Joint account: the day it arrived and its real amount once ticked; the plan for a payday not ticked; at = when it landed (the tick on the day, else midday)
-  const s = st(), fl = flow(), out = [];
+  const out = [];
   for (let ws = weekStartOf(addDays(a, 1)); ws <= z; ws = addDays(ws, 7)){
     const w = S.weeks[iso(ws)] || {}, tr = w.transfers || {}, at = w.transfersAt || {}, am = w.amounts || {};
-    for (const [id, key, plan] of [['rory', 'paydayRory', toJointPay('rory')], ['thiago', 'paydayThiago', toJointPay('thiago')]]){
+    for (const [id, plan] of [['rory', toJointPay('rory')], ['thiago', toJointPay('thiago')]]){
       const pdx = payDate(id, ws); if (!pdx && payFreq(id) !== 'weekly') continue;   // no pay that week
       const due = pdx ? pdx.d : addDays(ws, 4);   // bank holidays included
       let d = due, amt = plan, stamp = '';

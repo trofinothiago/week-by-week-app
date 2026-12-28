@@ -79,7 +79,7 @@ function commitTimeline(opt){
   const W = chartW(680), nw = W < 600, H = 230, L = nw ? 54 : 60, R = 10, T = 16, B = 30, n = cs.length, gap = nw ? 2 : 3, bw = (W - L - R) / n - gap;
   const max = Math.max(inc, ...cs.map(x => x.c.committed + x.c.g.personal)) * 1.04;
   const y = v => T + (H - T - B) * (1 - v / max);
-  const keys = BUD.map(b => b[0]).concat('whatif', 'saving'), col = Object.fromEntries(BUD.map(b => [b[0], b[2]]).concat([['whatif', 'var(--ink)'], ['saving', 'var(--pocket)']]));
+  const col = Object.fromEntries(BUD.map(b => [b[0], b[2]]).concat([['whatif', 'var(--ink)'], ['saving', 'var(--pocket)']]));
   const bars = cs.map(({m, c}, i) => {
     let acc = 0; const x = L + i * (bw + gap) + gap / 2;
     const order = ['bills', 'reserve', 'extra', 'vaults', ...ESS_BUD.map(([k]) => k), 'debts', 'card', 'whatif', 'personal', 'saving'];
@@ -133,7 +133,7 @@ function budgetWhatIf(removable, verdict, changed, after, base, o, wi){
     ${wi.monthly || o.remove.length ? '<div class="actions"><button class="btn small" data-act="wiClear">Clear</button></div>' : ''}</section>`;
 }
 function vBudget(){
-  const s = st(), pr = project(0), base = {payoff: pr && pr.payoff};
+  const pr = project(0), base = {payoff: pr && pr.payoff};
   const now = commitAt(monthStart(today()), base);
   if (!(now.income > 0)) return `<div class="stack"><section class="panel"><header><h2>Budget</h2></header>${emptyBox('Add both incomes in Settings, then bills, loans and the card payment. This page then shows how much of your income is committed and how much is free, month by month.', 'goSetup', 'Open Settings')}</section></div>`;
   const stt = commitState(now.pct), R = commitReal(monthStart(today()));

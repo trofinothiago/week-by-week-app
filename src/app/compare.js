@@ -90,11 +90,11 @@ function cmpDecision(c, E){   // where the decision stands: rate every service �
   const stale = !!(R && R.asked && (!row || (R.price != null && Math.abs(num(R.price) - num(row.k.monthly)) > .005)));   // the plan or its price changed after Rory was asked
   const waitTill = R && R.asked && row && row.diff > .005 ? Date.parse(R.asked) + CMP_WAIT_H * 3600e3 : null;
   const yes = !!(R && R.answer === 'yes' && !stale), no = !!(R && R.answer === 'no');
-  return {R, row, stale, waitTill, yes, no, canAsk: !!(E && !E.unrated.length), waiting: !!(R && R.asked && !R.answer && !stale),
+  return {R, row, stale, waitTill, yes, no, waiting: !!(R && R.asked && !R.answer && !stale),
     askAgainFrom: no && R.answeredAt ? Date.parse(R.answeredAt) + CMP_REASK_D * 864e5 : null,
     ready: yes && (!waitTill || Date.now() >= waitTill) && !!row && row.st !== 'bad'};
 }
-function cmpUseLine(E, r){   // what Rory reads about a plan: what we'd use, what we never would
+function cmpUseLine(r){   // what Rory reads about a plan: what we'd use, what we never would
   return [r.used && r.used.length ? `we’d use ${cmpNames(r.used)}` : '', r.unused && r.unused.length ? `never: ${cmpNames(r.unused)}` : ''].filter(Boolean).join(' · ');
 }
 async function cmpAsk(pid){   // step 2: the plan Thiago wants goes to Rory
@@ -106,7 +106,7 @@ async function cmpAsk(pid){   // step 2: the plan Thiago wants goes to Rory
   const id = await cmpSave(true); if (!id) return;
   const c = {...cmpFromForm(), id}, E = cmpEval(c), r = E.rows.find(x => x.p.id === pid), at = new Date().toISOString(), again = !!(c.rory && c.rory.asked);
   const costTxt = r.diff < -.005 ? `${money(-r.diff)} a month less than now` : r.diff > .005 ? `${money(r.diff)} a month more than now` : 'the same as now';
-  const rory = {plan: pid, planName: r.p.name, price: Math.round(r.k.monthly * 100) / 100, diff: r.diff, asked: at, verdict: r.st, use: cmpUseLine(E, r)};   // the question; Rory's answer is his own (answers)
+  const rory = {plan: pid, planName: r.p.name, price: Math.round(r.k.monthly * 100) / 100, diff: r.diff, asked: at, verdict: r.st, use: cmpUseLine(r)};   // the question; Rory's answer is his own (answers)
   try {
     await S.db.doc('compare/' + id).set({...cmpDoc(c), rory, updatedAt: at, createdAt: c.createdAt || at});
     await logChange('decision', `${again ? 'Asked Rory again' : 'Asked Rory'} (Compare, ${c.name}): ${r.p.name} at ${money(r.k.monthly)} a month, ${costTxt}${rory.use ? `; ${rory.use}` : ''}. The page says: ${CMP_LABEL[r.st]}.`, {cmp: id, step: 'ask', short: `Thiago asks: ${c.name} · ${r.p.name}, ${money(r.k.monthly)} a month (${costTxt})`});
@@ -147,7 +147,7 @@ function roryAskCard(){   // Rory's view, live: what Thiago is asking him, and (
   const box = x => !S.canAnswer ? '' : `<div class="cmpans">${field('ans', x.ref, 'Your answer, in your words', {ph: x.kind === 'compare' ? 'OK, but only the Family plan' : x.kind === 'plan' ? 'Yes, let’s try it' : 'Yes, it can wait a week'})}${errLine(S.errAt === 'ans' + x.ref)}<div class="actions"><button class="btn strong" data-act="roryAnswer" data-k="${x.kind}" data-id="${esc(x.ref)}" data-v="yes">Yes</button><button class="btn" data-act="roryAnswer" data-k="${x.kind}" data-id="${esc(x.ref)}" data-v="no">No</button></div></div>`;
   const row = x => { if (x.kind === 'plan'){ const f = woState(x.q).weeks, a = f[0], z = f[f.length - 1]; return `<div class="brow"><span class="bi warn">?</span><span><b>${esc(x.title)}</b><small>Nothing more on the AIB card. First week ${m0(a.limit)} to live on and ${m0(a.card)} to the card; each clean week a bit less to live on and a bit more to the card, to ${m0(z.card)} a week. A slip repeats the step.</small></span><i></i></div>${box(x)}`; }
     if (x.kind === 'wish'){ const vd = wishVerdict(x.w); return `<div class="brow"><span class="bi warn">?</span><span><b>${esc(x.title)}</b><small>${esc(WHO[x.w.who] || '')} · a want on the wishlist · ${esc(vd.v)}${x.w.note ? ` · ${esc(x.w.note)}` : ''}</small></span><i>${m0(x.w.price)}</i></div>${box(x)}`; }
-    const r = x.D.row, use = cmpUseLine(x.E, r);
+    const r = x.D.row, use = cmpUseLine(r);
     return `<div class="brow"><span class="bi warn">?</span><span><b>${esc(x.title)}</b><small>${money(r.k.monthly)} a month · ${r.diff < -.005 ? `${money(-r.diff)} less than now` : r.diff > .005 ? `${money(r.diff)} more than now` : 'same as now'}${use ? ` · ${esc(use)}` : ''} · the page says: ${CMP_LABEL[r.st]}</small></span><i>${m0(r.k.monthly)}</i></div>${box(x)}`; };
   return `<div class="board"><section class="bcard wide bask"><h3>Thiago is asking you <span class="bh">yes or no?</span></h3><div class="blist">${list.map(row).join('')}</div>
     <p class="bsmall">${S.canAnswer ? 'Your answer goes straight to Thiago and into History, exactly as you write it. Only your account can answer.' : 'Rory answers from his own account.'}</p></section></div>`;
@@ -212,7 +212,7 @@ function cmpPlanRow(c, p, X){   // one plan: each reason it's green, amber or re
   if (!more && diff < -.005) add('ok', `Saves ${money(-diff)} a month (${money(-diff * 12)} a year).${freed >= 5 ? ` The Bills Pocket review can then lower the transfer to ${money(safeNew)} a week; what it frees closes the shop gap first.` : ''}`);
   else if (!more) add('ok', 'Costs the same as now.');
   else if (!why.some(w => w.st === 'bad' || w.st === 'warn')) add('idle', `${money(diff)} a month more than now; the money is there for it.`);
-  return cmpVerdict({p, k, st: '', missNeed: has.miss.length > 0, fewPeople: has.fewPeople, used: has.used, unused: has.unused, why, diff, dW, first, yearly, cAfter, pocket, safeNew, raise, freed, jointW, gap1, cardDays, vaultW});
+  return cmpVerdict({p, k, st: '', missNeed: has.miss.length > 0, fewPeople: has.fewPeople, used: has.used, unused: has.unused, why, diff, first, yearly, cAfter, pocket, safeNew, raise, freed, jointW, gap1, cardDays, vaultW});
 }
 function cmpPlanNeeds(c, p, X, add){   // what it has to have: everything we need, everyone who uses it, and Rory's answer
   const U = X.U, miss = X.needS.filter(x => !cmpPlanHas(p, x.key, U[x.key].min)); if (miss.length) add('bad', `Missing something we need: ${miss.map(x => x.name + (U[x.key].min ? ` (${cmpGb(U[x.key].min)} or more)` : '')).join(', ')}.`);

@@ -25,14 +25,14 @@ const chkBefore = c => new Date(Date.parse(chkAt(c)) - 1000).toISOString();   //
 const chkEarly = c => { const x = new Date(c.at || ''); return !isNaN(x) && iso(localDay(c.at)) === c.date && x.getHours() < 12; };   // a check done before noon comes before that day's bills
 function sinceCheck(acc, transfersIn){   // an account today (bills or joint): its last money check, plus what came in and went out since
   const t = today(), c = sortedChecks().filter(x => has(x[acc])).pop();
-  if (!c) return {v: 0, known: false, ins: 0, outs: 0};
+  if (!c) return {v: 0, known: false};
   const cAt = chkAt(c), ti = iso(t), after = stamp => stamp > cAt && stamp.slice(0, 10) <= ti;
   let [ins, outs] = transfersIn(after);   // the weekly transfers ticked since the check
   for (const m of S.moves) if (after(mvStamp(m))){ if (m.to === acc && !m.due) ins += num(m.amount); if (m.from === acc) outs += num(m.amount); }
   for (const x of S.spending) if (x.paidFrom === acc && after(spendStamp(x))) outs += num(x.amount);   // from the Bills Pocket only when its card had to pay (rule 1)
   for (const w of S.wise) if (wiseFrom(w) === acc && after(w.out || mvStamp(w))) outs += num(w.eur);
   for (const x of accOut(acc, pd(c.date), t)) if (x.out ? x.out > cAt : x.d > pd(c.date) || chkEarly(c)) outs += x.amt;   // a check before noon comes before that day's bills; a payment made by hand knows its moment
-  return {v: Math.round((num(c[acc]) + ins - outs) * 100) / 100, known: true, c, ins, outs};
+  return {v: Math.round((num(c[acc]) + ins - outs) * 100) / 100, known: true, c};
 }
 const stepStamp = (wk, wsI, id) => (wk.transfersAt || {})[id] || `${iso(cardPayday(pd(wsI)))}T12:00:00`;
 function pocketStart(){ return once('pocketStart', () => {   // what the Bills Pocket holds today

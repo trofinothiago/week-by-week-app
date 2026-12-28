@@ -382,7 +382,7 @@ render();
   for (const name of DATA_COLLS){
     db.collection(name).onSnapshot(q => {
       const arr = q.docs.map(d => ({id: d.id, ...d.data()}));
-      S[name] = name === 'weeks' ? Object.fromEntries(arr.map(w => [w.id, w])) : arr;
+      S[name] = name === 'weeks' ? {...Object.fromEntries(arr.map(w => [w.id, w])), ...weekSaving} : arr;
       S.got[name] = true; sched();
     }, onErr);
   }

@@ -43,7 +43,7 @@ function monthResult(m0){ return once(`monthResult|${iso(monthStart(m0))}`, () =
     proj = sum(rows.filter(x => x.kind !== 'cash')) + sum(projRows);
   }
   const early = billsTimeline().filter(b => !['rory', 'thiago'].includes(b.account)).flatMap(billPays), ahead = early.filter(o => o.d >= a0 && o.d <= zA && o.due > z0).reduce((v, o) => v + o.amt, 0), before = early.filter(o => o.d < a0 && o.due >= a && o.due <= z0).reduce((v, o) => v + o.amt, 0);
-  return {a0, a, z: zA, z0, isCur, partial: a > a0, ahead, before, rows, inSum: sum(rows, 'in'), billSum: sum(rows, 'bill'), spendSum: sum(rows, 'spend'), outSum: sum(rows, 'out'), net: sum(rows.filter(x => x.kind !== 'cash')), proj, projRows, projIn: sum(projRows, 'in'), projOut: sum(projRows) - sum(projRows, 'in')};
+  return {a0, a, z: zA, z0, isCur, partial: a > a0, ahead, before, rows, inSum: sum(rows, 'in'), billSum: sum(rows, 'bill'), spendSum: sum(rows, 'spend'), outSum: sum(rows, 'out'), net: sum(rows.filter(x => x.kind !== 'cash')), proj, projIn: sum(projRows, 'in'), projOut: sum(projRows) - sum(projRows, 'in')};
 }); }
 const monthEnding = r => !r ? null : r.isCur && r.proj != null ? r.proj : r.net;
 function sharedSeries(){ // past: money checks; future: the plan
@@ -122,7 +122,6 @@ function balPast(six, C, ss, B, last){
     ${(() => { if (!flow().configured) return ''; const ms = planMilestones(planState()).slice(0, 5); return ms.length ? `<div class="ledger">${ms.map(m => `<div class="lrow"><span class="d">${esc(fMYL.format(m.d))}</span><span class="n">${esc(m.t)}</span><span class="a"></span></div>`).join('')}</div>` : ''; })()}</section>`;
 }
 function balLong(){
-  const f = S.f.as || {};
   return `<section class="panel"><header><h2>Long-term things</h2><span class="mut fs85">The home, pensions, money abroad</span></header>
     <p class="mut">Optional, updated a few times a year: the home and the mortgage, Rory’s pension, money in Nubank or your personal accounts. They change the full picture but not the weekly plan.</p>
     ${S.assets.length ? `<div class="ledger">${S.assets.slice().sort((a, b) => (a.side > b.side) - (a.side < b.side) || num(b.value) - num(a.value)).map(a => `<div class="lrow"><span class="d">${a.side === 'own' ? 'Own' : 'Owe'}</span><span class="n">${esc(a.name)} <small>${esc(ASSET_KIND[a.kind] || 'Other')} · ${dlong(pd(a.date))}</small></span><span class="a">${money(a.value)} ${S.canWrite ? `<button class="btn small danger" data-act="asDel" data-id="${esc(a.id)}">Delete</button>` : ''}</span></div>`).join('')}</div>` : ''}

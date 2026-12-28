@@ -70,7 +70,7 @@ function cardState(){ return once('cardState', () => {
   bal -= vaultDue().filter(x => x.b.account === 'card' && !x.m && x.at > (last.at || `${last.date}T23:59:59`)).reduce((a, x) => a + x.amt, 0);   // and the Vault money that pays it off
   const future = log.filter(e => e.type === 'scheduled' && (e.date || '') > t);
   const highest = Math.max(...snaps.map(e => num(e.amount)), bal);
-  return {last, bal, future, snaps, highest};
+  return {last, bal, future, highest};
 }); }
 function balanceAt(dateIso){ // latest recorded balance on or before a date
   const snaps = sortedCardlog().filter(e => e.type === 'balance' && e.date <= dateIso);
@@ -90,11 +90,11 @@ function project(extra, payOverride, W, less){ return once(`project|${extra || 0
     peak = Math.max(peak, bal);
     const int = bal > 0 ? bal * apr / 52 : 0; interest += int; bal += int;
     const pay = payFor(wk); bal -= pay; d = wk; pts.push({d, bal: Math.max(bal, 0)});
-    if (bal <= 0 && !fut.some(f => f.d > d && !f.rec)) return {pts, payoff: d, peak, interest, weeks: i + 1, bal0: cs.bal};
+    if (bal <= 0 && !fut.some(f => f.d > d && !f.rec)) return {pts, payoff: d, peak, interest, weeks: i + 1};
     if (pay <= 0) break;
     wk = addDays(wk, 7);
   }
-  return {pts, payoff: null, peak, interest, bal0: cs.bal};
+  return {pts, payoff: null, peak, interest};
 }); }
 let inWeekAt = null;   // the last week asked about, with its first and last day written once: a filter over every purchase no longer formats the same two dates for each one
 function inWeek(dateIso, ws){ const k = +ws; if (!inWeekAt || inWeekAt.k !== k) inWeekAt = {k, a: iso(ws), z: iso(addDays(ws, 6))}; return dateIso >= inWeekAt.a && dateIso <= inWeekAt.z; }
@@ -126,6 +126,7 @@ function progressBar(cs){
 }
 function cardBalAt(pr, d){ if (!pr) return 0; if (pr.payoff && d >= pr.payoff) return 0; let v = pr.pts[0].bal; for (const p of pr.pts){ if (p.d <= d) v = p.bal; else break; } return v; }
 /* ---------- weekly card payments: whatever we could pay that week ---------- */
+const cardPaysIn = ws => S.cardlog.filter(e => e.type === 'payment' && (e.weekly === iso(ws) || (!e.weekly && inWeek(e.date || '', ws))));   // a week's card payments: its own and any extra one
 const weekCardPay = wsI => S.cardlog.find(e => e.type === 'payment' && e.weekly === wsI) || null;
 function cardPaidWeeks(n){ // the last n weeks that have a weekly payment logged
   const cur = iso(weekStartOf(today()));
@@ -373,8 +374,6 @@ function cardLogPanel(){
 }
 function vCard(){
   const cs = cardState(), pr = project(0), s = st();
-  const extra = num(S.f.what.extra);
-  const prX = extra > 0 ? project(extra) : null;
   const summary = cardNowPanel(cs, pr, s);
 
   const forms = cardForms();

@@ -365,7 +365,7 @@ async function planWrite(patch, logs){
   if (!needDb()) return false;
   const out = {...PL(), ...patch, updatedAt: new Date().toISOString()}; delete out.id;
   for (const k of Object.keys(out)) if (out[k] === null) delete out[k];
-  try { await S.db.doc('config/plan').set(out); for (const [k, t] of logs) await logChange(k, t); return true; } catch (e) { writeErr(e); return false; }
+  try { if ('efWeekly' in patch) await freezeTicked(['ef']); await S.db.doc('config/plan').set(out); for (const [k, t] of logs) await logChange(k, t); return true; } catch (e) { writeErr(e); return false; }
 }
 async function planSave(){
   const v = S.f.plan; if (!v){ toast('Nothing changed'); return; }
@@ -414,13 +414,13 @@ const MIL = 1000000;
 const MIL_RATES = [['careful', 'Careful', 0.03], ['middle', 'Middle', 0.05], ['strong', 'Strong', 0.07]];
 const MIL_MARKS = [10000, 100000, 250000, 500000, 1000000];
 function milInputs(){
-  const p = PL(), s = st(), f = S.f.mil || {}, P = planState(), sim = P.sim;
+  const p = PL(), f = S.f.mil || {}, P = planState(), sim = P.sim;
   const base = Math.max(0, sim.after * 52 / 12);                                   // everything the plan frees up once debts are gone and the fund is full
   const fut = num(p.futureIncomeThiago), share = has(p.workInvestShare) ? num(p.workInvestShare) / 100 : 0.5;
   const workExtra = fut > incWeekly('thiago') ? (fut - incWeekly('thiago')) * 52 / 12 * share : 0;
   const working = f.work === 'yes' && workExtra > 0, extra = num(f.extra) || 0;
   const start = P.open ? today() : sim.investFrom;
-  return {P, sim, base, workExtra, working, extra, monthly: base + (working ? workExtra : 0) + extra, start, vehicle: f.vehicle === 'etf' ? 'etf' : 'pia', fut, share};
+  return {P, sim, base, workExtra, extra, monthly: base + (working ? workExtra : 0) + extra, start, vehicle: f.vehicle === 'etf' ? 'etf' : 'pia', share};
 }
 function milSim(monthly, rate, vehicle, start0, years){
   const PIA = fact('pia'), opens = pd(PIA.opens), cap = num(PIA.v || 12000) * 2 / 12, free = num(PIA.taxFree || 50000) * 2, chg = num(PIA.charge ?? 1) / 100;   // two accounts, one each, as announced
@@ -453,11 +453,11 @@ function milChartSVG(lines, C){
 }
 const yrsTxt = (a, b) => { if (!a || !b) return '—'; const y = dayDiff(a, b) / 365.25; return y < 1 ? `${Math.round(y * 12)} months` : `${y.toFixed(y < 10 ? 1 : 0)} years`; };
 function milProfile(I){
-  const fl = flow(), s = st(), P = I.P, c = commitAt(monthStart(today()), {payoff: P.sim.cardOff}), B = balanceSheet(), sk = streak();
+  const s = st(), P = I.P, c = commitAt(monthStart(today()), {payoff: P.sim.cardOff}), B = balanceSheet(), sk = streak();
   const inc = c.income, saveM = (num(PL().efWeekly) + Math.max(0, num(s.cardWeekly))) * 52 / 12, rate = inc > 0 ? saveM / inc : 0;
   const slips8 = S.spending.filter(x => isSlip(x) && pd(x.date) >= addDays(today(), -55)).length;
   const label = !P.done.debt ? 'Building the base' : !P.done.full ? 'Building safety' : P.open ? 'Ready to invest' : 'Almost ready';
-  return {inc, c, B, rate, saveM, slips8, sk, label, rows: [
+  return {inc, c, B, rate, sk, label, rows: [
     ['Income', `${money(inc).replace('.00', '')} a month`, num(s.incomeThiago) > 0 ? `Two incomes: ${['thiago', 'rory'].map(w => `${WHO_INC[w].name} ${incType(w) === 'welfare' ? 'social welfare' : incType(w) === 'salary' ? 'salary' : 'other income'}`).join(', ')}.${['thiago', 'rory'].some(w => incType(w) === 'welfare') ? ' A welfare payment can change.' : ''}` : 'One income.'],
     ['Already promised', pctTxt(c.pct), c.pct > .8 ? 'Very little room: anything new has to replace something.' : c.pct > .65 ? 'Tight, but workable.' : 'There is room to grow savings.'],
     ['Saving or paying off', `${Math.round(rate * 100)}% of income`, 'The card payment and the emergency fund. This becomes the investing money once debts are gone.'],
@@ -497,10 +497,10 @@ function milHow(){
 }
 function vMillion(){
   if (!flow().configured) return `<div class="stack"><section class="panel">${emptyBox('Set up the incomes and bills first.', 'goSetup', 'Open Settings')}</section></div>`;
-  const I = milInputs(), P = I.P, C = RC_LIVE, f = S.f.mil || {}, B = balanceSheet(), nwReal = B ? B.net : 0, nw = Math.max(0, nwReal);
+  const I = milInputs(), P = I.P, C = RC_LIVE, B = balanceSheet(), nwReal = B ? B.net : 0, nw = Math.max(0, nwReal);
   const start = I.start || addMonthsClamp(today(), 60);
   const lines = MIL_RATES.map(([k, l, r], i) => ({k, label: l, rate: r, c: [C.s1, C.s2, C.s3][i], ...milSim(I.monthly, r, I.vehicle, start, 45)}));
-  const mid = lines[1], noWork = milSim(I.base + I.extra, .05, I.vehicle, start, 45), withWork = I.workExtra > 0 ? milSim(I.base + I.extra + I.workExtra, .05, I.vehicle, start, 45) : null;
+  const mid = lines[1], withWork = I.workExtra > 0 ? milSim(I.base + I.extra + I.workExtra, .05, I.vehicle, start, 45) : null;
   const H = 60, at25 = r => (r.pts[25] || r.pts[r.pts.length - 1]).v;
   const cmp = (better, worse, word) => better.hit && worse.hit ? `${yrsTxt(better.hit, worse.hit)} ${word}` : `+${shortMoney(at25(better) - at25(worse))} after 25 years`;
   const midL = milSim(I.monthly, .05, I.vehicle, start, H), plus100 = milSim(I.monthly + 100, .05, I.vehicle, start, H), etfOnly = milSim(I.monthly, .05, 'etf', start, H), piaOnly = milSim(I.monthly, .05, 'pia', start, H);

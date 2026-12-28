@@ -49,7 +49,7 @@ function streak(){
   const last = slips[slips.length - 1];
   const start = last || st().startedOn;
   if (!start || !pd(start)) return null;
-  return {days: Math.max(0, dayDiff(pd(start), today())), since: start, fromSlip: !!last};
+  return {days: Math.max(0, dayDiff(pd(start), today())), since: start};
 }
 const keptByNo = () => S.wishlist.filter(w => w.status === 'dropped').reduce((a, w) => a + num(w.price), 0);
 /* ---------- logging a purchase, splitting a receipt, money we can't explain ---------- */
@@ -147,7 +147,6 @@ async function spendSave(prefill){
 }
 function vSpending(){
   const ws = weekStartOf(today());
-  const f = S.f.spend;
   const form = S.canWrite ? `<div class="actions"><button class="btn strong" data-act="todayOpen" data-v="log">＋ Log a purchase</button></div>` : '';
 
   const thisWeek = weekSpending(ws);
@@ -158,7 +157,7 @@ function vSpending(){
     ${thisWeek.length ? `<div class="kv">${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<span>${esc(c)}</span><span>${money(v)}</span>`).join('')}</div>
     <p>${slipsW.length ? `<span class="chip bad">${slipsW.length} slip${slipsW.length > 1 ? 's' : ''}</span> impulse or not told before buying.` : '<span class="chip ok">Shield held</span> No impulse or hidden purchases logged this week.'}</p>` : '<p class="mut">Nothing logged this week yet.</p>'}</section>`;
 
-  const buys = S.spending.filter(x => pd(x.date)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.at || '').localeCompare(a.at || '')).map(x => ({id: x.id, d: pd(x.date), sum: num(x.amount), draw: () => ({amt: money(x.amount),
+  const buys = S.spending.filter(x => pd(x.date)).sort(newest).map(x => ({id: x.id, d: pd(x.date), sum: num(x.amount), draw: () => ({amt: money(x.amount),
     what: `${esc(x.what)}${x.kind === 'unknown' ? ' <span class="chip warn">Couldn’t explain</span>' : x.kind === 'impulse' ? ' <span class="chip bad">Impulse</span>' : ''}${x.told && x.told !== 'before' ? ` <span class="chip ${x.told === 'no' ? 'bad' : 'warn'}">Rory: ${esc(TOLD[x.told] || '?')}</span>` : ''}`,
     body: `<div class="kv"><span>Who</span><span><span class="who ${WHO_C[WHO[x.who] ? x.who : 'unset']}">${esc(WHO[x.who] || '—')}</span></span><span>Category</span><span>${esc(x.cat || '—')}</span><span>From</span><span>${accChip(x.paidFrom)}</span><span>Kind</span><span>${esc(x.kind === 'unknown' ? 'Couldn’t explain' : KIND[x.kind] || '—')}</span><span>Rory knew</span><span>${esc(x.told === 'before' ? 'Before' : TOLD[x.told] || '?')}</span></div>${x.note ? `<p class="mut fs90">${esc(x.note)}</p>` : ''}${S.canWrite ? `<button class="btn small danger" data-act="spendDel" data-id="${esc(x.id)}">Delete</button>` : ''}`})}));
   const listHtml = buys.length ? `<section class="panel"><header><h2>All purchases</h2></header>${entryWeeks('buys', buys)}</section>` : '';

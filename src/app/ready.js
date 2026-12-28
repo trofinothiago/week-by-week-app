@@ -110,7 +110,7 @@ function prepStage(n){
 function prepNow(){   // the stage we're working on: the first one not finished
   const st4 = [1, 2, 3, 4].map(prepStage), cur = st4.find(s => s.done < .999) || st4[3];
   const s72 = (st4[0].done + st4[1].done) / 2, cp = cashPlan(), c72 = Math.min(1, cp.have / 140);
-  return {stages: st4, cur, pct72: Math.round((s72 * .85 + c72 * .15) * 100)};
+  return {cur, pct72: Math.round((s72 * .85 + c72 * .15) * 100)};
 }
 function prepExpiring(days = 30){
   const t = today();
@@ -146,7 +146,7 @@ function cashPlan(){ return once('cashPlan', () => {
   const amt = Math.round(Math.min(step, tgt - have) * 100) / 100, left = have < tgt - .005 ? Math.ceil((tgt - have) / step - 1e-9) : 0;
   const from = c.from === 'joint' ? 'joint' : 'ef', efAcc = efSeries().amount;
   const can = from !== 'ef' || efAcc >= amt - .005, G = prepGate(), keep = G.keep, wait = [...G.why, from === 'ef' && efAcc - amt < keep - .005 ? {s: `the fund keeps ${m0(keep)} first`, u: `the emergency fund can keep ${money(keep)} after a step (it has ${money(efAcc)})`} : null].filter(Boolean);
-  return {have, tgt, step, every, amt, next, left, doneBy: next ? addDays(next, Math.max(0, left - 1) * every * 7) : null, agreed: prepAgreed(), from, can, efAcc, due: prepAgreed() && !!next && next <= t, ins, keep, open: !wait.length, wait};
+  return {have, tgt, step, every, amt, next, left, doneBy: next ? addDays(next, Math.max(0, left - 1) * every * 7) : null, agreed: prepAgreed(), from, can, efAcc, due: prepAgreed() && !!next && next <= t, keep, open: !wait.length, wait};
 }); }
 /* official updates: only from the sources on the list */
 const wxWhen = d => `${fWD.format(d)} ${dshort(d)} ${fHM.format(d)}`;
@@ -175,7 +175,7 @@ function readyNow(G, nowRow, cp){
     ${cp.have < cp.tgt - .005 ? nowRow(0, cp.open ? `${m0(cp.amt)} every ${cp.every} weeks` : `waits: ${cp.wait[0].s}`, `${m0(cp.have)} of ${m0(cp.tgt)}`) : ''}
   </div><p class="mut fs85 tnote">Ready follows the money: the bills, the shop and the card come first (decided together, 13 Nov 2026).</p></section>`;
 }
-function readyHead(cfg, P, cp){
+function readyHead(cfg, P){
   return `<section class="panel"><header><h2>Ready for emergencies</h2><span class="mut fs85">For the two of us · ${esc(cfg.county)}</span></header>
     <div class="verdict ${P.pct72 >= 100 ? 'ok' : P.pct72 >= 50 ? 'warn' : 'idle'}"><h3>${P.pct72 >= 100 ? '✓ We can manage 72 hours on our own' : `${P.pct72}% ready for 72 hours`}</h3><p>Working on: <b>${esc(PREP_STAGE[P.cur.n].n)}</b> (${P.cur.pct}%). ${esc(PREP_STAGE[P.cur.n].why)}</p></div>
     <p class="mut fs85">${prepAgreed() ? `✓ Rory agreed to this plan${(cfg.agreed || {}).on ? ` on ${dshort(pd(cfg.agreed.on))}` : ''}.` : 'Rory hasn’t agreed to this plan yet: the cash steps wait for him.'} Buying the kit goes one step at a time, from money that’s really free; big items go on the wishlist.</p>
@@ -204,7 +204,7 @@ function vReady(){
   const chk = cfg.checkedAt ? dayDiff(localDay(cfg.checkedAt), t) : null, G = prepGate();
   const nowRow = (n, sub, end) => { const o = n ? prepOpen(n, G) : null, ok = n ? o.ok : cp.open; return `<div class="ios-row"><span class="dot ${ok ? 'ok' : 'idle'}"></span><span class="txt">${n ? esc(PREP_STAGE[n].n) : 'Cash at home'}<small>${esc(sub || o.t)}</small></span><span class="end">${end}</span></div>`; };
   const now = readyNow(G, nowRow, cp);
-  const head = readyHead(cfg, P, cp);
+  const head = readyHead(cfg, P);
   const news = readyNews(chk, cfg, al, here);
   const whyP = `<section class="panel"><header><h2>Why the warnings</h2><span class="mut fs85">Official sources, and news they back up</span></header>
     ${why.length ? `<div class="ledger">${why.slice(0, 10).map(a => `<div class="lrow"><span class="d">${a.date ? prepDate(a.date) : ''}</span><span class="n"><b>${esc(a.t)}</b>${a.what ? `<small>${esc(a.what)}</small>` : ''}<small class="src">${prepSrc(a.url)}</small></span></div>`).join('')}</div>` : '<p class="mut">Nothing saved yet.</p>'}</section>`;
@@ -226,7 +226,7 @@ function prepWhereHTML(here){   // where Thiago is: Ready follows the country; t
 }
 function prepAgreeBox(){
   if (!S.canWrite) return '';
-  const f = S.f.ppag || (S.f.ppag = {}), cp = PC().cash;
+  S.f.ppag ||= {}; const cp = PC().cash;
   return `<details${prepAgreed() ? '' : ' open'}><summary class="mut fs90">${prepAgreed() ? 'Change the agreement' : 'Decide it with Rory'}</summary>
     <p class="fs92">The plan: the kit below for the two of us, bought one step at a time from money that’s really free; ${money(cp.target)} cash at home in small notes, ${money(cp.step)} every ${cp.every} weeks from ${cp.from === 'joint' ? 'the Joint account' : 'the emergency fund'} (it stays emergency money: rule 8); big items (Starlink, power station) through the wishlist and Compare.</p>
     <div class="fld"><span class="label">Did you decide this with Rory?</span>${seg('ppag', 'ag', [['yes', 'Yes, together'], ['no', 'Not yet']])}</div>
@@ -267,10 +267,10 @@ function prepCashHTML(cp){
     ${cp.next && cp.agreed && !cp.open ? `<p class="fs90">It waits until ${esc(cp.wait.map(x => x.u).join(', and '))}. The money comes first; then ${money(cp.amt)} every ${cp.every} weeks.</p>` : ''}
     <p class="mut fs85">It counts as part of the emergency fund and follows rule 8: real emergencies only. Revolut Standard gives 5 free ATM withdrawals or €200 a month, so one €50 withdrawal never costs a fee. Keep it in one known place, out of sight; home insurance often covers only a few hundred euro in cash.${cp.from === 'ef' && !cp.can ? ` The emergency fund has ${money(cp.efAcc)} now: the next step waits until it has ${money(cp.amt)}.` : ''}</p>
     ${S.canWrite && cp.due && cp.can && cp.open ? `<div class="actions"><button class="btn strong" data-act="prepCash">Done: ${money(cp.amt)} is at home</button></div>` : ''}
-    ${list.length || used.length ? `<div class="ledger">${list.map(m => `<div class="lrow"><span class="d">${dshort(pd(m.date))}</span><span class="n"><b>${esc(mvRoute(m))}</b>${m.note ? `<small>${esc(m.note)}</small>` : ''}</span><span class="a">${m.to === 'cash' ? '+' : '−'}${money(m.amount)}</span>${S.canWrite ? `<button class="linkbtn" data-act="mvDel" data-id="${esc(m.id)}">${S.confirmMv === m.id ? 'Tap again to undo' : 'Undo'}</button>` : ''}</div>`).join('')}${used.map(x => `<div class="lrow"><span class="d">${dshort(pd(x.date))}</span><span class="n"><b>Paid in cash: ${esc(x.what)}</b><small>rule 8: put it back with the next step</small></span><span class="a">−${money(x.amount)}</span></div>`).join('')}</div>` : ''}</section>`;
+    ${list.length || used.length ? `<div class="ledger">${list.map(m => `<div class="lrow"><span class="d">${dshort(pd(m.date))}</span><span class="n"><b>${esc(mvRoute(m))}</b>${m.note ? `<small>${esc(m.note)}</small>` : ''}</span><span class="a">${m.to === 'cash' ? '+' : '−'}${money(m.amount)}</span>${mvUndoBtn(m)}</div>`).join('')}${used.map(x => `<div class="lrow"><span class="d">${dshort(pd(x.date))}</span><span class="n"><b>Paid in cash: ${esc(x.what)}</b><small>rule 8: put it back with the next step</small></span><span class="a">−${money(x.amount)}</span></div>`).join('')}</div>` : ''}</section>`;
 }
 function prepMedHTML(){
-  const L = prepMeds(), f = S.f.ppmed || (S.f.ppmed = {who: ''});
+  S.f.ppmed ||= {who: ''}; const L = prepMeds();
   return `<section class="panel"><header><h2>Regular medicines</h2><span class="mut fs85">Keep at least 7 days spare</span></header>
     ${L.length ? `<div class="ledger">${L.map(x => { const have = num(x.have), low = have < num(x.qty); return `<div class="lrow prow"><span class="d"><span class="dot ${low ? 'warn' : 'ok'}"></span> ${have} days spare</span><span class="n"><b>${esc(x.name)}</b><small>${esc(WHO[x.who] || '')}${low ? ` · ask for the repeat prescription: keep ${num(x.qty)} days` : ''}</small></span>${S.canWrite ? `<span class="pbtns"><button class="linkbtn" data-act="prepMedDays" data-id="${esc(x.id)}">Update</button><button class="linkbtn" data-act="prepDrop" data-id="${esc(x.id)}">${S.confirmPrep === 'd' + x.id ? 'Tap again' : 'Remove'}</button></span>` : ''}</div>${S.prepMed === x.id ? `<div class="formbox"><div class="form">${field('ppmd', 'days', 'Days of spare supply now', {money: true})}</div><div class="actions"><button class="btn strong" data-act="prepMedDaysSave" data-id="${esc(x.id)}">Save</button></div></div>` : ''}`; }).join('')}</div>` : '<p class="mut">None listed. Add any medicine either of us takes every day, so the kit always has a week spare.</p>'}
     ${S.canWrite ? `<details><summary class="mut fs90">Add a medicine</summary><div class="form">${field('ppmed', 'name', 'Medicine', {ph: 'Name and strength'})}${field('ppmed', 'days', 'Days of spare supply now', {money: true, ph: '3'})}</div><div class="fld"><span class="label">Whose?</span>${seg('ppmed', 'who', [['thiago', 'Thiago'], ['rory', 'Rory']])}</div>${formEnd(S.errAt === 'ppmed', 'prepMedAdd', 'Add')}</details>` : ''}
@@ -288,7 +288,7 @@ function prepPlanHTML(){
 }
 /* ---------- To do, the report, the system check ---------- */
 function prepTodos(){
-  const out = [], t = today();
+  const out = [];
   for (const a of prepAlerts().filter(a => a.level === 'act').slice(0, 2)) out.push({st: 'bad', txt: `Official warning${(a.country || HOME) !== HOME ? ` in ${PLACES[a.country].name}` : ''}: ${a.s || a.t} (${prepHost(a.url)}). Plan → Ready says what to do.`, to: 'ready', btn: 'Open', top: true});
   for (const e of prepExpiring(30).slice(0, 2)) out.push({st: e.dl < 0 ? 'bad' : 'warn', txt: `Ready kit: ${e.x.name} ${e.dl < 0 ? 'expired' : 'expires'} ${dshort(e.d)}. Use it in the weekly shop and replace it.`, to: 'ready', btn: 'Open'});
   for (const x of prepMeds().filter(x => num(x.have) < num(x.qty)).slice(0, 2)) out.push({st: 'warn', txt: `${WHO[x.who] || 'Medicine'}: ${x.name} has ${num(x.have)} days spare. Ask for the repeat prescription to keep ${num(x.qty)}.`, to: 'ready', btn: 'Open'});
@@ -306,7 +306,7 @@ function prepHealth(add){
   for (const x of S.prep){ if (!String(x.name || '').trim() || !(num(x.qty) > 0)) add('warn', 'Ready', `A kit item has no name or quantity (${x.id}).`); if (x.life && prepHave(x) > 0 && !pd(x.exp)) add('idle', 'Ready', `${x.name}: add the use-by date so the system can remind us to rotate it.`); if (x.src && !prepAllowed(x.src, PREP_PRICE)) add('warn', 'Ready', `${x.name}: its price source isn’t on the list.`); if (x.spendId && !S.spending.some(y => y.id === x.spendId)) add('idle', 'Ready', `${x.name}: its purchase was deleted. Tap Undo on it in Plan → Ready if we don’t have it.`); }
   if (cashHomeAt() < -.005) add('bad', 'Ready', `Cash at home is below zero (${money(cashHomeAt())}): a cash purchase or move is logged twice or the wrong way.`);
 }
-function prepReport(ws, D, icon){
+function prepReport(icon){
   if (!S.prep.length) return null;
   const P = prepNow(), cp = cashPlan(), exp = prepExpiring(14), al = prepAlerts('home').filter(a => a.level !== 'info').slice(0, 1);
   const rows = [

@@ -50,9 +50,9 @@ function enForecast(){ return once('enForecast', () => {
   const payDate = addDays(end, payLag);
   const app = E.readings.filter(r => num(r.eur) > 0 && pd(r.upTo)).sort((a, b) => a.upTo.localeCompare(b.upTo)).pop() || null;
   const appCheck = app ? {r: app, ours: enCost(num(app.kwh), pd(app.upTo).getDate())} : null;
-  return {E, B, last, days, start, end, rolled, used, nCov, rate, lastRate, remaining, kwh, low, high, cost, costLow, costHigh, payDate, payLag, weekPct, appCheck,
+  return {E, B, last, days, start, end, rolled, used, nCov, rate, kwh, cost, costLow, costHigh, payDate, weekPct, appCheck,
     pctKwh: lastRate ? rate / lastRate - 1 : null, pctCost: lastCostDay ? (cost / days) / lastCostDay - 1 : null, pctBill: last ? cost / num(last.total) - 1 : null,
-    perWeek: cost / (days / 7), lastCov, target: Math.ceil(cost / 5) * 5,
+    perWeek: cost / (days / 7), target: Math.ceil(cost / 5) * 5,
     readings: E.readings.slice().sort((a, b) => (b.upTo || '').localeCompare(a.upTo || '')), staleDays: lastCov ? dayDiff(lastCov, t) : null};
 }); }
 function enMonths(F){   // the bill period month by month: what the app says so far, what's still to come, the month's own forecast
@@ -65,7 +65,7 @@ function enMonths(F){   // the bill period month by month: what the app says so 
     const a = addDays(F.start, 1) > m ? addDays(F.start, 1) : m, z = F.end < me ? F.end : me, inDays = dayDiff(a, z) + 1;
     let inUsed = 0, inCov = 0; for (let d = a; d <= z; d = addDays(d, 1)){ const v = daily[iso(d)]; if (v != null){ inUsed += v; inCov++; } }
     const inKwh = inUsed + F.rate * Math.max(0, inDays - inCov);
-    out.push({m, mk, name: enMonth(m), soFar, upTo, final, eur: last && num(last.eur) > 0 ? num(last.eur) : null, monthKwh, monthCost: enCost(monthKwh, dim(m.getFullYear(), m.getMonth())), a, z, inDays, inUsed, inCov, inKwh, hasReading: !!last});
+    out.push({m, mk, name: enMonth(m), soFar, upTo, final, eur: last && num(last.eur) > 0 ? num(last.eur) : null, monthKwh, monthCost: enCost(monthKwh, dim(m.getFullYear(), m.getMonth())), a, z, inKwh, hasReading: !!last});
   }
   return out;
 }
@@ -77,7 +77,7 @@ function enReadingRows(){   // each reading with what it added since the one bef
 }
 function enSuspect(){   // readings that look like last month's total saved as this month's
   const out = [];
-  for (const x of enReadingRows()) if (x.first){ const d = pd(x.r.upTo), rate = num(x.r.kwh) / d.getDate(), usual = enUsualRate(x.r.upTo.slice(0, 7)); if (rate > Math.max(25, usual * 3)) out.push({r: x.r, rate, usual}); }
+  for (const x of enReadingRows()) if (x.first){ const d = pd(x.r.upTo), rate = num(x.r.kwh) / d.getDate(), usual = enUsualRate(x.r.upTo.slice(0, 7)); if (rate > Math.max(25, usual * 3)) out.push({r: x.r, rate}); }
   return out;
 }
 const enBill = () => S.bills.find(b => b.id === EN().billId && b.active !== false) || null;
@@ -120,7 +120,7 @@ async function enLink(){   // create the electricity bill if it isn't in the sys
     toast('Electricity bill added'); render();
   } catch (e) { writeErr(e); }
 }
-async function enReadSave(upTo, kwh, eur, quiet){
+async function enReadSave(upTo, kwh, eur){
   const d = pd(upTo); if (!d) return false;
   const r = {upTo: iso(d), kwh: Math.round(num(kwh) * 100) / 100, at: new Date().toISOString()}; if (num(eur) > 0) r.eur = Math.round(num(eur) * 100) / 100;
   const before = enForecast().cost, list = EN().readings.filter(x => x.upTo !== r.upTo).concat([r]).sort((a, b) => a.upTo.localeCompare(b.upTo)).slice(-150);
@@ -146,7 +146,7 @@ function enReadCheck(upTo, kwh){   // the app counts from the 1st of the month: 
   const d = pd(upTo); if (!d) return 'Pick the last day the app’s “so far” covers.';
   if (d > today()) return 'That day hasn’t happened yet.';
   if (!(num(kwh) > 0)) return 'Enter the kWh the app shows so far this month.';
-  { const n = d.getDate(), rate = num(kwh) / n, usual = enUsualRate(iso(d).slice(0, 7)), mk = iso(d).slice(0, 7), prevM = addDays(enMonthStart(d), -1);
+  { const n = d.getDate(), rate = num(kwh) / n, usual = enUsualRate(iso(d).slice(0, 7)), prevM = addDays(enMonthStart(d), -1);
     if (rate > Math.max(25, usual * 3)) return `${num(kwh)} kWh in ${n} day${n > 1 ? 's' : ''} of ${enMonth(d)} would be ${rate.toFixed(0)} kWh a day, about ${Math.round(rate / usual)} times our usual ${usual.toFixed(1)}. In the first days of a month the Energia app still shows last month: if it says “Your consumption in ${enMonth(prevM)}”, choose ${enMonth(prevM)} as the month.`; }
   const same = EN().readings.filter(r => r.upTo && r.upTo.slice(0, 7) === iso(d).slice(0, 7) && r.upTo !== iso(d));
   const before = same.filter(r => r.upTo < iso(d)).pop(), after = same.filter(r => r.upTo > iso(d))[0];

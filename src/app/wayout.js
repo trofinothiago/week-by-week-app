@@ -46,14 +46,14 @@ function woTrack(W0){ return once(`woTrack|${W0 ? JSON.stringify(W0) : ''}`, () 
   const cyc = {}, cc = (cardCycles() || {list: []}).list.filter(c => c.D), cycOf = ws => { const d = cardPayday(ws); return cc.find(c => c.S < d && d <= cardMinBy(c)) || null; };   // every statement's 10% (or its minimum, if more) is in by its day
   const got = (ws, planned) => { if (ws > cur) return planned; const p = weekCardPay(iso(ws)), extra = S.cardlog.filter(e => e.type === 'payment' && !e.weekly && inWeek(e.date || '', ws)).reduce((a, e) => a + num(e.amount), 0);
     return (p ? num(p.amount) : planned) + extra; };   // what really reached the card that week: its payment (or the plan, while it's still to come) and any extra
-  const minUp = (ws, step) => { const c = cycOf(ws); if (!c) return 0; const key = iso(c.S), M = cardMinFor(c);
+  const minUp = ws => { const c = cycOf(ws); if (!c) return 0; const key = iso(c.S), M = cardMinFor(c);
     if (!(key in cyc)) cyc[key] = S.cardlog.filter(e => e.type === 'payment' && e.date > key && e.date < W.start && !(e.weekly && e.weekly >= W.start)).reduce((a, e) => a + num(e.amount), 0);   // paid before the way out began
     let n = 0; for (let x = ws; cycOf(x) === c; x = addDays(x, 7)) n++;
     return Math.ceil(Math.max(0, M.due - cyc[key]) / Math.max(1, n));
   };
   const paid = (ws, card) => { const c = cycOf(ws); if (c) cyc[iso(c.S)] = (cyc[iso(c.S)] || 0) + got(ws, card); };
   for (let ws = pd(W.start), i = 0; i < 104; ws = addDays(ws, 7), i++){
-    const step = woCard(W, k), card = Math.max(step, minUp(ws, step)), put = live && ws <= cur ? woPut(ws) : 0, jb = woR(accOut('joint', ws, addDays(ws, 6)).reduce((a, x) => a + x.amt, 0));   // bills paid from the Joint that week come first too
+    const step = woCard(W, k), card = Math.max(step, minUp(ws)), put = live && ws <= cur ? woPut(ws) : 0, jb = woR(accOut('joint', ws, addDays(ws, 6)).reduce((a, x) => a + x.amt, 0));   // bills paid from the Joint that week come first too
     const w = {ws, k, card, minUp: woR(card - step), put, jb, limit: woR(cap - card - put - jb), past: live && ws < cur, now: live && iso(ws) === iso(cur)};
     paid(ws, card);
     if (live && ws <= cur){ w.real = woWeek(ws); w.slips = woSlips(w, w.real); w.clean = w.past && !w.slips.length; }
@@ -108,7 +108,7 @@ function woHeadPanel(P, Y){   // where we are: why we're stuck and Rory's yes, o
     <div class="ledger">${noteRow('We spend', `${money(Y.spent)} a week`, 'everything logged from the Joint, the card and the pots')}
     ${noteRow('What stays after the transfers', `${money(Y.stays)} a week`, `after the Bills Pocket ${m0(flow().tB)}, the Vault ${m0(flow().tV)}, the emergency fund ${m0(flow().tE)} and the card ${m0(num(st().cardWeekly))}`)}
     ${noteRow('<b>The gap</b>', `<b class="neg">${money(Y.gap)} a week</b>`, `it came from the card${Y.raids > .005 ? `, the Vault and the Bills Pocket (${money(Y.raids)} taken by hand)` : ''}, so nothing gets paid off`)}</div>
-    ${woAskBox(P)}</section>`;
+    ${woAskBox()}</section>`;
 }
 function woRoute(){ return once('woRoute', () => {   // a real emergency since the way out began, in the last 4 weeks: what it changed, all worked out again from the real money
   const W = woPlan(); if (!W) return null;
@@ -140,7 +140,7 @@ function woRoutePanel(P){   // the route changed: shown for 4 weeks after a real
     ${R.gap ? `<p class="mvnote warn">Close the ${money(R.gap)} a week together with Rory: drinks and takeaways first.</p>` : ''}
     <p class="mut fs90">The steps stay as agreed with Rory${R.hi && R.hi.minUp > .005 ? ': AIB’s 10% sets the card’s payment in those weeks anyway' : ''}.</p></section>`;
 }
-function woAskBox(P){   // the decision, with Rory: ask him, his answer in his words, then start it
+function woAskBox(){   // the decision, with Rory: ask him, his answer in his words, then start it
   const q = woAsked(), A = woAnswer(q), stale = !!(q && q.start < woProposal().start && !(A && A.answer === 'yes'));   // a question about a week that's gone: ask again
   if (!S.canWrite) return '';
   if (!q || stale || (A && A.answer === 'no')) return `${A && A.answer === 'no' ? `<p class="mvnote warn">Rory said no: “${esc(A.said)}”. Talk it through together first.</p>` : ''}<div class="actions"><button class="btn strong" data-act="woAsk">Ask Rory to start it</button></div>`;

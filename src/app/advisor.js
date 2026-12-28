@@ -127,7 +127,7 @@ function patterns(){ return once('patterns', () => {   // what the purchases and
   const trips = Object.values(now.filter(x => x.kind !== 'unknown').reduce((m, x) => { const k = x.receipt || x.id; (m[k] ||= {...x, amount: 0}).amount += num(x.amount); return m; }, {}));   // one receipt split in lines is still one trip
   const small = trips.filter(x => num(x.amount) < 10); if (small.length >= 6) list.push({st: 'warn', m: sum(small) * 13 / 12, t: `${small.length} small buys under €10 in 4 weeks add up to ${money(sum(small))}. Little leaks: one planned shop a week stops most of them.`});
   const shops = {}; trips.forEach(x => { const k = String(x.what || '').trim().split(/[\s/,]+/)[0].toLowerCase(); if (k.length > 2) (shops[k] ||= []).push(x); });
-  for (const [k, l] of Object.entries(shops)) if (l.length >= 5) list.push({st: 'warn', t: `${l.length} trips to ${l[0].what.split(/[\s/,]+/)[0]} in 4 weeks (${money(sum(l))}). One bigger shop costs less than many small ones.`});
+  for (const l of Object.values(shops)) if (l.length >= 5) list.push({st: 'warn', t: `${l.length} trips to ${l[0].what.split(/[\s/,]+/)[0]} in 4 weeks (${money(sum(l))}). One bigger shop costs less than many small ones.`});
   const cardW = now.filter(x => x.paidFrom === 'card' && x.kind !== 'need'); if (cardW.length) list.push({st: 'bad', m: sum(cardW) * 13 / 12, t: `${cardW.length} want${cardW.length > 1 ? 's' : ''} went on the AIB card (${money(sum(cardW))}). Rule 3: that’s new debt at ${num(st().cardApr) || '?'}% APR.`});
   const un = spendIn(a8, t).filter(x => x.kind === 'unknown'); if (un.length) list.push({st: 'warn', m: sum(un) * 13 / 24, t: `${money(sum(un))} couldn’t be explained in 8 weeks. Logging on the day keeps it at zero.`});
   // what's worth cutting: subscriptions first, then the biggest want categories
@@ -209,7 +209,7 @@ function advisor(){ return once('advisor', () => {
   // when to have money ready: the big payments coming up
   const ready = advisorReady(A, t);
   const pat = patterns();
-  return {level, mode, head, red, amber, hasBudgets, learned, left, allowance, sweep, sweepTo, sweepName, wantsWeek, bal, intMonth, apr, dz, P, pr, A, R, m, mEnd, cardUp, order, nowIdx, ready, pat, fl};
+  return {level, mode, head, red, hasBudgets, learned, left, allowance, sweep, sweepTo, sweepName, wantsWeek, bal, dz, P, pr, A, R, m, order, nowIdx, ready, pat, fl};
 }); }
 /* the wishlist: each want gets a verdict from the whole picture */
 const WPRIO = {1: 'Must have', 2: 'Would help', 3: 'Just want it'};
@@ -257,7 +257,7 @@ function wishRow(w, AD, compact){
     ${S.canWrite && !compact ? `<div class="actions">${!wishNeedsRory(w) && w.told !== 'yes' ? `<button class="btn small" data-act="wishTold" data-id="${esc(w.id)}">Rory knows now</button>` : ''}${wishAskAgainOk(w) ? `<button class="btn small" data-act="wishAskAgain" data-id="${esc(w.id)}">Ask Rory again</button>` : ''}${vd.st === 'ok' ? `<button class="btn small strong" data-act="wishBought" data-id="${esc(w.id)}">Bought it: log ${money(w.price)}</button>` : ''}<button class="btn small" data-act="wishDrop" data-id="${esc(w.id)}">Drop it</button></div>` : ''}</div>`;
 }
 function wishPanel(AD, opts = {}){
-  const list = wishItems(), f = S.f.wish || {}, done = S.wishlist.filter(w => ['dropped', 'bought'].includes(w.status)).sort((a, b) => (b.decidedAt || '').localeCompare(a.decidedAt || '')).slice(0, 6);
+  const list = wishItems(), done = S.wishlist.filter(w => ['dropped', 'bought'].includes(w.status)).sort((a, b) => (b.decidedAt || '').localeCompare(a.decidedAt || '')).slice(0, 6);
   const form = S.canWrite && !opts.compact ? `<details class="formbox" id="wishForm"${S.wishOpen || Object.keys(S.f.wish || {}).length ? ' open' : ''}><summary><b>＋ Add something we want</b></summary>
     <div class="form mt8">${field('wish', 'what', 'What is it', {ph: 'New headphones'})}${field('wish', 'price', 'Price (€)', {money: true, ph: '89.99'})}${field('wish', 'by', 'Needed by (optional)', {type: 'date'})}${field('wish', 'note', 'Link or note (optional)', {ph: 'Why we want it, where it’s cheapest'})}</div>
     <div class="fld"><span class="label">For whom?</span>${seg('wish', 'who', Object.entries(WHO))}</div>

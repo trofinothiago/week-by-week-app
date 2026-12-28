@@ -78,9 +78,10 @@ const S = {
     bal:{date:'', amount:''}, pay:{date:'', amount:'', note:''}, sch:{date:'', amount:'', note:''},
     year:{y: '', view: 'year'}, rory:{tab: 'week', y: ''}, spend:{date:'', what:'', amount:'', cat:'', paidFrom:'joint', who:'', kind:'need', told:'before', note:''}, as:{name:'', kind:'cash', value:'', date:'', side:'own'}, unk:{date:'', paidFrom:'joint'},
     check:{what:'', price:'', paidFrom:'joint', who:'', need:'', told:''}, add:{date:'', amount:'', to:'joint', who:'', how:'', note:''},
-    dec:{text:''}, what:{extra:''}, note:{}, wise:{date:'', eur:'', fee:'', brl:'', purpose:'Psychologist'}, chk:{date:'', joint:'', bills:'', vaults:'', ef:'', aib:'', card:'', note:''}, kl:{what:'', total:'', date:'', n:'3', every:'month', first:'', paidFrom:'card', who:''}, wi:{what:'', monthly:'', months:'', start:''}, wiRm:{}, mv:{date:'', from:'', to:'', amount:'', note:'', kind:'', bill:''}, en:{upTo:'', kwh:'', eur:''}, enb:{}, ln:{what:'', lender:'', financed:'', instalment:'', n:'', every:'month', start:'', first:'', paidFrom:'bills', lastAmount:'', who:'both', note:''}
+    dec:{text:''}, note:{}, wise:{date:'', eur:'', fee:'', brl:'', purpose:'Psychologist'}, chk:{date:'', joint:'', bills:'', vaults:'', ef:'', aib:'', card:'', note:''}, kl:{what:'', total:'', date:'', n:'3', every:'month', first:'', paidFrom:'card', who:''}, wi:{what:'', monthly:'', months:'', start:''}, wiRm:{}, mv:{date:'', from:'', to:'', amount:'', note:'', kind:'', bill:''}, en:{upTo:'', kwh:'', eur:''}, enb:{}, ln:{what:'', lender:'', financed:'', instalment:'', n:'', every:'month', start:'', first:'', paidFrom:'bills', lastAmount:'', who:'both', note:''}
   }
 };
+const newest = (a, b) => (b.date || '').localeCompare(a.date || '') || (b.at || '').localeCompare(a.at || ''), oldest = (a, b) => -newest(a, b);   // entries by date, then by when they were logged
 function resetDates(){ const t = iso(today()); S.f.as.date ||= t; S.f.bal.date ||= t; S.f.pay.date ||= t; S.f.sch.date ||= t; S.f.spend.date ||= t; S.f.wise.date ||= t; S.f.chk.date ||= t; S.f.unk.date ||= t; S.f.kl.date ||= t; S.f.mv.date ||= t; S.f.en.upTo ||= iso(addDays(today(), -1)); }
 resetDates();
 document.documentElement.dataset.look = 'ios';   // the iPhone look is the only one for Thiago; Rory's view-only report and the PDF keep their own look (data-look="classic")

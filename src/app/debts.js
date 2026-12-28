@@ -50,14 +50,13 @@ function flowIn(){ return once('flowIn', () => {   // what comes in each week, a
   const tV = vaults.reduce((a, v) => a + v.weekly, 0);
   const needBills = accountNeed('bills');
   const needJoint = accountNeed('joint') + (essentialsLearned().amount || 0);   // the shop, cigarettes and drinks: what they really cost each week
-  const needRory = accountNeed('rory'), needThiago = accountNeed('thiago');
   const tE = Math.max(0, num((S.plan || {}).efWeekly));
-  return {income, keep, toJointRory, toJointThiago, jointIn, tB, tV, tE, vaults, cap: jointIn - tB - tV - tE,
-    needBills, needJoint, needRory, needThiago, bufBills: tB - needBills, configured: income > 0};
+  return {income, keep, jointIn, tB, tV, tE, vaults, cap: jointIn - tB - tV - tE,
+    needBills, needJoint, bufBills: tB - needBills, configured: income > 0};
 }); }
 function flow(){ return once('flow', () => {   // the week: this week's card payment (the way out's step while it runs) and what stays in the Joint after it
   const f = flowIn(), tC = woCardFor(weekStartOf(today())), jointDay = f.cap - tC;
-  return {...f, tC, jointDay, tJ: jointDay, free: jointDay - f.needJoint};
+  return {...f, tC, jointDay, free: jointDay - f.needJoint};
 }); }
 /* ---------- Klarna plans ---------- */
 function klarnaInst(p){

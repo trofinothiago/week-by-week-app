@@ -8,7 +8,6 @@ function reportData(ws){
   const startBal = balanceAt(iso(addDays(ws, -1))), endBal = balanceAt(weI);
   const cardNow = isCurrent && cs ? cs.bal : (endBal ? num(endBal.amount) : null);
   const delta = startBal && cardNow != null ? cardNow - num(startBal.amount) : null;
-  const wantsJoint = sumAmt(sp.filter(x => x.paidFrom === 'joint' && x.kind !== 'need'));
   const jointW = jointShow(ws);
   const steps = stepsFor(ws).map(x => ({id: x.id, label: `${x.from} → ${x.to}`, short: x.id === 'rory' ? 'Rory → Joint' : x.id === 'thiago' ? 'Thiago → Joint' : x.id === 'card' ? 'Pay the AIB card' : x.to, amount: (wk.amounts || {})[x.id] && has(wk.amounts[x.id].a) ? num(wk.amounts[x.id].a) : x.amount}))
     .concat(dueMoves(ws, 6).map(m => ({id: m.id, label: `${m.from} → ${m.to}`, short: m.to, amount: m.amount})));
@@ -17,16 +16,14 @@ function reportData(ws){
   const td = trendData(), sig = isCurrent ? signals() : [];
   const dz = debts();
   const pr2 = pr, commit = commitAt(monthStart(isCurrent ? today() : ws), {payoff: pr2 && pr2.payoff});
-  const fr = freedoms(pr);
   const sk = streak();
-  const mc = monthCompare(monthStart(isCurrent ? today() : we));
   const plan = isCurrent && fl.configured ? planState() : null;
   const bal = isCurrent ? balanceSheet() : null, month = monthResult(isCurrent ? today() : we);
-  return {we, wsI, weI, fl, wk, tr, sp, slipsW, isCurrent, cs, pr, cardNow, delta, jointW, steps, done, nextList, td, sig, dz, commit, fr, sk, mc, plan, bal, month};
+  return {we, wsI, weI, fl, wk, tr, sp, slipsW, isCurrent, cs, pr, cardNow, delta, jointW, steps, done, nextList, td, sig, dz, commit, sk, plan, bal, month};
 }
 /* ---------- report charts (SVG for the shapes, HTML for bars; hex colours for the PDF) ---------- */
-const RC_LIVE = {ok:'var(--ok)', warn:'var(--warn)', bad:'var(--bad)', s1:'var(--s1)', s2:'var(--s2)', s3:'var(--s3)', s4:'var(--s4)', s5:'var(--s5)', s6:'var(--s6)', ink:'var(--ink)', muted:'var(--muted)', rule:'var(--rule2)', surface:'var(--sheet)', free:'var(--rule)', thiago:'var(--pocket)', rory:'var(--personal)', both:'var(--joint)'};
-const RC_PAPER = {pdf:true, ok:'#1E7A4F', warn:'#A0560B', bad:'#AE352A', s1:'#2a78d6', s2:'#eb6834', s3:'#1baf7a', s4:'#eda100', s5:'#e87ba4', s6:'#008300', ink:'#16201B', muted:'#56655E', rule:'#E7ECE9', surface:'#FFFFFF', free:'#CFD8D3', thiago:'#6A4AA6', rory:'#866427', both:'#2D5B98'};
+const RC_LIVE = {ok:'var(--ok)', warn:'var(--warn)', bad:'var(--bad)', s1:'var(--s1)', s2:'var(--s2)', s3:'var(--s3)', s4:'var(--s4)', s5:'var(--s5)', ink:'var(--ink)', muted:'var(--muted)', rule:'var(--rule2)', surface:'var(--sheet)', free:'var(--rule)', thiago:'var(--pocket)', rory:'var(--personal)', both:'var(--joint)'};
+const RC_PAPER = {pdf:true, ok:'#1E7A4F', warn:'#A0560B', bad:'#AE352A', s1:'#2a78d6', s2:'#eb6834', s3:'#1baf7a', s4:'#eda100', s5:'#e87ba4', ink:'#16201B', muted:'#56655E', rule:'#E7ECE9', surface:'#FFFFFF', free:'#CFD8D3', thiago:'#6A4AA6', rory:'#866427', both:'#2D5B98'};
 const shortMoney = v => { const a = Math.abs(v), s = v < 0 ? '−' : ''; return a >= 999500 ? `${s}€${(a / 1e6).toFixed(a >= 1e7 ? 0 : 2).replace(/\.?0+$/, '')}M` : a >= 10000 ? `${s}€${(a / 1000).toFixed(0)}K` : a >= 1000 ? `${s}€${(a / 1000).toFixed(1).replace('.0', '')}K` : `${s}€${Math.round(a)}`; };
 function donutHTML(segs, center, C, label){
   const list = segs.filter(s => s.v > 0.005), tot = list.reduce((a, s) => a + s.v, 0);
@@ -117,7 +114,7 @@ function backSpending(sp){
   return `<section class="panel"><h3>Spending this week</h3>${sp.length ? `<div class="ledger">${sp.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => `<div class="lrow"><span class="d">${fWD.format(pd(x.date))} ${pd(x.date).getDate()}</span><span class="n">${esc(x.what)} <small><span class="who ${WHO_C[WHO[x.who] ? x.who : 'unset']}">${esc(WHO[x.who] || 'Who?')}</span> · ${accChip(x.paidFrom)} ${esc(x.cat || '')}${isSlip(x) ? ` · <b class="neg">${x.kind === 'impulse' ? 'impulse' : ''}${x.kind === 'impulse' && x.told !== 'before' ? ', ' : ''}${x.told !== 'before' ? 'Rory told ' + (x.told === 'after' ? 'after' : 'not yet') : ''}</b>` : ''}</small></span><span class="a">${money(x.amount)}</span></div>`).join('')}</div>` : '<p class="mut">No purchases logged.</p>'}</section>`;
 }
 function reportBackstage(ws, forPdf, D, preview){
-  const {we, wsI, weI, fl, wk, tr, sp, isCurrent, cs, pr} = D;
+  const {we, wsI, weI, wk, tr, sp, isCurrent, cs} = D;
   const due = billsInRange(ws, we);
   const changes = S.changelog.filter(c => (c.date || '') >= wsI && (c.date || '') <= weI).sort((a, b) => (a.at || '').localeCompare(b.at || ''));
   const klShow = S.klarna.filter(p => { const ks = klarnaInst(p); return ks.some(k => k.d >= ws) && ks.some(k => k.d <= we); });
@@ -126,7 +123,6 @@ function reportBackstage(ws, forPdf, D, preview){
   const transfersHtml = backTransfers(forPdf, D, tr);
   const noteHtml = forPdf || preview ? '' : `<section class="panel"><h3>Note for Rory</h3><p class="mut fs88">Shown on page 1 as a quote. Keep it short.</p>${S.canWrite ? `<div class="fld"><textarea id="f_note_${wsI}" data-f="note.${wsI}" placeholder="Anything Rory should know this week, in your own words.">${esc(S.f.note[wsI] ?? wk.note ?? '')}</textarea></div><div class="actions"><button class="btn" data-act="wkNote">Save note</button></div>` : (wk.note ? `<p class="prewrap">${esc(wk.note)}</p>` : '<p class="mut">No note this week.</p>')}</section>`;
   const tdHtml = backTrend(isCurrent, D, forPdf);
-  const budget = isCurrent && D.commit.income > 0 ? `<section class="panel"><h3>Budget: ${pctTxt(D.commit.pct)} of income committed ${sigChip(commitState(D.commit.pct))}</h3><p>Free each month: <b class="mono">${money(D.commit.free)}</b> (${money(D.commit.free * 12 / 52)} a week).</p>${commitBar(D.commit)}${D.fr[0] ? `<p class="mut">Next to end: ${esc(D.fr[0].name)} in ${esc(fMY.format(D.fr[0].d))}, freeing ${money(D.fr[0].amt)} a month.</p>` : ''}</section>` : '';
   return `<div class="rep">
     <div class="rephead"><div><span class="label">Week by Week · the details</span><h2>${weekLabel(ws)}</h2></div></div>
     ${D.plan ? backPlan(D, forPdf) : ''}
@@ -367,12 +363,12 @@ function reportDetails(ws, forPdf, D){
   const avg = detAverage(A, cur, C);
   const AD = D.isCurrent ? advisor() : null, wl = AD ? wishItems().map(w => ({w, v: wishVerdict(w, AD)})) : [];
   const advCard = detAdvisor(AD, wl);
-  const parts = [advCard, woReport(ws, detIcon), decisionsCard(ws, D, detIcon), prepReport(ws, D, detIcon), moves, bills, now, buys].concat(forPdf ? [] : reportMonthCards(D, false), [avg]).filter(Boolean);
+  const parts = [advCard, woReport(ws, detIcon), decisionsCard(ws, D, detIcon), prepReport(detIcon), moves, bills, now, buys].concat(forPdf ? [] : reportMonthCards(D, false), [avg]).filter(Boolean);
   if (!forPdf) return `<div class="board bdetail"><span class="bl">The details · tap a line to open it</span>${parts.map(x => bsec(x, false)).join('')}</div>`;
   const sec = x => bsec(x, true), pair2 = (a, b) => `<div class="bgrid">${sec(a)}${sec(b)}</div>`;
   return `<div class="board bdetail">
     <div class="bhead"><div><span class="bl">Week by Week · the details</span><h2>${weekLabel(ws)}</h2></div></div>
-    ${sec(advCard)}${sec(woReport(ws, detIcon))}${sec(decisionsCard(ws, D, detIcon))}${sec(prepReport(ws, D, detIcon))}
+    ${sec(advCard)}${sec(woReport(ws, detIcon))}${sec(decisionsCard(ws, D, detIcon))}${sec(prepReport(detIcon))}
     ${sec(moves)}
     ${pair2(bills, now)}
     ${pair2(buys, avg)}

@@ -184,7 +184,7 @@ function vaultStatus(b){
   const start = [s0, created].filter(Boolean).sort((x, y) => y - x)[0] || null;
   let base = 0, baseDay = start, stamp = start ? `${iso(addDays(start, -1))}T23:59:59` : null;
   if (has(b.saved) && pd(b.savedOn)){ base = num(b.saved); baseDay = pd(b.savedOn); stamp = b.savedAt || `${b.savedOn}T00:00:00`; }
-  if (prev && (!created || prevOn >= created) && (!baseDay || prevOn > baseDay || (paid && paid.out && paid.out > stamp))){ base = paid && paid.held != null ? Math.max(0, num(paid.held) - num(paid.amount)) : 0; baseDay = prevOn; stamp = (paid && paid.out) || `${iso(prevOn)}T00:00:00`; }
+  if (prev && (!created || prevOn >= created) && (!baseDay || prevOn > baseDay || (paid && paid.out && paid.out > stamp))){ base = paid && paid.held != null ? Math.max(0, num(paid.held) - num(paid.amount)) : 0; stamp = (paid && paid.out) || `${iso(prevOn)}T00:00:00`; }
   const cap = v => Math.max(0, Math.min(amt, v));
   const est = cap(base + vaultIn(b, stamp));
   const weeksLeft = next ? Math.max(1, dayDiff(t, next) / 7) : null;
@@ -221,12 +221,12 @@ function histAt(b, d){   // the real amount logged for the bill due on day d: th
 }
 const occAmount = (b, d) => { const h = histAt(b, d); if (h) return num(h.amount); if (b.freq === 'instal'){ const x = instAt(b, d); if (x) return x.amount; } return num(b.amount); };
 function varEstimate(b, next){
-  if (b && b.id === EN().billId && enOn()){ const TG = enTarget(b); return {est: TG.amount, avg: TG.amount, ly: null, n: billHist(b).length, how: TG.real ? 'the real bill' : 'the forecast from the weekly kWh readings (Money → Electricity), rounded up to €5'}; }
+  if (b && b.id === EN().billId && enOn()){ const TG = enTarget(b); return {est: TG.amount, avg: TG.amount, n: billHist(b).length, how: TG.real ? 'the real bill' : 'the forecast from the weekly kWh readings (Money → Electricity), rounded up to €5'}; }
   const h = billHist(b); if (!h.length) return {est: num(b.amount), n: 0, how: 'your own guess, until the first real bill is logged'};
   const last3 = h.slice(-3), avg = last3.reduce((a, x) => a + num(x.amount), 0) / last3.length;
   const nx = next || nextDue(b), ly = nx ? h.filter(x => Math.abs(dayDiff(addDays(pd(x.date), 365), nx)) <= 45).pop() : null;
   const base = Math.max(avg, ly ? num(ly.amount) : 0);
-  return {est: Math.ceil(base / 5) * 5, avg, ly, n: h.length,
+  return {est: Math.ceil(base / 5) * 5, avg, n: h.length,
     how: ly && num(ly.amount) > avg ? `the same bill last year (${money(ly.amount)}), because it was higher than the recent average (${money(avg)})` : `the average of the last ${last3.length} bill${last3.length > 1 ? 's' : ''} (${money(avg)}), rounded up to the next €5`};
 }
 function varTodos(){
@@ -249,7 +249,6 @@ function varPanel(){
   return ep + list.map(b => {
     const h = billHist(b), nx = nextDue(b), vs = b.vault ? vaultStatus(b) : null, upcoming = nx ? histAt(b, nx) : null;
     const nx2 = upcoming ? occurrences(b, addDays(nx, 11), addDays(nx, 400))[0] || null : nx, e = varEstimate(b, nx2);
-    const f = (S.f.vb || {})[b.id] || {};
     const rows = h.slice(-8).map(x => ({label: new Intl.DateTimeFormat('en-IE', {month: 'short', year: 'numeric'}).format(pd(x.date)), v: num(x.amount), c: 'var(--s1)', sub: x.held != null && num(x.held) > 0 ? (num(x.held) >= num(x.amount) ? `${money(num(x.held) - num(x.amount)).replace('.00', '')} left in the Vault` : `${money(num(x.amount) - num(x.held)).replace('.00', '')} more than saved`) : ''}));
     const last = h[h.length - 1];
     return `<section class="panel"><header><h2>${esc(b.name)}</h2><span class="mono">${upcoming ? `next ${money(upcoming.amount)} · ${dshort(pd(upcoming.date))}` : `next about ${money(e.est)}${nx ? ` · ${dshort(nx)}` : ''}`}</span></header>
@@ -553,7 +552,6 @@ async function billSave(){
   if (!out.name) return (S.err = 'Give the bill a name.', render());
   if (!(out.amount > 0)) return (S.err = 'Enter the amount in euros.', render());
   if (out.freq === 'monthly'){ const d = Math.round(num(b.dueDay)); if (!(d >= 1 && d <= 31)) return (S.err = 'Enter the day of the month it goes out (1 to 31).', render()); out.dueDay = d; }
-  else if (out.freq === 'instal'){}
   else { if (!pd(b.anchor)) return (S.err = 'Pick a date when this bill was or will be charged.', render()); out.anchor = b.anchor; }
   if (out.freq === 'ndays'){ const n = Math.round(num(b.everyDays)); if (!(n >= 1)) return (S.err = 'Enter how many days between payments.', render()); out.everyDays = n; }
   const ag = billAgreeNeeded(b) ? b.agree : null;

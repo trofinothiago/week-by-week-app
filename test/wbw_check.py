@@ -366,6 +366,90 @@ with sync_playwright() as p:
         check('Money opens with every account now, each at the same number the rest of the app uses', all(x in v for x in n) and ev("() => accNow().card === Math.round(cardState().bal * 100) / 100"), n)
     step('accounts', f_accounts)
 
+    # ---- 2d. what's confirmed stays confirmed (28 Dec 2026): a new plan never rewrites the past, and quick taps on a slow connection all count ----
+    TICK = "const W = ms => new Promise(r => setTimeout(r, ms)), ws = iso(weekStartOf(today())), ids = ['rory', 'thiago', 'bills', 'vaults', 'ef'].filter(k => transferSteps().some(x => x.id === k));"
+    def f_past():
+        load(NOW)
+        r = ev("async () => { " + TICK + """ for (const id of ids) await weekUpdate(ws, {transfers: {[id]: true}}); await W(150);
+            snap = () => JSON.stringify([accNow(), paydayRows(addDays(today(), -120), today()).filter(r => r.done).map(r => [iso(r.d), r.who, Math.round(r.amt * 100)])]), was = snap(), bad = [];
+            const go = async (name, f) => { S.err = ''; await f(); await W(150); if (S.err || snap() !== was) bad.push([name, S.err, was, snap()]); };
+            await go('Setup: a pay', () => { S.f.set = setFormFrom(st()); S.f.set.incomeThiago = String(num(S.f.set.incomeThiago) + 10); return setSave(); });
+            await go('Setup: the Bills Pocket', () => { S.f.set = setFormFrom(st()); S.f.set.transferBills = String(num(S.f.set.transferBills) + 20); return setSave(); });
+            await go('Our plan: the fund', () => { S.f.plan = planFormFrom(PL()); S.f.plan.efWeekly = String(num(PL().efWeekly) + 5); return planSave(); });
+            return bad; }""")
+        check('A new pay or transfer in Setup or the plan never changes the weeks already confirmed', not r, r)
+        load(NOW)
+        r = ev("async () => { " + TICK + """ for (const id of ids) await weekUpdate(ws, {transfers: {[id]: false}}); await W(150); const o = S.db.doc.bind(S.db);
+            S.db.doc = p => { const d = o(p); return p.startsWith('weeks/') ? {...d, set: async b => { await W(200); return d.set(b); }} : d; };
+            for (const id of ids){ stepSave(ws, id, true); await W(110); } await W(1200); const lost = ids.filter(id => !S.weeks[ws].transfers[id]);
+            S.db.doc = p => { const d = o(p); return p.startsWith('weeks/') ? {...d, set: async () => { throw new Error('kit'); }} : d; }; await weekUpdate(ws, {transfers: {bills: false}}); const back = S.weeks[ws].transfers.bills; S.db.doc = o; return {lost, back}; }""")
+        check('Transfers confirmed one after the other on a slow connection all stay, and one that can’t be saved goes back', not r['lost'] and r['back'] is True, r)
+    step('the past', f_past)
+
+    # ---- 2e. every other button that saves: it saves what it says, writes History, and its Delete or Undo takes it back ----
+    def f_rest():
+        load(NOW); T = str(NOW.date()); D = lambda n: str((NOW + datetime.timedelta(days=n)).date())
+        F = lambda form, d: ev(f"() => {{ S.err = ''; S.f.{form} = {{...(S.f.{form} || {{}}), ...{json.dumps(d)}}}; }}")
+        errs0 = len(errs); bad = []
+        def ok(name, cond, note=None):
+            if not cond: bad.append([name, note, ev("() => S.err")])
+        # long-term things
+        F('as', {'name': 'Kit pension', 'kind': 'cash', 'value': '100', 'side': 'own', 'date': T}); act('asSave'); ok('long-term: added', ev("() => S.assets.some(a => a.name === 'Kit pension' && a.value === 100)"))
+        F('as', {'name': 'Kit pension', 'kind': 'cash', 'value': '120', 'side': 'own', 'date': T}); act('asSave'); ok('long-term: updated, not doubled', ev("() => S.assets.filter(a => a.name === 'Kit pension').map(a => a.value).join()") == '120')
+        i = ev("() => S.assets.find(a => a.name === 'Kit pension').id"); act('asDel', id=i); act('asDel', id=i); ok('long-term: removed', ev(f"() => !S.assets.some(a => a.id === '{i}')"))
+        # Klarna and a loan: the debts go up by what's left, and Delete takes it back
+        d0 = num('debts().total')
+        F('kl', {'what': 'Kit kl', 'total': '90', 'date': T, 'first': D(20), 'n': '3', 'every': 'month', 'paidFrom': 'joint', 'who': 'both'}); act('klSave'); ok('Klarna: €90 owed', abs(num('debts().total') - d0 - 90) < .01, num('debts().total') - d0)
+        ok('Klarna: €30 a month counts each week', abs(num("klarnaWeekly(S.klarna.find(k => k.what === 'Kit kl'))") - 30 * 12 / 52) < .01)
+        i = ev("() => S.klarna.find(a => a.what === 'Kit kl').id"); act('klDel', id=i); act('klDel', id=i); ok('Klarna: deleted', abs(num('debts().total') - d0) < .01)
+        F('ln', {'what': 'Kit loan', 'lender': 'Kit', 'financed': '120', 'instalment': '10', 'n': '12', 'every': 'month', 'first': D(10), 'paidFrom': 'bills', 'who': 'both'}); act('lnSave'); ok('Loan: 12 × €10 owed', abs(num('debts().total') - d0 - 120) < .01, num('debts().total') - d0)
+        i = ev("() => S.loans.find(a => a.what === 'Kit loan').id"); act('lnDel', id=i); act('lnDel', id=i); ok('Loan: deleted', abs(num('debts().total') - d0) < .01)
+        # bills: a payment plan, then removed; Rory's word is needed both times
+        act('billNew'); F('bill', {'name': 'Kit plan', 'amount': '120', 'freq': 'instal', 'n': '3', 'anchor': D(15), 'account': 'bills', 'cat': 'Other', 'agree': 'yes'}); act('billSave')
+        ok('Payment plan: 3 × €40', ev("() => { const b = S.bills.find(b => b.name === 'Kit plan'); return !!b && b.amount === 40 && b.cycles.length === 1 && instList(b).length === 3; }"))
+        i = ev("() => (S.bills.find(b => b.name === 'Kit plan') || {}).id")
+        if i:
+            act('billEdit', id=i); act('billDelete'); act('billDelete'); ok('Remove a bill: asks about Rory first', ev(f"() => S.bills.some(b => b.id === '{i}')")); F('bill', {'agree': 'yes'}); act('billDelete'); ok('Remove a bill: gone, with its History line', ev(f"() => !S.bills.some(b => b.id === '{i}')") and ev("() => S.changelog.some(h => h.text.startsWith('Removed Kit plan'))"))
+        # a receipt split, a card payment of the week and its undo
+        n0 = ev("() => S.spending.length"); j0 = num('jointStart().v'); F('spend', {'date': T, 'what': 'Kit split', 'amount': '20', 'sCig': '8', 'sDrink': '5', 'sOther': '', 'paidFrom': 'joint', 'who': 'both', 'kind': 'need', 'told': 'before', 'split': 'yes'}); act('splitSave')
+        ok('Receipt split: 3 lines, €20', ev("() => S.spending.length") == n0 + 3 and abs(num('jointStart().v') - j0 + 20) < .01)
+        ws = ev("() => iso(weekStartOf(today()))"); ev(f"async () => {{ await cardWkDel('{ws}'); }}"); w(300); c0, j0 = num('cardState().bal'), num('jointStart().v')
+        ev(f"async () => {{ await cardWkSave('{ws}', '25'); }}"); w(300); ok('The week’s card payment: card and Joint both −€25', abs(num('cardState().bal') - c0 + 25) < .01 and abs(num('jointStart().v') - j0 + 25) < .01, [num('cardState().bal') - c0, num('jointStart().v') - j0])
+        act('cardWkDel', w=ws); ok('The week’s card payment: undone', abs(num('cardState().bal') - c0) < .01 and abs(num('jointStart().v') - j0) < .01)
+        # the plan's own buttons
+        for k in ('prsiOk', 'roryReliefOk'):
+            v0 = ev(f"() => PL().{k} || null"); act('planTog', k=k); ok('Plan: tick ' + k, bool(ev(f"() => PL().{k} || null")) != bool(v0)); act('planTog', k=k); ok('Plan: untick ' + k, bool(ev(f"() => PL().{k} || null")) == bool(v0))
+        q = "() => [num(st().cardWeekly), num(PL().efWeekly)]"; a = ev(q); act('planExtra', x=5); b = ev(q); ok('Plan: €5 more on the card', b == [a[0] + 5, a[1]], [a, b])
+        if b[1] > 0: act('planEfToCard'); c = ev(q); ok('Plan: the fund’s money to the card', c == [b[0] + b[1], 0], c)
+        act('planCardToEf'); c2 = ev(q); ok('Plan: the card’s money to the fund', c2[0] == 0 and abs(c2[1] - b[0] - b[1]) < .01, c2)
+        # electricity: a reading, a bill and the tariff, each saved and taken back
+        if ev("() => enOn()"):
+            e0 = ev("() => JSON.stringify([EN().bills.length, EN().readings.length, EN().tariff.day])"); y = NOW - datetime.timedelta(days=1)
+            if y.month == NOW.month and ev(f"() => !EN().readings.some(r => r.upTo >= '{NOW.strftime('%Y-%m')}-01')"):
+                F('en', {'upTo': str(y.date()), 'kwh': str(5 * y.day), 'eur': '', 'month': 'this'}); act('enRead'); ok('Electricity: a reading', ev(f"() => EN().readings.some(r => r.upTo === '{y.date()}')")); act('enDelRead', d=str(y.date())); act('enDelRead', d=str(y.date()))
+            la = ev("() => { const l = EN().bills.slice().sort((a, b) => a.to.localeCompare(b.to)).pop(); return l ? l.to : null; }")
+            if la and la < D(-2):
+                F('enb', {'from': la, 'to': D(-1), 'day': '100', 'night': '50', 'peak': '20', 'total': '80', 'takeOn': D(12), 'billDate': T}); act('enBill'); ok('Electricity: the real bill sets the amount', ev("() => EN().bills.some(b => b.total === 80)"))
+                act('enBillDel', d=D(-1)); act('enBillDel', d=D(-1)); ok('Electricity: the bill removed', ev("() => !EN().bills.some(b => b.total === 80)"))
+            t0 = ev('() => EN().tariff.day'); F('ent', {'day': str(round(t0 + .01, 4))}); act('enTariff'); ok('Electricity: a new price', abs(ev('() => EN().tariff.day') - t0 - .01) < .0001); F('ent', {'day': str(t0)}); act('enTariff')
+            e1 = ev("() => JSON.stringify([EN().bills.length, EN().readings.length, EN().tariff.day])"); ok('Electricity: all as it was', e1 == e0, [e0, e1])
+        # a transfer to Brazil becomes a bill: the form opens filled in
+        F('wise', {'date': T, 'eur': '41', 'fee': '1', 'brl': '240', 'purpose': 'Kit Brazil', 'from': 'joint'}); act('wiseSave'); i = ev("() => (S.wise.find(x => x.purpose === 'Kit Brazil') || {}).id"); act('wiseToBill', id=i)
+        ok('Brazil: “Add it as a bill” fills the form', ev("() => !!S.f.bill && S.f.bill.name === 'Kit Brazil' && S.f.bill.amount === '45' && S.f.bill.account === 'nubank' && S.billOpen")); act('billCancel'); act('wiseDel', id=i); act('wiseDel', id=i)
+        # the Bills Pocket review: down when there's more than its bills need, up when they cost more
+        ev("async () => { await S.db.doc('config/settings').update({transferBills: Math.ceil(flow().needBills) + 200, holdBills: false, pocketReview: null}); }"); w(300); R = ev("() => { const R = pocketReview(); return R && {offer: R.offer, safe: R.safe}; }")
+        if R and R['offer']: act('prApply'); ok('Bills Pocket review: two taps', num('st().transferBills') != R['safe']); act('prApply'); ok('Bills Pocket review: lowered to what its bills need', abs(num('st().transferBills') - R['safe']) < .01, R)
+        ev("async () => { await S.db.doc('config/settings').update({transferBills: 50}); }"); w(300); R = ev("() => { const R = pocketReview(); return R && {raise: R.raise, safe: R.safe}; }")
+        if R and R['raise'] > 0: act('prRaise'); act('prRaise'); ok('Bills Pocket review: raised to what its bills cost', abs(num('st().transferBills') - R['safe']) < .01, R)
+        # each thing in To do today opens its form; a pay every month or every 2 weeks draws every screen
+        load(NOW); r = ev("() => { const bad = []; S.tab = 'week'; for (const x of payToDo()){ S.payOpen = x.key; render(); if (/NaN|undefined|Something went wrong/.test(document.getElementById('view').innerText)) bad.push(x.key); } S.payOpen = null; return bad; }"); ok('To do today: every form opens', not r, r)
+        for q, x in (('monthly', {'mdayRory': 'last'}), ('fortnightly', {'anchorRory': D(-3)})):
+            ev(f"() => {{ S.f.set = {{...setFormFrom(st()), freqRory: '{q}', ...{json.dumps(x)}}}; }}"); act('setSave'); ok(f'Setup: Rory paid {q}', ev("() => st().freqRory") == q)
+            r = ev("() => { const bad = []; for (const [t, s] of [['today'], ['week'], ...['money', 'plan', 'settings'].flatMap(k => [[k, ''], ...SUBS[k].map(y => [k, y[0]])])]){ S.tab = t; if (s != null) S.sub[t] = s; render(); if (/NaN|undefined|Infinity|Something went wrong/.test(document.getElementById('view').innerText)) bad.push(t + '/' + s); } S.tab = 'today'; render(); return bad; }"); ok(f'Rory paid {q}: every screen draws', not r, r)
+        ok('no script error', len(errs) == errs0, errs[errs0:][:3])
+        check('Every other button that saves does what it says, with its way back', not bad, bad)
+    step('every other button', f_rest)
+
     # ---- 3. Add money, and undo ----
     def f_add():
         load(NOW); j0 = num('jointStart().v'); ws = "weekStartOf(today())"
@@ -1246,7 +1330,7 @@ with sync_playwright() as p:
             S.spending = keepS.concat([{id: 'kitem', date: d, what: 'Kit treatment', amount: 50, cat: 'Health', paidFrom: 'card', who: 'rory', kind: 'need', told: 'before', emergency: true, at: new Date().toISOString()}]);
             const e1 = woWeek(weekStartOf(today()));
             S.moves = keepM.concat([{id: 'kitref', date: d, at: new Date().toISOString(), from: 'outside', to: 'joint', amount: 4, added: {who: 'both', how: 'refund'}}]); const e2 = woWeek(weekStartOf(today()));
-            S.moves = keepM.concat([{id: 'kitgift', date: d, at: new Date().toISOString(), from: 'outside', to: 'joint', amount: 100, note: 'Kit gift', added: {who: 'both', how: 'gift'}}]); const X = woExtra();
+            S.moves = keepM.filter(m => !isAdd(m) && m.from !== 'joint').concat([{id: 'kitgift', date: d, at: new Date().toISOString(), from: 'outside', to: 'joint', amount: 100, note: 'Kit gift', added: {who: 'both', how: 'gift'}}]); const X = woExtra();
             const todo = todoList().some(x => /extra came in/.test(x.txt)); S.spending = keepS; S.moves = keepM;
             return {base, e1, e2, X: X && {left: X.left, plan: X.plan.map(p => [p.name, p.amt])}, todo}; }""")
         check('Way out: a real emergency on the card isn’t a slip and isn’t in the limit; it shows apart', E['e1']['card'] == E['base']['card'] and E['e1']['spent'] == E['base']['spent'] and E['e1']['emerg'] == 50 and E['e1']['emergCard'] == 50, E)

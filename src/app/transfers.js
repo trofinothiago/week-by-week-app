@@ -16,7 +16,7 @@ function transferSteps(){
     ...(vaultOne() ? [] : fl.vaults).map(v => ({id:'vault-' + v.b.id, from:'Joint account', fc:'joint', to:`Vault · ${v.b.name}`, tc:'bills', amount: v.weekly, when: after, note:`${money(v.b.amount)} ${freqText(v.b).toLowerCase()}, next due ${dlong(nextDue(v.b)) || 'not set'}. ${v.vs.behind ? `Catch-up amount so it’s ready in time; after this bill it drops to ${money(v.vs.normal)}.` : 'Rounded up to whole euros so the Vault is always ready.'}`})),
     ...(fl.tE > 0 ? [{id:'ef', from:'Joint account', fc:'joint', to:'Emergency fund', tc:'pocket', amount: fl.tE, when: after, note:`Savings for real emergencies only${(S.plan || {}).efWhere ? `, kept in ${(S.plan || {}).efWhere}` : ''}. Plan shows how far it has to go.`}] : []),
     {id:'aib', from:'Joint account (Revolut)', fc:'joint', to:'AIB savings', tc:'pocket', amount: fl.tC, when: after, note:'Bank transfer from Revolut to the AIB savings account (to its IBAN).'},
-    {id:'card', from:'AIB savings', fc:'pocket', to:'AIB credit card', tc:'card', amount: null, when: (() => { const c = cycleFor(today()), cc = cardCycles(); const nd = cc ? cc.list.map(x => x.D).filter(d => d && d >= today()).sort((a, b) => a - b)[0] : null; return nd ? `When the money lands in AIB · next payment due ${fWD.format(nd)} ${dshort(nd)}` : 'When the money lands in AIB'; })(), note:'Pay the AIB credit card from the savings account in the AIB app. Then do the money check in Week, which logs the new card balance.'}
+    {id:'card', from:'AIB savings', fc:'pocket', to:'AIB credit card', tc:'card', amount: null, when: (() => { const cc = cardCycles(); const nd = cc ? cc.list.map(x => x.D).filter(d => d && d >= today()).sort((a, b) => a - b)[0] : null; return nd ? `When the money lands in AIB · next payment due ${fWD.format(nd)} ${dshort(nd)}` : 'When the money lands in AIB'; })(), note:'Pay the AIB credit card from the savings account in the AIB app. Then do the money check in Week, which logs the new card balance.'}
   ];
 }
 function dueMoves(from, days){
@@ -66,7 +66,7 @@ function weekAdj(ws){
     else fx = d > 0 ? `${m} more than planned.` : `${m} less than planned.`;
     rows.push({id, name, a, p, d, inc, fx});
   }
-  return {rows, inD, outD, joint: Math.round((inD - outD) * 100) / 100, any: rows.length > 0};
+  return {rows, joint: Math.round((inD - outD) * 100) / 100, any: rows.length > 0};
 }
 function adjPanel(ws){
   const A = weekAdj(ws); if (!A.any) return '';
@@ -75,7 +75,13 @@ function adjPanel(ws){
     <ul class="adjlist">${A.rows.map(r => `<li><span><b>${esc(r.name)}</b>: ${money(r.a)} instead of ${money(r.p)} <span class="chip ${r.d > 0 ? 'ok' : 'warn'}">${r.d > 0 ? '+' : '−'}${money(Math.abs(r.d))}</span></span><small>${esc(r.fx)}</small></li>`).join('')}</ul>
     <p><b>Overall:</b> ${Math.abs(j) < 0.005 ? 'what came in and what went out balance each other, so the free money this week is the same.' : `the Joint account has <b>${j > 0 ? '+' : '−'}${money(Math.abs(j))}</b> this week compared with the plan, so the free money left is ${j > 0 ? 'higher' : 'lower'} by the same amount.`} The money check, the Vaults, the emergency fund and the report all use the real amounts.</p></div>`;
 }
-async function weekSet(wsI, body){ S.weeks = {...S.weeks, [wsI]: {...body, id: wsI}}; await S.db.doc('weeks/' + wsI).set(body); }   // show it straight away, so quick taps never overwrite each other
+const weekSaving = {};   // each week still on its way to the server, as last tapped
+async function weekSet(wsI, body){   // show it straight away and keep it until it's saved, so quick taps never overwrite each other, however slow the connection
+  const x = weekSaving[wsI] = {...body, id: wsI}, old = S.weeks[wsI], last = () => weekSaving[wsI] === x; S.weeks = {...S.weeks, [wsI]: x};
+  try { await S.db.doc('weeks/' + wsI).set(body); }
+  catch (e) { if (last()){ S.weeks = {...S.weeks, [wsI]: old}; if (!old) delete S.weeks[wsI]; } throw e; }
+  finally { if (last()) delete weekSaving[wsI]; }
+}
 function stampTicks(prev, body){   // when each transfer was confirmed, and how the Vault money was split that week
   const was = prev.transfers || {}, now = body.transfers || {}, at = {...(prev.transfersAt || {})}, stamp = new Date().toISOString();
   for (const [k, v] of Object.entries(now)){ if (v && !was[k]) at[k] = stamp; if (!v) delete at[k]; }
@@ -169,6 +175,7 @@ function mvName(k){ return {joint: 'Joint account', bills: 'Bills Pocket', vault
 const mvShort = k => ({joint: 'Joint', bills: 'Bills Pocket', vaults: 'Vault', ef: 'Emergency fund', aib: 'AIB savings', card: 'AIB card', cash: 'Cash at home', thiago: 'Thiago', rory: 'Rory', outside: 'Outside'}[k] || k);
 const mvRoute = m => `${mvShort(m.from)} → ${mvShort(m.to)}`;
 const inPool = k => POOL.includes(k);
+const mvUndoBtn = m => S.canWrite ? `<button class="linkbtn" data-act="mvDel" data-id="${esc(m.id)}">${S.confirmMv === m.id ? 'Tap again to undo' : 'Undo'}</button>` : '';
 const mvIn = m => !inPool(m.from) && inPool(m.to) && m.from !== 'cash';    // new money into our shared accounts
 const mvOut = m => inPool(m.from) && !inPool(m.to) && m.to !== 'cash';   // shared money leaving to a personal account
 const mvBreak = m => m.from === 'bills' ? 1 : m.from === 'vaults' && !m.bill ? 2 : 0;   // which rule a move broke, if any
@@ -195,7 +202,7 @@ function mvRules(f){   // what a move means for our rules, said before it's save
 function movesPanel(){
   const f = S.f.mv, step = mvStep(f), rules = f.from && f.to && f.from !== f.to ? mvRules(f) : [];
   const vb = vaultBills();
-  const list = S.moves.filter(m => pd(m.date)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.at || '').localeCompare(a.at || ''));
+  const list = S.moves.filter(m => pd(m.date)).sort(newest);
   const form = S.canWrite ? `<div class="formbox"><h3>Log a move</h3>
     <div class="form">${field('mv', 'date', 'Date', {type: 'date'})}${field('mv', 'from', 'From', {select: [['', 'Choose'], ...MV_FROM.map(k => [k, mvName(k)])]})}${field('mv', 'to', 'To', {select: [['', 'Choose'], ...MV_TO.map(k => [k, mvName(k)])]})}${field('mv', 'amount', 'Amount (€)', {money: true, ph: '50.00'})}${field('mv', 'note', 'Why', {ph: f.from === 'outside' ? 'Sold the headphones' : 'Short for the shop this week'})}</div>
     ${f.from === 'vaults' && vb.length ? `<div class="fld"><label for="f_mv_bill">Which bill is it for? <small>The Vault only pays its bills</small></label><select id="f_mv_bill" data-f="mv.bill"><option value="">Not for a bill</option>${vb.map(b => `<option value="${esc(b.id)}"${f.bill === b.id ? ' selected' : ''}>${esc(b.name)} · next ${dshort(nextDue(b))}</option>`).join('')}</select></div>` : ''}
@@ -277,7 +284,7 @@ function addPanel(){
     <div class="form">${field('add', 'note', 'Note (optional)', {wide: true, ph: 'Cash from the car boot sale'})}</div>
     ${note}
     ${formEnd(S.errAt === 'add', 'addSave', 'Add the money')}
-    ${month.length ? `<h3>Added this month <small class="mut">${money(sumAmt(month))} · ${esc(addsWhoText(month))}</small></h3><div class="ledger">${month.map(m => `<div class="lrow"><span class="d">${dshort(pd(m.date))}</span><span class="n"><b>${esc(ADD_WHO[m.added.who] || '')}</b> <small>${esc(ADD_HOW[m.added.how] || '')} → ${esc(mvShort(m.to))}${m.note ? ` · ${esc(m.note)}` : ''}</small></span><span class="a">+${money(m.amount)}</span>${S.canWrite ? `<button class="linkbtn" data-act="mvDel" data-id="${esc(m.id)}">${S.confirmMv === m.id ? 'Tap again to undo' : 'Undo'}</button>` : ''}</div>`).join('')}</div>` : ''}
+    ${month.length ? `<h3>Added this month <small class="mut">${money(sumAmt(month))} · ${esc(addsWhoText(month))}</small></h3><div class="ledger">${month.map(m => `<div class="lrow"><span class="d">${dshort(pd(m.date))}</span><span class="n"><b>${esc(ADD_WHO[m.added.who] || '')}</b> <small>${esc(ADD_HOW[m.added.how] || '')} → ${esc(mvShort(m.to))}${m.note ? ` · ${esc(m.note)}` : ''}</small></span><span class="a">+${money(m.amount)}</span>${mvUndoBtn(m)}</div>`).join('')}</div>` : ''}
   </section>`;
 }
 function addLine(){   // Money → Transfers: what was added this month, and the Add money sheet one tap away
