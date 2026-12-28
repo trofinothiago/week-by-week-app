@@ -461,7 +461,8 @@ tfoot td{font-weight:600;background:var(--rule2)}
 .todo li.bad::before{background:var(--bad)} .todo li.warn::before{background:var(--warn)} .todo li.ok::before{background:var(--ok)} .todo li.ok{color:var(--muted)} .todo b{color:var(--ink)} .todo small{display:block;color:var(--muted);font-size:var(--fs-note,.8rem)}
 .stepn{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--sheet);font-size:.95rem;margin-right:8px;vertical-align:2px}
 details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);padding:6px 0}
-.preview{background:var(--sheet);border:1px dashed var(--rule);border-radius:12px;padding:12px}
+/* Thiago's screens are ice white (28 Dec 2026). Rory's report as Thiago sees it keeps its own white: it changes only with him (his own view and the PDF use the classic look) */
+.preview{--bg:var(--his-bg); --sheet:var(--his-sheet); --muted:var(--his-muted); --rule:var(--his-rule); --rule2:var(--his-rule2); background:var(--sheet);border:1px dashed var(--rule);border-radius:12px;padding:12px}
 /* plan */
 .rung{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 12px;align-items:start;padding:12px 0}.rung + .rung{border-top:.5px solid var(--rule)}
 .rung > div{display:contents}.rung b{line-height:22px;padding-top:4px}.rung > :last-child{grid-row:1;grid-column:3;margin-top:6px}.rung > .chip:last-child{margin-top:3px}
@@ -497,7 +498,8 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 /* ---------- the new look: clean, iOS-like. Same engine, same numbers; only the drawing changes. ---------- */
 .iostabs,.ios-nav{display:none}
 :root[data-look="ios"]{
-  --bg:#DFE5EA; --sheet:#EEF2F5; --ink:#000000; --muted:#5E6166; --rule:#C6CCD2; --rule2:#D8DEE3; --fill:rgba(118,118,128,.12); --fill2:rgba(118,118,128,.08);
+  --bg:#DFE5EA; --sheet:#EEF2F5; --ink:#000000; --muted:#5E6166; --rule:#C6CCD2; --rule2:#D8DEE3;
+  --his-bg:#F2F2F7; --his-sheet:#FFFFFF; --his-muted:#6E6E73; --his-rule:#D1D1D6; --his-rule2:#E5E5EA; --fill:rgba(118,118,128,.12); --fill2:rgba(118,118,128,.08);
   --accent:#007AFF; --accent-t:rgba(0,122,255,.12);
   --joint:#007AFF; --bills:#248A3D; --pocket:#AF52DE; --personal:#C27C0E;
   --ok:#248A3D; --warn:#C93400; --bad:#D70015; --okf:#34C759; --warnf:#FF9500; --badf:#FF3B30;
@@ -511,9 +513,6 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
   --fs-hero:2.75rem; --fs-title:2.125rem; --fs-head:1.25rem; --fs-row:1rem; --fs-text:.9375rem; --fs-note:.8125rem; --fs-tag:.6875rem;
   --pad:16px; --gap:16px; --col:12px; --lead:34px; --r:20px; --top:var(--accent);
 }
-/* Thiago's screens are ice white (28 Dec 2026); Rory's view, and his report as Thiago sees it, keep their white: they change only with him */
-:root[data-look="ios"]{--his-bg:#F2F2F7; --his-sheet:#FFFFFF; --his-muted:#6E6E73; --his-rule:#D1D1D6; --his-rule2:#E5E5EA}
-:root[data-look="ios"] :is(body.rorymode,.preview){--bg:var(--his-bg); --sheet:var(--his-sheet); --muted:var(--his-muted); --rule:var(--his-rule); --rule2:var(--his-rule2)}
 @media (prefers-color-scheme: dark){:root[data-look="ios"]:not([data-theme="light"]){
   --bg:#000000; --sheet:#1C1C1E; --ink:#FFFFFF; --muted:#98989F; --rule:#38383A; --rule2:#2C2C2E; --his-bg:var(--bg); --his-sheet:var(--sheet); --his-muted:var(--muted); --his-rule:var(--rule); --his-rule2:var(--rule2); --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.16);
   --accent:#0A84FF; --accent-t:rgba(10,132,255,.18); --joint:#0A84FF; --bills:#30D158; --pocket:#BF5AF2; --personal:#FFB340;
