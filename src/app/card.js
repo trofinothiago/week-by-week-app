@@ -134,13 +134,13 @@ function cardPaidWeeks(n){ // the last n weeks that have a weekly payment logged
   return Array.from({length: n}, (_, i) => iso(addDays(weekStartOf(today()), -7 * (n - 1 - i)))).filter(w => w >= from).map(w => ({w, p: weekCardPay(w), cur: w === cur}));
 }
 function cardPaidAvg(){ const ws = cardPaidWeeks(8).filter(x => x.p); return ws.length >= 2 ? ws.reduce((t, x) => t + num(x.p.amount), 0) / ws.length : null; }
-function cardPayStep(wsI){
+function cardPayStep(wsI, at = ''){   // it can show twice in Week, in To do today and in Transfers: at keeps their boxes apart
   const p = weekCardPay(wsI), plan = woCardFor(pd(wsI));
   if (!S.canWrite) return '';
   const f = (S.f.cpay || {})[wsI] ?? '';
   return `<div class="cardpay"><span class="mut">Paid to the card this week</span>
     ${[20, 50, 100].concat(plan && ![20, 50, 100].includes(plan) ? [plan] : []).map(v => `<button class="btn small${p && num(p.amount) === v ? ' on' : ''}" data-act="cardWk" data-w="${wsI}" data-v="${v}">€${v}</button>`).join('')}
-    <input id="f_cpay_${wsI}" data-f="cpay.${wsI}" inputmode="decimal" placeholder="Other" value="${esc(f)}"><button class="btn small" data-act="cardWk" data-w="${wsI}" data-v="">Save</button>
+    <input id="f_cpay_${at}${wsI}" data-f="cpay.${wsI}" inputmode="decimal" placeholder="Other" value="${esc(f)}"><button class="btn small" data-act="cardWk" data-w="${wsI}" data-v="">Save</button>
     ${p ? `<button class="linkbtn" data-act="cardWkDel" data-w="${wsI}">Undo</button>` : ''}</div>`;
 }
 function cardWkDefault(wsI){   // what a plain tick means: the real amount typed for AIB savings, or the plan

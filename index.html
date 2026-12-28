@@ -2087,13 +2087,13 @@ function cardPaidWeeks(n){ // the last n weeks that have a weekly payment logged
   return Array.from({length: n}, (_, i) => iso(addDays(weekStartOf(today()), -7 * (n - 1 - i)))).filter(w => w >= from).map(w => ({w, p: weekCardPay(w), cur: w === cur}));
 }
 function cardPaidAvg(){ const ws = cardPaidWeeks(8).filter(x => x.p); return ws.length >= 2 ? ws.reduce((t, x) => t + num(x.p.amount), 0) / ws.length : null; }
-function cardPayStep(wsI){
+function cardPayStep(wsI, at = ''){   // it can show twice in Week, in To do today and in Transfers: at keeps their boxes apart
   const p = weekCardPay(wsI), plan = woCardFor(pd(wsI));
   if (!S.canWrite) return '';
   const f = (S.f.cpay || {})[wsI] ?? '';
   return `<div class="cardpay"><span class="mut">Paid to the card this week</span>
     ${[20, 50, 100].concat(plan && ![20, 50, 100].includes(plan) ? [plan] : []).map(v => `<button class="btn small${p && num(p.amount) === v ? ' on' : ''}" data-act="cardWk" data-w="${wsI}" data-v="${v}">€${v}</button>`).join('')}
-    <input id="f_cpay_${wsI}" data-f="cpay.${wsI}" inputmode="decimal" placeholder="Other" value="${esc(f)}"><button class="btn small" data-act="cardWk" data-w="${wsI}" data-v="">Save</button>
+    <input id="f_cpay_${at}${wsI}" data-f="cpay.${wsI}" inputmode="decimal" placeholder="Other" value="${esc(f)}"><button class="btn small" data-act="cardWk" data-w="${wsI}" data-v="">Save</button>
     ${p ? `<button class="linkbtn" data-act="cardWkDel" data-w="${wsI}">Undo</button>` : ''}</div>`;
 }
 function cardWkDefault(wsI){   // what a plain tick means: the real amount typed for AIB savings, or the plan
@@ -3603,7 +3603,7 @@ function payRow(it){
   const head = (name, amt, note) => `<div class="paymain"><b>${esc(name)}</b><span class="mono">${amt}</span><small>${when ? `${when} · ` : ''}${esc(note)}</small></div>`;   // its name and amount, and the note with the whole width under them
   if (it.kind === 'step' || it.kind === 'move' || it.kind === 'stmt') return `<div class="payrow${open ? ' open' : ''}">${head(it.kind === 'step' ? shortRoute(it.x.from, it.x.to) : it.kind === 'move' ? shortRoute(it.m.from, it.m.to) : it.name, it.amount != null ? money(it.amount) : '', it.kind === 'step' ? `${it.x.when.replace(/\.\)$/, ')')}. ${it.x.id === 'rory' || it.x.id === 'thiago' ? 'Weekly transfer.' : 'Weekly transfer from the Joint account.'}` : it.kind === 'move' ? `${it.m.b.name} is due ${fWD.format(it.m.due)} ${dshort(it.m.due)}. ${it.m.toCard ? 'Send the Vault money to AIB savings and pay it off the card.' : 'Move it today, so the direct debit finds the money.'}` : (M => `${it.late ? '' : 'Due today. '}We pay ${money(M.due)} (10% of the statement, or the minimum of ${money(M.min)} if more${M.real ? '' : '; an estimate'}); paid since the statement of ${dshort(it.c.S)}: ${money(it.paid)}${it.paid >= M.due - .005 ? ' ✓' : `, ${money(M.due - it.paid)} still to pay`}. Check it in the AIB app.`)(cardMinFor(it.c)))}
     ${S.canWrite ? confirmActs(it) : ''}${open && it.kind === 'step' ? `<div class="payform">${stepForm(iso(it.ws), it.x)}</div>` : ''}</div>`;
-  if (it.kind === 'card') return `<div class="payrow">${head('AIB credit card', money(it.amount), 'This week’s payment from AIB savings. Pay what you can.')}${S.canWrite ? `<div class="payform">${cardPayStep(iso(it.ws))}</div>` : ''}</div>`;
+  if (it.kind === 'card') return `<div class="payrow">${head('AIB credit card', money(it.amount), 'This week’s payment from AIB savings. Pay what you can.')}${S.canWrite ? `<div class="payform">${cardPayStep(iso(it.ws), 'pay_')}</div>` : ''}</div>`;
   const b = it.b, quick = !b.variable && b.account !== 'nubank';
   return `<div class="payrow${open ? ' open' : ''}">${head(b.name, `${b.variable ? '≈ ' : ''}${money(it.amount)}`, payHow(it))}
     ${S.canWrite ? `<div class="actions payacts">${quick ? payQuick(it) : ''}<button class="btn" data-act="payOpen" data-k="${esc(it.key)}">${open ? 'Close' : quick ? 'The amount was different' : b.account === 'nubank' ? 'Log the Wise transfer' : 'Enter the amount on the bill'}</button></div>` : ''}
@@ -7433,7 +7433,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.28-5';
+const APP_VERSION = '2026.12.28-6';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);
@@ -7879,8 +7879,9 @@ function patchView(view, next){
     if (a.nodeType !== 1){ if (a.data !== b.data) a.data = b.data; return; }
     for (const {name} of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
     for (const {name, value} of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+    const box = a.matches('input,select,textarea') && a.type !== 'file', {value, checked} = b;   // read first: kids moves what's inside the new one
     kids(a, b);
-    if (a.matches('input,select,textarea') && a.type !== 'file'){ if (a.value !== b.value) a.value = b.value; if (a.checked !== b.checked) a.checked = b.checked; }
+    if (box){ if (a.value !== value) a.value = value; if (a.checked !== checked) a.checked = checked; }
   };
   const run = (home, old, now, end) => { now.forEach((b, i) => { const a = old[i]; if (!a) home.insertBefore(b, end); else if (same(a, b)) node(a, b); else a.replaceWith(b); }); old.slice(now.length).forEach(a => a.remove()); };
   const kids = (a, b) => {
@@ -7934,6 +7935,7 @@ document.addEventListener('input', e => {
   if (form === 'set' && !S.f.set) S.f.set = setFormFrom(st());
   if (form === 'bill' && !S.f.bill) S.f.bill = {};
   if (form === 'plan' && !S.f.plan) S.f.plan = planFormFrom(PL());
+  if (form === 'ent' && !S.f.ent) S.f.ent = {...EN().tariff};   // the other prices stay in their boxes
   const val = t.type === 'checkbox' ? t.checked : t.value;
   (S.f[form] ||= {})[k] = val;
   if (t.tagName === 'SELECT' || t.type === 'checkbox') sched();

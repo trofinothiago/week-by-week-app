@@ -148,8 +148,9 @@ function patchView(view, next){
     if (a.nodeType !== 1){ if (a.data !== b.data) a.data = b.data; return; }
     for (const {name} of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
     for (const {name, value} of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+    const box = a.matches('input,select,textarea') && a.type !== 'file', {value, checked} = b;   // read first: kids moves what's inside the new one
     kids(a, b);
-    if (a.matches('input,select,textarea') && a.type !== 'file'){ if (a.value !== b.value) a.value = b.value; if (a.checked !== b.checked) a.checked = b.checked; }
+    if (box){ if (a.value !== value) a.value = value; if (a.checked !== checked) a.checked = checked; }
   };
   const run = (home, old, now, end) => { now.forEach((b, i) => { const a = old[i]; if (!a) home.insertBefore(b, end); else if (same(a, b)) node(a, b); else a.replaceWith(b); }); old.slice(now.length).forEach(a => a.remove()); };
   const kids = (a, b) => {
@@ -203,6 +204,7 @@ document.addEventListener('input', e => {
   if (form === 'set' && !S.f.set) S.f.set = setFormFrom(st());
   if (form === 'bill' && !S.f.bill) S.f.bill = {};
   if (form === 'plan' && !S.f.plan) S.f.plan = planFormFrom(PL());
+  if (form === 'ent' && !S.f.ent) S.f.ent = {...EN().tariff};   // the other prices stay in their boxes
   const val = t.type === 'checkbox' ? t.checked : t.value;
   (S.f[form] ||= {})[k] = val;
   if (t.tagName === 'SELECT' || t.type === 'checkbox') sched();

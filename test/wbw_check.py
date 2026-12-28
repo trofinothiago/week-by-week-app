@@ -837,6 +837,19 @@ with sync_playwright() as p:
             ev("([t, s]) => { S.f = {}; S.todayOpen = ''; S.tab = t; if (SUBS[t]) S.sub[t] = s; render(); S.hide = true; render(); S.hide = false; render(); }", [t, s])
             if not ev(fresh): diff.append(f'{t}/{s}')
         check('Every screen patched in place is the same as one drawn from nothing', not diff, diff)
+
+        # what's typed in a long box or chosen in a list stays when the screen is drawn again in the middle (a save, or news from the other phone)
+        kept = ev("""() => { const out = [], put = (e, v) => { e.focus(); e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); };
+          for (const [t, s, open] of [['week', ''], ['today', '', 'log'], ['today', '', 'add'], ['plan', 'ready'], ['money', 'energy'], ['money', 'debts'], ['money', 'transfers'], ['settings', 'setup']]){
+            S.f = {}; S.tab = t; if (SUBS[t]) S.sub[t] = s; S.todayOpen = open || ''; render();
+            for (const e of [...document.querySelectorAll('#view textarea[data-f],#view select[data-f]')]){ if (!e.isConnected) continue; const v = e.tagName === 'SELECT' ? e.options[e.options.length - 1].value : 'kit: two words'; put(e, v); render(); render();
+              const n = document.querySelector(`#view [data-f="${CSS.escape(e.dataset.f)}"]`); if (n && n.value !== v) out.push([t, s, e.dataset.f, n.value]); } }
+          S.f = {}; S.tab = 'money'; S.sub.money = 'energy'; render(); const other = document.getElementById('f_ent_night').value; put(document.getElementById('f_ent_day'), '0.5'); render();
+          if (!other || document.getElementById('f_ent_night').value !== other) out.push('the other electricity prices left their boxes'); S.f = {}; return out; }""")
+        check('A long text, a choice and the other prices stay in their boxes when the screen is drawn again', not kept, kept)
+        twice = ev("""() => { const out = []; for (const [t, s] of [['today', ''], ['week', ''], ...['money', 'plan', 'settings'].flatMap(k => [[k, ''], ...SUBS[k].map(y => [k, y[0]])])]){ S.tab = t; if (SUBS[t]) S.sub[t] = s; S.todayOpen = ''; render();
+          for (const [sel, id] of [['[id]', x => x.id], ['#view details[data-fold]', x => x.dataset.fold]]){ const all = [...document.querySelectorAll(sel)].map(id), d = all.filter((x, i) => all.indexOf(x) !== i); if (d.length) out.push([t, s, d.slice(0, 3)]); } } return out; }""")
+        check('No two boxes or lines on a screen share a name', not twice, twice)
     step('typing', f_typing)
 
     # ---- 5b. two money checks on the same day: the later one is the one that counts ----
