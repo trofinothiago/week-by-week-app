@@ -3139,7 +3139,7 @@ function dueMoves(from, days){
 function entryWeeks(list, rows){   // a list that only grows (purchases, the card log, moves, readings, money checks, Wise, History): one short line per entry like Pay's "Done this week", a tap opens its detail and Delete. This month by week (this week open); each earlier month of this year folded into one line; each earlier year folded into one line with its months inside. Every fold shows its count (and total when rows carry sum); its lines are drawn when it's opened, so a long list costs nothing while it's folded. rows: {id, d, sum, draw: () => ({what, amt, body})}
   const t = today(), now = iso(weekStartOf(t)), cut = weekStartOf(monthStart(t)), y0 = t.getFullYear(), open = (k, d) => (S.eOpen || {})[k] ?? d;
   const group = (arr, key) => { const by = {}; for (const r of arr) (by[key(r)] ||= []).push(r); return Object.keys(by).sort().reverse().map(k => [k, by[k]]); };
-  const lines = arr => arr.map(r => { const ek = `${list}:${r.id}`, x = r.draw();
+  const lines = arr => arr.map(r => { const ek = `${list}:line:${r.id}`, x = r.draw();
     return `<details class="eline" data-fold="${ek}"${open(ek, false) ? ' open' : ''}><summary><span>${dshort(r.d)} · ${x.what}</span><span class="mono">${x.amt || ''}</span></summary><div class="ebody">${x.body}</div></details>`; }).join('');
   const fold = (k, label, arr, inner, dflt) => { const wk = `${list}:${k}`, tot = arr.reduce((a, r) => a + (r.sum || 0), 0), on = open(wk, dflt);
     return `<details class="eweek" data-fold="${wk}"${on ? ' open' : ' data-later'}><summary>${label} <span class="mut fw4">· ${arr.length}${arr.some(r => r.sum != null) ? ` · ${money(tot)}` : ''}</span></summary>${on ? inner(arr) : ''}</details>`; };
