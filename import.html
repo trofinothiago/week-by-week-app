@@ -504,7 +504,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
   --f-mono:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;
   /* one scale for the whole app: every size, space and corner comes from here */
   --fs-hero:2.75rem; --fs-title:2.125rem; --fs-head:1.25rem; --fs-row:1rem; --fs-text:.9375rem; --fs-note:.8125rem; --fs-tag:.6875rem;
-  --pad:16px; --gap:16px; --col:12px; --lead:34px; --r:16px;
+  --pad:16px; --gap:16px; --col:12px; --lead:34px; --r:20px; --top:var(--accent);
 }
 @media (prefers-color-scheme: dark){:root[data-look="ios"]:not([data-theme="light"]){
   --bg:#000000; --sheet:#1C1C1E; --ink:#FFFFFF; --muted:#98989F; --rule:#38383A; --rule2:#2C2C2E; --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.16);
@@ -512,13 +512,13 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
   --ok:#30D158; --warn:#FF9F0A; --bad:#FF453A; --okf:#30D158; --warnf:#FF9F0A; --badf:#FF453A;
   --ok-t:rgba(48,209,88,.16); --warn-t:rgba(255,159,10,.16); --bad-t:rgba(255,69,58,.16);
   --bills-t:rgba(48,209,88,.14); --joint-t:rgba(10,132,255,.16); --pocket-t:rgba(191,90,242,.16); --personal-t:rgba(255,179,64,.14);
-  --shield-bg:#1C1C1E; --shield-fg:#FFF; --shield-mut:#98989F; color-scheme:dark}}
+  --shield-bg:#1C1C1E; --shield-fg:#FFF; --shield-mut:#98989F; --top:color-mix(in srgb,var(--accent) 62%,#000); color-scheme:dark}}
 :root[data-look="ios"][data-theme="dark"]{
   --bg:#000000; --sheet:#1C1C1E; --ink:#FFFFFF; --muted:#98989F; --rule:#38383A; --rule2:#2C2C2E; --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.16);
   --accent:#0A84FF; --accent-t:rgba(10,132,255,.18); --joint:#0A84FF; --bills:#30D158; --pocket:#BF5AF2; --personal:#FFB340;
   --ok:#30D158; --warn:#FF9F0A; --bad:#FF453A; --okf:#30D158; --warnf:#FF9F0A; --badf:#FF453A;
   --ok-t:rgba(48,209,88,.16); --warn-t:rgba(255,159,10,.16); --bad-t:rgba(255,69,58,.16);
-  --shield-bg:#1C1C1E; --shield-fg:#FFF; --shield-mut:#98989F; color-scheme:dark}
+  --shield-bg:#1C1C1E; --shield-fg:#FFF; --shield-mut:#98989F; --top:color-mix(in srgb,var(--accent) 62%,#000); color-scheme:dark}
 
 [data-look="ios"] .wrap{max-width:720px;padding-top:0;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 [data-look="ios"] header.top{display:none}
@@ -527,7 +527,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] h1,[data-look="ios"] h2,[data-look="ios"] h3{letter-spacing:-.02em}
 [data-look="ios"] .label{font:600 .8rem var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)}
 /* cards */
-[data-look="ios"] .panel{border:0;border-radius:16px;padding:16px;gap:12px}
+[data-look="ios"] .panel{border:0;border-radius:var(--r);padding:16px;gap:12px}
 .nest{margin-top:10px}.nest .panel{padding:0;border:0;border-radius:0;background:none}   /* a whole section folded inside a card: its cards lose their frame, so nothing is squeezed */
 [data-look="ios"] .panel > header h2{font-size:1.25rem;font-weight:700}
 [data-look="ios"] .stack{gap:var(--gap)}
@@ -546,7 +546,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 [data-look="ios"] body:not(.rorymode) .chart text:not(.preview *){font-family:var(--f-body);font-variant-numeric:tabular-nums}   /* the charts speak in the app's own letters */
 [data-look="ios"] table th{font:600 .78rem var(--f-body);text-transform:none;letter-spacing:0}
 /* controls */
-[data-look="ios"] .btn{border:0;border-radius:12px;background:var(--accent-t);color:var(--accent);font:600 1rem var(--f-body);min-height:44px;padding:10px 16px;letter-spacing:-.01em}
+[data-look="ios"] .btn{border:0;border-radius:999px;background:var(--accent-t);color:var(--accent);font:600 1rem var(--f-body);min-height:44px;padding:10px 16px;letter-spacing:-.01em}
 [data-look="ios"] .btn.strong{background:var(--accent);color:#fff}
 [data-look="ios"] .btn.danger{background:var(--bad-t);color:var(--bad)}
 [data-look="ios"] .btn.small{min-height:32px;padding:5px 12px;border-radius:999px;font-size:var(--fs-note)}
@@ -593,7 +593,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .ios-iconbtn{width:44px;height:44px;border-radius:50%;border:0;background:var(--fill);color:var(--accent);display:grid;place-items:center;cursor:pointer;flex:none}
 .ios-iconbtn svg{width:22px;height:22px}
 [data-look="ios"] .ios-nav{display:flex;position:fixed;top:0;left:0;right:0;z-index:40;justify-content:center;align-items:center;padding:calc(8px + env(safe-area-inset-top,0px)) 16px 8px;background:color-mix(in srgb,var(--bg) 94%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--rule);font:600 1.05rem var(--f-display);opacity:0;pointer-events:none;transition:opacity .2s}
-[data-look="ios"] .ios-nav.on{opacity:1}
+[data-look="ios"] .ios-nav.on{opacity:1}[data-look="ios"] body:has(.ios-title.root) .ios-nav{background:var(--top);color:#fff;border-bottom:0}
 /* tab bar */
 [data-look="ios"] .iostabs{display:flex;position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:var(--pad);right:calc(72px + var(--pad));z-index:45;padding:5px;border-radius:999px;background:color-mix(in srgb,var(--sheet) 90%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 6px 24px rgba(0,0,0,.13),0 0 0 .5px var(--rule)}
 [data-look="ios"] .toast{bottom:calc(75px + env(safe-area-inset-bottom,0px));z-index:61}   /* above the tab bar (63px) and over an open sheet, never under them */
@@ -622,7 +622,7 @@ details > summary{cursor:pointer;font-weight:700;font-family:var(--f-display);pa
 .ios-sec{display:grid;gap:var(--col)}.ios-sec + .ios-sec{margin-top:8px}
 .ios-sec > h2{font:700 var(--fs-head) var(--f-display);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .ios-sec > h2 small{font:500 .9rem var(--f-body);color:var(--muted)}
-.ios-list{background:var(--sheet);border-radius:16px;overflow:hidden}
+.ios-list{background:var(--sheet);border-radius:var(--r);overflow:hidden}
 .ios-row{--lead:22px;--in:var(--pad);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--col);align-items:center;padding:12px var(--in);min-height:52px;border:0;background:none;width:100%;text-align:left;color:var(--ink);font:inherit;cursor:pointer;position:relative}
 .ios-row:has(> .ios-chip,> .tlight,> .ios-day){--lead:34px}
 .ios-row + .ios-row::before,.ios-list > * + * > summary.ios-row::before,.ios-list > details + .ios-row::before{content:"";position:absolute;top:0;left:calc(var(--in) + var(--lead) + var(--col));right:calc(var(--in) - var(--pad));border-top:.5px solid var(--rule)}   /* the line starts where the text starts */
@@ -654,13 +654,33 @@ a.ios-row{text-decoration:none}
 .ios-back{display:inline-flex;align-items:center;gap:2px;border:0;background:none;color:var(--accent);font:500 1.05rem var(--f-body);padding:calc(10px + env(safe-area-inset-top,0px)) 12px 0 0;min-height:44px;cursor:pointer}
 .ios-back svg{width:20px;height:20px;transform:rotate(180deg);margin-left:-5px}
 .ios-title.sec{padding-top:0}
-.ios-hero{background:var(--sheet);border-radius:var(--r);padding:var(--pad);display:grid;gap:var(--pad)}
-.ios-hero button{border:0;background:none;padding:0;text-align:left;color:var(--ink);cursor:pointer;display:grid;align-content:start;gap:4px;min-width:0;font:inherit}
+.ios-hero{background:var(--sheet);margin:0 calc(-1 * var(--pad));padding:20px var(--pad) 4px;display:grid;gap:20px}   /* from edge to edge, straight under the blue */
+.ios-hero .hn{border:0;background:none;padding:0;text-align:left;color:var(--ink);cursor:pointer;display:grid;align-content:start;gap:4px;min-width:0;font:inherit}
 .ios-hero small{color:var(--muted);font-size:var(--fs-note);font-weight:500}
-.ios-hero .hn > small{font-size:var(--fs-text)}.ios-hero .hn > small:first-child{font-weight:600}
+.ios-hero .hn > small{font-size:var(--fs-text)}.ios-hero .hn > small:first-child{font-weight:600;font-size:1.0625rem;color:var(--ink);display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.ios-hero .hn svg{width:16px;height:16px;color:var(--muted)}
 .ios-hero .hn > b{font:700 var(--fs-hero)/1.05 var(--f-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.ios-hero .hs{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:var(--col);border-top:.5px solid var(--rule);padding-top:var(--pad)}
-.ios-hero .hs button > b{font:700 var(--fs-head) var(--f-display);font-variant-numeric:tabular-nums}
+.ios-hero .hs{border-top:.5px solid var(--rule)}.ios-hero .hs .ios-row{--in:0px;min-height:62px;padding-top:10px;padding-bottom:10px;column-gap:var(--col);row-gap:8px}.ios-hero .hs .txt{font-size:var(--fs-row);font-weight:500}
+.ios-hero .hs .ios-row::before{right:0}.ios-hero .hs b{font:700 1.0625rem var(--f-display);color:var(--ink)}
+.ios-hero .bar{grid-column:2/-1;height:6px;border-radius:3px;background:var(--fill);overflow:hidden}.ios-hero .bar i{display:block;height:100%;border-radius:3px;background:var(--c)}
+/* the top of each tab: the blue from edge to edge, the name, the eye and Settings */
+.ios-title.root{background:var(--top);color:#fff;margin:0 calc(-1 * var(--pad)) var(--gap);padding:calc(16px + env(safe-area-inset-top,0px)) var(--pad) 20px;align-items:center;min-height:100px}
+.ios-title.root h1{font-size:1.75rem;line-height:34px}.ios-title.root p{color:#fff}.ios-title.root:has(+ .stack > .ios-hero){margin-bottom:0}
+.ios-title .tb{display:flex;gap:8px;flex:none}.ios-title.root .ios-iconbtn{background:rgba(255,255,255,.18);color:#fff}
+/* the shortcuts: round buttons on a row that slides */
+.ios-quick{display:flex;gap:6px;overflow-x:auto;margin:0 calc(-1 * var(--pad));padding:2px 10px;scroll-snap-type:x proximity;scrollbar-width:none}.ios-quick::-webkit-scrollbar{display:none}
+.ios-quick button{flex:none;width:78px;border:0;background:none;padding:0;display:grid;justify-items:center;gap:8px;color:var(--ink);font:600 var(--fs-note)/1.2 var(--f-body);cursor:pointer;scroll-snap-align:center;white-space:nowrap}
+.ios-quick span{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:var(--fill)}.ios-quick svg{width:26px;height:26px}
+/* motion: what a finger touches answers at once (src/app/motion.js moves the screens) */
+@media (prefers-reduced-motion:no-preference){
+  :is(.ios-tile,.ios-go,.ios-win,.ios-quick span,.ios-iconbtn,.iostabs button svg,.fab),[data-look="ios"] .btn{transition:transform .28s cubic-bezier(.3,1.6,.5,1)}
+  :is(.ios-tile,button.ios-go,.ios-win):active,[data-look="ios"] .btn:active{transform:scale(.97)}:is(.ios-quick button:active span,.ios-iconbtn:active,.iostabs button:active svg){transform:scale(.9)}
+  :is(summary,button).ios-row{transition:background .2s}:is(summary,button).ios-row:active{background:var(--fill2);transition:none}
+  :is(.ios-row .end,.fold > summary) > svg{transition:transform .28s cubic-bezier(.22,1,.36,1)}
+}
+:is(.bar,.ht) i{transform-origin:left}
+[data-look="ios"] body:not(.rorymode) .wrap{overflow-x:clip}   /* a screen sliding in never makes the page wider */
+.motion-old{position:fixed;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));max-width:688px;margin:0 auto;z-index:-1;pointer-events:none}
+.motion-sheet{pointer-events:none}
 .ios-go,.ios-win{display:flex;align-items:center;gap:var(--col);width:100%;border:0;border-radius:var(--r);background:var(--accent);color:#fff;padding:14px var(--pad);min-height:64px;text-align:left;font:inherit;cursor:pointer}
 .ios-go.ok{background:var(--ok-t);color:var(--ok);cursor:default}
 .ios-win{background:var(--ok-t);color:var(--ink)}
@@ -680,7 +700,7 @@ a.ios-row{text-decoration:none}
 .foldbody .ios-row{--lead:34px;--in:0px}.foldbody .ios-row .dot{margin-left:12px;margin-right:12px}.foldbody > .ios-row + *{margin-top:0}.foldbody div.ios-row{padding-right:20px}.foldbody .ios-more{margin-left:calc(34px + var(--col))}
 .ios-tile.hub{align-content:start;gap:3px}
 .ios-tile.hub .t{color:var(--ink);font-size:.95rem;gap:8px;margin-bottom:8px}.ios-tile.hub .ios-chip{width:30px;height:30px;border-radius:9px}
-.fold{background:var(--sheet);border-radius:16px;min-width:0}
+.fold{background:var(--sheet);border-radius:var(--r);min-width:0}
 .fold > summary{display:flex;align-items:center;gap:10px;min-height:60px;padding:10px var(--pad);list-style:none}
 .fold > summary::-webkit-details-marker{display:none}
 .fold > summary .txt{flex:1;min-width:0}.fold > summary b{font-weight:600;font-size:1.02rem}.fold > summary small{display:block;color:var(--muted);font-weight:400}
@@ -707,9 +727,8 @@ a.ios-row{text-decoration:none}
 body.sheet-open{overflow:hidden}
 /* the selected tab and choice stand out: a tinted capsule, the accent colour, and a slightly raised look */
 .iostabs button{flex:1;max-width:96px;border:0;background:none;display:grid;justify-items:center;gap:2px;color:#8E8E93;font:500 var(--fs-tag) var(--f-body);cursor:pointer;position:relative;isolation:isolate;padding:5px 0 4px}
-.iostabs button::before{content:"";position:absolute;inset:0;border-radius:999px;background:transparent;z-index:-1;transition:background .2s,box-shadow .2s}
+.iostabs .mark{position:absolute;top:5px;bottom:5px;border-radius:999px;background:var(--accent-t);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--accent) 30%,transparent)}
 .iostabs button[aria-selected="true"]{color:var(--accent);font-weight:700}
-.iostabs button[aria-selected="true"]::before{background:var(--accent-t);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--accent) 30%,transparent)}
 .iostabs button[aria-selected="true"] svg{stroke-width:2.3}
 [data-look="ios"] .seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 14%,var(--sheet));color:var(--accent);font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.14),0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
 .iostabs .fab{position:absolute;right:-72px;top:50%;margin-top:-30px;width:60px;height:60px;max-width:none;border-radius:50%;background:var(--accent);color:#fff;place-items:center;padding:0;box-shadow:0 6px 20px rgba(0,0,0,.18)}

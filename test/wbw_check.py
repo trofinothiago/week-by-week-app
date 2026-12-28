@@ -51,7 +51,7 @@ PROBE = r"""() => {
     const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') continue;
     const sc = scrollerOf(el);
     if (r.right > W + 1 && !sc) { const k = 'EDGE ' + desc(el); if (!seen.has(k)) { seen.add(k); out.push(k + ' right=' + Math.round(r.right)); } }
-    if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 2 && !el.matches('.iostabs,.seg,.chips')) out.push('SCROLLS ' + desc(el) + ' ' + el.scrollWidth + '>' + el.clientWidth);
+    if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 2 && !el.matches('.iostabs,.seg,.chips,.ios-quick')) out.push('SCROLLS ' + desc(el) + ' ' + el.scrollWidth + '>' + el.clientWidth);
     // squeezed text: a box with its own text, narrow, many lines
     const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 2);
     if (own && r.width < 150 && !el.matches('svg *,button,.iostabs *')) {
@@ -93,7 +93,7 @@ def lib_route(r):
 
 with sync_playwright() as p:
     br = p.chromium.launch()
-    pg = br.new_page(viewport={'width': 390, 'height': 900}); errs = []
+    pg = br.new_page(viewport={'width': 390, 'height': 900}, reduced_motion='reduce'); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.route('**/*', lib_route)
     ev = pg.evaluate; w = lambda ms=400: pg.wait_for_timeout(ms)
@@ -718,9 +718,10 @@ with sync_playwright() as p:
         check('Layout: Today shows the way out’s week first while it runs (else the real money), with the real money in the Joint in its first figure, then one solid button, then the rest folded; no To do line is lost', r['hero'] and r['solid'] == 1 and r['todayClosed'] and r['lost'] == 0 and r['h'] < 1000, r)
         al = ev("""() => { const V = document.getElementById('view'), L = e => Math.round(e.getBoundingClientRect().left), R = e => Math.round(e.getBoundingClientRect().right), one = a => new Set(a).size === 1, q = s => [...V.querySelectorAll(s)];
           S.tab = 'today'; S.todayOpen = ''; S.eOpen = {'today:head': true, 'today:todo': true, 'today:out': true, 'today:more': true}; render();
-          const r = {text: [...q('.ios-row .txt'), ...q('.ios-go .txt')].map(L), card: [...q('.ios-hero'), ...q('.ios-go'), ...q('.ios-list'), ...q('.ios-title h1')].map(L), right: [...q('.ios-hero'), ...q('.ios-go'), ...q('.ios-list'), ...q('.ios-iconbtn')].map(R),
+          const wide = q('.ios-hero, .ios-title.root').every(x => L(x) === 0 && R(x) === document.documentElement.clientWidth);   // the blue and the week's number go from edge to edge; what's in them starts and ends with the cards
+          const r = {wide, hero: q('.ios-hero .ios-row .txt').map(L), text: [...q('.ios-list .ios-row .txt'), ...q('.ios-go .txt')].map(L), card: [...q('.ios-hero .hn, .ios-hero .hs'), ...q('.ios-go'), ...q('.ios-list'), ...q('.ios-title h1')].map(L), right: [...q('.ios-hero .hn, .ios-hero .hs'), ...q('.ios-go'), ...q('.ios-list'), ...q('.ios-iconbtn:last-child')].map(R),
             tap: q('button, summary').filter(b => b.getBoundingClientRect().height < 43.5).map(b => b.innerText.slice(0, 30)), twoLine: q('.ios-list.folds > details > summary .txt > b').filter(b => b.getClientRects().length > 1).map(b => b.innerText)};
-          S.eOpen = {}; render(); return {ok: one(r.text) && one(r.card) && one(r.right) && !r.tap.length && !r.twoLine.length, ...r}; }""")
+          S.eOpen = {}; render(); return {ok: wide && one(r.hero) && one(r.text) && one(r.card) && one(r.right) && !r.tap.length && !r.twoLine.length, ...r}; }""")
         check('Layout: on Today every text starts on the same line, every card and the title share the same edges, the line titles fit one line, and every button is big enough to tap', al['ok'], al)
         wk = ev("""() => { const V = document.getElementById('view'), q = s => [...V.querySelectorAll(s)], R = e => { const g = document.createRange(); g.selectNodeContents(e); return Math.round(g.getBoundingClientRect().right); }, one = a => new Set(a).size <= 1, out = {};
           S.tab = 'week'; S.reportWeek = null; S.eOpen = {}; render(); out.dates = q('.weekbar b').length === 1 && !document.querySelector('.ios-title p'); out.state = q('.fold').filter(d => /Transfers|Money check|Report/.test(d.querySelector('summary b').textContent)).map(d => !!d.querySelector('summary .chip'));
@@ -790,6 +791,32 @@ with sync_playwright() as p:
         check('Layout: each of them opens its form', all(o), o)
         ev("() => { window.__closed = false; S.eOpen = {}; }")
     step('layout', f_layout)
+
+    # ---- 5c-3. motion (28 Dec 2026): what moves ends exactly as it was drawn, leaves nothing behind, and the eye hides every amount without touching the data ----
+    def f_motion():
+        load(NOW); GO = [('today', ''), ('week', ''), ('money', ''), ('money', 'bills'), ('money', ''), ('plan', ''), ('plan', 'wayout'), ('settings', ''), ('today', '')]
+        go = "([t, s]) => { S.tab = t; if (SUBS[t]) S.sub[t] = s; S.todayOpen = ''; render(); }"; txt = "() => document.getElementById('view').textContent"
+        still = []
+        for x in GO: ev(go, list(x)); still.append(ev(txt))
+        pg.emulate_media(reduced_motion='no-preference'); moved, mid, left = [], 0, []
+        for x in GO:
+            ev(go, list(x)); w(60); mid += ev("() => document.getAnimations().length"); w(1500); moved.append(ev(txt))
+            left.append(ev("() => document.querySelectorAll('.motion-old,.motion-sheet').length + document.getAnimations().filter(a => a.playState === 'running').length"))
+        check('Motion: screens move, and every one ends with the very same text as without motion, with nothing left behind', mid > 0 and moved == still and not any(left), {'mid': mid, 'differ': [GO[i] for i in range(len(GO)) if moved[i] != still[i]], 'left': left})
+        ev("() => { S.tab = 'today'; render(); document.querySelector('.iostabs .fab').click(); }"); w(700); up = ev("() => document.querySelectorAll('#view .ios-sheet').length")
+        ev("() => document.querySelector('.ios-sheet .shh button').click()"); w(60); going = ev("() => [document.querySelectorAll('#view .ios-sheet').length, document.querySelectorAll('.motion-sheet').length]"); w(700)
+        check('Motion: a sheet slides away when closed and is gone', up == 1 and going == [0, 1] and ev("() => document.querySelectorAll('.ios-sheet').length") == 0 and not ev("() => document.body.classList.contains('sheet-open')"), [up, going])
+        ev("() => { S.tab = 'today'; window.__closed = true; S.eOpen = {}; render(); }"); w(900)
+        def tap(): ev("() => document.querySelector('#view .folds summary').click()"); w(700); return ev("() => document.querySelector('#view .folds details').open")
+        a, b = tap(), tap(); check('Motion: a line opens with a tap and closes with the next', a is True and b is False, [a, b])
+        n0 = ev("() => S.changelog.length"); shows = []
+        for x in GO:
+            ev(go, list(x)); ev("() => { if (!S.hide) document.querySelector('[data-act=hide]').click(); }"); w(900)
+            shows += ev("() => document.getElementById('view').innerText.match(/€\\s?\\d[\\d.,]*/g) || []")
+        ev("() => { S.tab = 'today'; render(); document.querySelector('[data-act=hide]').click(); }"); w(1500)
+        check('The eye hides every amount on every screen, brings them all back, and writes nothing', not shows and ev(txt) == still[-1] and ev("() => S.changelog.length") == n0 and not ev("() => S.hide"), shows[:8])
+        pg.emulate_media(reduced_motion='reduce')
+    step('motion', f_motion)
 
     # ---- 5b. two money checks on the same day: the later one is the one that counts ----
     def f_sameday():

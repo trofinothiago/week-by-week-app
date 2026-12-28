@@ -12,6 +12,8 @@ const ICO = {
   shield: '<path d="M12 3 19 6v5.2c0 4.4-3 8.1-7 9.8-4-1.7-7-5.4-7-9.8V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   euro: '<path d="M17.5 7.2A6.5 6.5 0 1 0 17.5 16.8M5 10.3h8.5M5 13.7h8.5"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M4 4l16 16M9.5 5.8A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.7M6 7.6A17 17 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4-1"/>',
   chev: '<path d="m9 6 6 6-6 6"/>',
   alert: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.3v.2"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
@@ -30,7 +32,8 @@ const iosName = () => ((SUBS[S.tab] || []).find(x => x[0] === S.sub[S.tab]) || [
 function iosTitle(){
   const sub = SUBS[S.tab] || S.tab === 'week' ? '' : new Intl.DateTimeFormat('en-IE', {weekday: 'long', day: 'numeric', month: 'long'}).format(today());   // Week shows its dates between the two arrows
   if (SUBS[S.tab] && S.sub[S.tab]) return `<button type="button" class="ios-back" data-act="hub" data-to="${S.tab}">${ico('chev')}${IOS_TITLES[S.tab]}</button><div class="ios-title sec"><h1>${iosName()}</h1></div>`;
-  return `<div class="ios-title"><div><h1>${iosName()}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${S.tab === 'settings' ? '' : `<button type="button" class="ios-iconbtn" data-act="hub" data-to="settings" aria-label="Settings">${ico('gear')}</button>`}</div>`;
+  const btn = (act, icon, label, extra = '') => `<button type="button" class="ios-iconbtn" data-act="${act}" aria-label="${label}"${extra}>${ico(icon)}</button>`;
+  return `<div class="ios-title root"><div><h1>${S.tab === 'today' ? 'Hi, Thiago' : iosName()}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div><span class="tb">${btn('hide', S.hide ? 'eyeoff' : 'eye', S.hide ? 'Show the amounts' : 'Hide the amounts')}${S.tab === 'settings' ? '' : btn('hub', 'gear', 'Settings', ' data-to="settings"')}</span></div>`;
 }
 const capital = s => s.replace(/^./, c => c.toUpperCase());
 function todoParts(txt){   // a To do line in two parts: what to do, and the detail under it
@@ -141,13 +144,14 @@ function render(){
   const iosOn = S.canWrite || S.noDb;
   document.documentElement.dataset.look = iosOn ? 'ios' : 'classic';
   keptFresh(); drawing = true;
-  { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) { console.error(e); } nb.innerHTML = [['today', 'Today'], ['week', 'Week'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'week' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); }
+  { const nb = document.getElementById('iostabs'); if (nb){ let n = 0; try { n = iosOn && S.canWrite ? payToDo().length : 0; } catch (e) { console.error(e); } nb.innerHTML = '<i class="mark" aria-hidden="true"></i>' + [['today', 'Today'], ['week', 'Week'], ['money', 'Money'], ['plan', 'Plan']].map(([k, l]) => `<button type="button" data-act="${SUBS[k] ? 'hub' : 'tab'}" data-to="${k}" aria-selected="${S.tab === k}">${ico(k)}<span>${l}</span>${k === 'week' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('') + (S.canWrite ? `<button type="button" class="fab" data-act="todayOpen" data-v="plus" aria-label="Add">${ico('plus')}</button>` : ''); }
     const nv = document.getElementById('iosnav'); if (nv) nv.textContent = iosName(); }
   try { html += !S.canWrite && !S.noDb ? vRory() : `${iosTitle()}${VIEWS[S.tab]()}${iosSheet()}${qcCard()}`; } catch (e) { console.error(e); html += `<div class="banner">Something went wrong drawing this tab: ${esc(e.message)}</div>`; }
   drawing = false;
+  const move = iosOn ? motionBefore() : null;
   $('#view').innerHTML = html;
-  document.body.classList.toggle('sheet-open', !!document.querySelector('.ios-sheet')); document.body.classList.toggle('qc-open', !!document.querySelector('.ios-qc'));
-  if (iosOn){ iosCards(); iosFolds(); }
+  document.body.classList.toggle('sheet-open', !!document.querySelector('#view .ios-sheet')); document.body.classList.toggle('qc-open', !!document.querySelector('.ios-qc'));
+  if (iosOn){ iosCards(); iosFolds(); motionAfter(move); }
   if (fid){ const el = document.getElementById(fid); if (el && el !== document.activeElement){ el.focus({preventScroll:true}); if (s0 != null) el.setSelectionRange(s0, s1); } }
   const loaded = ['settings','plan','facts','bills','cardlog','spending','wishlist','changelog','weeks','wise','checks','klarna','loans','assets','moves'].every(k => S.got[k]);
   if (loaded && S.canWrite) setTimeout(achAnnounce, 0);   // a new milestone or surprise: one History line for Rory's phone
@@ -193,6 +197,7 @@ document.addEventListener('click', async e => {
       break;
     case 'todayOpen': S.todayOpen = b.dataset.v || ''; if (S.todayOpen) S.tab = 'today'; S.err = ''; S.sheetEnter = !!S.todayOpen; render(); break;   // the Log a purchase and Add money sheets open from any tab, over Today
     case 'sheetBg': if (e.target === b){ S.todayOpen = ''; S.err = ''; render(); } break;
+    case 'hide': hideToggle(); render(); break;
     case 'todoAll': S.todoAll = !S.todoAll; render(); break;
     case 'wkSent': { const wsI = S.reportWeek || iso(weekStartOf(today())); await weekUpdate(wsI, {sent: iso(today())}); await logChange('transfer', `Weekly report for ${weekLabel(pd(wsI))} sent to Rory`, {tell: 'report'}); toast('Marked as sent'); break; }
     case 'goSetup': go('setup'); break;
@@ -386,6 +391,6 @@ render();
       S.got[name] = true; sched();
     }, onErr);
   }
-  let wasNarrow = narrowScreen(); window.addEventListener('resize', () => { const n = narrowScreen(); if (n !== wasNarrow){ wasNarrow = n; sched(); } });
+  let wasNarrow = narrowScreen(); window.addEventListener('resize', () => { const n = narrowScreen(); if (n !== wasNarrow){ wasNarrow = n; sched(); } else tabMark(); });
   setInterval(() => { if (S.tab === 'today' && !document.activeElement?.matches('input,textarea,select')) sched(); }, 60000);
 })();
