@@ -313,6 +313,7 @@ document.addEventListener('click', async e => {
     case 'wishDrop': { if (!needDb()) break; const w = S.wishlist.find(y => y.id === b.dataset.id); try { await S.db.doc('wishlist/' + b.dataset.id).update({status: 'dropped', decidedAt: new Date().toISOString()}); if (w) await logChange('wishlist', `Said no to ${w.what} (${money(w.price)})`); toast('Dropped. Money kept.'); } catch (er) { writeErr(er); } break; }
     case 'wkPrev': { const ws = S.reportWeek ? pd(S.reportWeek) : weekStartOf(today()); S.reportWeek = iso(addDays(ws, -7)); render(); if (histFrom() && S.reportWeek < histFrom()) histAll(); break; }
     case 'wkNext': { const ws = S.reportWeek ? pd(S.reportWeek) : weekStartOf(today()); const n = addDays(ws, 7); S.reportWeek = n > weekStartOf(today()) ? null : iso(n); render(); break; }
+    case 'wkLast': S.tab = 'week'; S.reportWeek = iso(addDays(weekStartOf(today()), -7)); render(); window.scrollTo({top: 0}); break;
     case 'wkNow': S.reportWeek = null; render(); break;
     case 'wkNote': { const ws = S.reportWeek || iso(weekStartOf(today())); const v = S.f.note[ws]; if (v == null) { toast('Nothing changed'); break; } await weekUpdate(ws, {note: String(v)}); delete S.f.note[ws]; toast('Note saved'); break; }
     case 'pdf': if (!S.busy) makePdf(Number(b.dataset.v) || 0); break;

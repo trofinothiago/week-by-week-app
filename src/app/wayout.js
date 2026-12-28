@@ -107,7 +107,7 @@ function woOwePanel(){   // what is debt, what is our own money still to be set 
 function woPaydaysPanel(P){   // the next paydays: what each one leaves to live on, and what goes to the card
   const R = route(), list = P.weeks.filter(w => !w.past).slice(0, 5); if (!list.length) return '';
   return `<section class="panel" data-open="1"><header><h2>The next paydays</h2><span class="mut fs85">To live on</span></header><div class="ledger">${list.map(w => { const now = w.now, back = now && R ? (R.steps.find(s => s.id === 'aib' && !s.done) || {extra: 0}).extra : 0, d = cardPayday(w.ws);
-    return noteRow(`${fWD.format(d)} ${dshort(d)}`, now ? money(R ? R.left : woNow().left) : `about ${m0(w.limit)}`, `Step ${w.k} · ${eur0(w.card + (back || 0))} to the card${w.minUp > .005 ? ', with AIB’s 10%' : ''}${back ? `, ${eur0(back)} of it pays back what we bought on it` : ''}`); }).join('')}</div></section>`;
+    return noteRow(`${fWD.format(d)} ${dshort(d)}`, now ? money(weekLeft()) : `about ${m0(w.limit)}`, `Step ${w.k} · ${eur0(w.card + (back || 0))} to the card${w.minUp > .005 ? ', with AIB’s 10%' : ''}${back ? `, ${eur0(back)} of it pays back what we bought on it` : ''}`); }).join('')}</div></section>`;
 }
 function woRoadPanel(P){   // the whole road, from the way out to investing: the plan's own stages and dates
   const S0 = planState(), sub = {base: `${P.done ? 'Every step done' : `Now · step ${P.at.k} of ${P.W.steps}`}`, pension: 'After the full fund', invest: 'Last, and only if we both agree'}, name = {base: 'Way out: no new debt', starter: `Starter fund, ${m0(S0.T.starter)}`, debt: 'Every debt at €0', full: `Full fund, ${S0.T.months} months`, pension: 'Pensions for both', invest: 'Investing'};
