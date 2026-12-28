@@ -842,7 +842,7 @@ with sync_playwright() as p:
         kept = ev("""() => { const out = [], put = (e, v) => { e.focus(); e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); };
           for (const [t, s, open] of [['week', ''], ['today', '', 'log'], ['today', '', 'add'], ['plan', 'ready'], ['money', 'energy'], ['money', 'debts'], ['money', 'transfers'], ['settings', 'setup']]){
             S.f = {}; S.tab = t; if (SUBS[t]) S.sub[t] = s; S.todayOpen = open || ''; render();
-            for (const e of [...document.querySelectorAll('#view textarea[data-f],#view select[data-f]')]){ if (!e.isConnected) continue; const v = e.tagName === 'SELECT' ? e.options[e.options.length - 1].value : 'kit: two words'; put(e, v); render(); render();
+            for (const e of [...document.querySelectorAll('#view textarea[data-f],#view select[data-f]')]){ if (!e.isConnected) continue; const v = e.tagName === 'SELECT' ? e.options[e.options.length - 1].value : 'kit: two words'; put(e, v); render();
               const n = document.querySelector(`#view [data-f="${CSS.escape(e.dataset.f)}"]`); if (n && n.value !== v) out.push([t, s, e.dataset.f, n.value]); } }
           S.f = {}; S.tab = 'money'; S.sub.money = 'energy'; render(); const other = document.getElementById('f_ent_night').value; put(document.getElementById('f_ent_day'), '0.5'); render();
           if (!other || document.getElementById('f_ent_night').value !== other) out.push('the other electricity prices left their boxes'); S.f = {}; return out; }""")
