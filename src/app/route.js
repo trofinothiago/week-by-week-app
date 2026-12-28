@@ -4,9 +4,10 @@
 const eur0 = v => money(v).replace('.00', '');
 const vaultGaps = () => once('vaultGaps', () => vaultBills().map(b => ({b, v: vaultStatus(b)})).filter(({v}) => v.next && v.atOut != null && v.weekly === 0 && v.atOut < v.amt - .005)   // Vault bills with no payday left before their money leaves, and not all of it there
   .map(({b, v}) => ({b, due: v.next, amt: woR(v.amt - v.atOut)})));
+const vaultGap = () => woR(vaultGaps().reduce((t, g) => t + g.amt, 0));
 const vaultFill = () => once('vaultFill', () => {   // the ones this week's money can really fill, the soonest first: what doesn't fit stays short, and To do says so
   const w = woPlan() ? woTrack().weeks.find(x => x.now) : null; if (!w) return [];
-  let room = woR(w.limit - woPocketTop(w.ws) - w.real.spent);
+  let room = woR(w.limit - pocketFill(w.ws) + Math.min(woTaken(w.ws), pocketFill(w.ws)) - w.real.spent);
   return vaultGaps().slice().sort((a, b) => a.due - b.due).filter(g => { const fits = g.amt <= room + .005; if (fits) room = woR(room - g.amt); return fits; });
 });
 const vaultHeld = m => vaultFill().some(g => g.b.id === m.b.id) && cardPayday(weekStartOf(today())) > today();   // a Vault move that has to wait for payday: its money isn't all there yet
@@ -16,15 +17,50 @@ function cardBack(ws){   // needs bought on the card this week that haven't been
   const buys = sum(weekSpending(ws).filter(x => x.paidFrom === 'card' && x.kind === 'need' && !x.emergency)), refunds = sum(S.cardlog.filter(e => inWk(e) && e.type === 'refund'));
   return Math.max(0, woR(buys - refunds - sum(S.moves.filter(m => inWk(m) && m.from === 'joint' && m.to === 'card'))));
 }
+const routeName = R => R.ready ? 'today’s route' : `${fDay.format(R.day)}’s route`;
+/* ---------- "I need money": what each account would cost, before anything moves ---------- */
+function needPanel(){
+  const f = S.f.need || (S.f.need = {amount: '', kind: 'need'}), amt = Math.round(num(f.amount) * 100) / 100, form = `<div class="form">${field('need', 'amount', 'How much do we need? (€)', {money: true, ph: '50.00', wide: true})}</div><div class="fld"><span class="label">What is it?</span>${seg('need', 'kind', [['need', 'A need'], ['want', 'A want'], ['urgent', 'An emergency']])}</div>`;
+  if (!(amt > 0)) return `<section class="panel" id="needPanel">${form}<p class="mut fs90">Nothing moves here. It shows what taking the money from each account would cost.</p></section>`;
+  const V = needAnswer(amt, f.kind);
+  return `<section class="panel" id="needPanel">${form}<div class="verdict ${V.st}"><h3>${esc(V.h)}</h3><p>${esc(V.p)}</p></div>
+    <h3>What each account would cost</h3><div class="ledger">${needCosts(amt, f.kind).map(c => noteRow(c.n, c.r, esc(c.t))).join('')}</div>
+    <p class="mut fs90">If money has to move anyway, talk to Rory first, then log the move: To do keeps its way back until it’s done.</p>
+    <div class="actions"><button class="btn" data-act="goMove">I moved money: log it</button></div></section>`;
+}
+function needAnswer(amt, kind){   // the cheapest honest answer: the Joint, waiting for payday, the wishlist or the emergency fund
+  const N = woNow(), R = route(), J = accNow().joint, left = R ? R.left : N ? N.left : jointShow(weekStartOf(today())).v, here = J == null ? left : Math.min(left, J), nx = cardPayday(addDays(weekStartOf(today()), 7)), ef = accNow().ef || 0;
+  if (kind === 'urgent') return ef >= amt ? {st: 'ok', h: 'The emergency fund pays it', p: `A real emergency is what it’s for (rule 8). It holds ${money(ef)}. Log what it paid as a real emergency.`} : {st: 'warn', h: `The emergency fund first: it has ${money(ef)}`, p: `The other ${money(amt - ef)} goes on the AIB card, logged as a real emergency. Ask first if it can be paid in parts without interest.`};
+  if (kind === 'want') return {st: 'bad', h: 'It’s a want: it waits', p: 'No account opens for a want. Put it on the wishlist: over €20 it waits 48 hours and for Rory’s yes.'};
+  if (here >= amt) return {st: 'ok', h: 'It’s already in the Joint', p: `${money(here)} is there to live on now. After this, ${money(here - amt)} is left until Sunday.`};
+  if (R && !R.ready && R.left >= amt) return {st: 'ok', h: `Wait until ${fDay.format(R.day)}`, p: `After the route there is ${money(R.left)} to live on. Waiting costs nothing and touches no bill.`};
+  const w = N && N.P.weeks.find(x => +x.ws === +addDays(weekStartOf(today()), 7)), next = w ? w.limit : 0, has = `This week has ${money(Math.max(0, left))} left to live on`;
+  if (next >= amt) return {st: 'warn', h: `Wait until ${fWD.format(nx)} ${dshort(nx)}`, p: `${has}, less than this. The next one has about ${m0(next)}: after this, about ${m0(next - amt)} for the shop.`};
+  return {st: 'bad', h: 'It’s more than one week can pay', p: `${has}${w ? `, the next one about ${m0(next)}, and the shop comes out of that too` : ''}. Ask if it can be paid in parts, or decide together what waits.`};
+}
+function needCosts(amt, kind){   // Bills Pocket, Vault, emergency fund and card: what taking this much would do to each
+  const A = accNow(), a = pocketSim(), b = pocketSim({topUp: -amt}), pr = project(0), pc = project(0, null, undefined, -amt), wk = pr && pc && pr.payoff && pc.payoff ? Math.round(dayDiff(pr.payoff, pc.payoff) / 7) : 0;
+  const nb = vaultBills().map(x => ({x, v: vaultStatus(x)})).filter(o => o.v.next).sort((p, q) => p.v.next - q.v.next)[0], efW = num(PL().efWeekly), sooner = b && b.first && (!a.first || b.first.d < a.first.d);
+  return [
+    {n: 'Bills Pocket', r: 'Rule 1', t: A.bills != null && A.bills < amt ? `It holds only ${money(A.bills)}.` : sooner ? `If it isn’t back in time, ${b.first.name} on ${dshort(b.first.d)} is ${money(b.first.short)} short.` : `Only bills leave it. It goes back on the next payday, out of the money to live on.`},
+    {n: 'Vault', r: A.vaults != null && A.vaults < amt ? 'Not enough' : 'Rule 2', t: `It holds ${money(A.vaults || 0)}, and all of it is for bills${nb ? `: next, ${nb.x.name} on ${dshort(nb.v.next)}` : ''}.`},
+    {n: 'Emergency fund', r: kind === 'urgent' ? 'What it’s for' : 'Rule 8', t: `${kind === 'urgent' ? '' : 'Only for a real emergency. '}${efW > 0 ? `About ${Math.max(1, Math.ceil(Math.min(amt, A.ef || 0) / efW))} weeks to refill at ${eur0(efW)} a week.` : 'Nothing refills it each week.'}`},
+    {n: 'AIB card', r: kind === 'urgent' ? 'Last' : kind === 'want' ? 'Rule 3' : 'Repeats the step', t: pc && pc.payoff ? `€0 ${wk > 0 ? `about ${wk} week${wk > 1 ? 's' : ''} later` : 'about the same date'}, about ${money(Math.max(0, pc.interest - pr.interest))} more interest.` : 'It makes the debt bigger.'}];
+}
+function pocketFill(ws){   // what goes to the Bills Pocket on top of the week's amount: a dip ahead, or money taken from it by hand (rule 1), as far as the week can pay it
+  const top = woPocketTop(ws); if (iso(ws) !== iso(weekStartOf(today())) || !(potOwed('bills').owe > .005) || ((S.weeks[iso(ws)] || {}).transfers || {}).bills) return top;
+  const w = woPlan() ? woTrack().weeks.find(x => x.now) : null, room = w ? Math.max(0, woR(w.limit - w.real.spent + woTaken(ws))) : 0;
+  return woR(top + Math.min(potOwed('bills').owe, Math.max(0, woR(room - top))));
+}
 function routeSteps(ws, day){   // this week's transfers in order: base is the week's own amount, extra what goes with it
-  const wsI = iso(ws), tr = (S.weeks[wsI] || {}).transfers || {}, x = Object.fromEntries(stepsFor(ws).map(y => [y.id, y])), T = pocketTop(), top = tr.bills ? 0 : woPocketTop(ws), out = [];
+  const wsI = iso(ws), tr = (S.weeks[wsI] || {}).transfers || {}, x = Object.fromEntries(stepsFor(ws).map(y => [y.id, y])), T = pocketNext(), top = tr.bills ? 0 : pocketFill(ws), dip = tr.bills ? 0 : woPocketTop(ws), out = [];
   const add = (id, from, to, base, extra, why, more = {}) => {
     const done = !!tr[id] && !(extra > .005), was = done ? woR(stepSent(wsI, x[id] || {id, amount: base}) + stepExtras(wsI, id).reduce((t, m) => t + num(m.amount), 0)) : 0;
     if (tr[id]) base = 0;
     if (done || base + extra > .005) out.push({id, wsI, from, to, base, extra, amt: done ? was : woR(base + extra), why: why.filter(Boolean).join(', '), done, ...more});
   };
   for (const who of ['rory', 'thiago']) if (x[who] && !tr[who]) add(who, WHO_INC[who].name, 'Joint', num(x[who].amount), 0, ['Confirm it when it lands'], {pay: true});
-  if (x.bills) add('bills', 'Joint', 'Bills Pocket', num(x.bills.amount), top, [tr.bills ? '' : `${eur0(x.bills.amount)} for the bills`, top ? `${eur0(top)} so ${T.first.name} on ${dshort(T.first.d)} is covered` : '']);
+  if (x.bills) add('bills', 'Joint', 'Bills Pocket', num(x.bills.amount), top, [tr.bills ? '' : `${eur0(x.bills.amount)} for the bills`, dip ? `${eur0(dip)} so ${T.first.name} on ${dshort(T.first.d)} is covered` : '', top - dip > .005 ? `${eur0(top - dip)} back after it was taken by hand` : '']);
   const gaps = vaultFill();
   if (x.vaults) add('vaults', 'Joint', 'Vault', num(x.vaults.amount), woR(gaps.reduce((t, g) => t + g.amt, 0)), [tr.vaults ? '' : `${eur0(x.vaults.amount)} for the bills ahead`, ...gaps.map(g => `${eur0(g.amt)} still missing for ${g.b.name}`)], {gaps});
   for (const m of dueMoves(payFrom(), Math.max(0, dayDiff(payFrom(), day))).filter(m => m.b.vault && !m.abroad)){
@@ -60,7 +96,7 @@ function routeList(R){   // the steps and what's left: on Today, and in Week fro
     <div class="ladder route-l">${(k => R.steps.filter(s => R.ready || !s.pay).map(s => routeRow(R, s, s.pay ? '+' : ++k)).join(''))(0)}</div>
     <div class="rleft"><b>Left to live on</b><b class="${R.left < 0 ? 'neg' : ''}">${money(R.left)}</b><small>Until Sunday, for the shop, cigarettes and drinks.</small></div>`;
 }
-const routeTitle = R => R.ready ? 'Today’s route' : `${fDay.format(R.day)}’s route`;
+const routeTitle = R => capital(routeName(R));
 const fDay = new Intl.DateTimeFormat('en-IE', {weekday: 'long'});
 const routeCount = R => R.nDone ? `${R.nDone} of ${R.n} done` : `${R.n} transfers`;
 function routePanel(){
@@ -73,7 +109,7 @@ async function routeDone(id, typed){   // one tap: the week's own transfer first
   if (typed && !(a > 0)){ toast('Type the amount really sent.'); return; }
   let extra = Math.min(s.extra, Math.max(0, woR(a - s.base))); const base = woR(a - extra), docs = [], doc = more => ({date: iso(today()), from: 'joint', at: new Date().toISOString(), step: `${s.wsI}:${s.id}`, ...more});
   if (s.id === 'vaults') for (const g of s.gaps){ const x = woR(Math.min(extra, g.amt)); if (x > .005) docs.push(doc({to: 'vaults', amount: x, note: `What was missing for ${g.b.name}`, bill: g.b.id})); extra = woR(extra - x); }
-  else if (extra > .005) docs.push(doc(s.id === 'bills' ? {to: 'bills', amount: extra, note: `So ${pocketTop().first.name} is covered`} : {to: 'card', amount: extra, note: 'Pays back what we bought on the card this week'}));
+  else if (extra > .005) docs.push(doc(s.id === 'bills' ? {to: 'bills', amount: extra, note: potOwed('bills').owe > .5 ? 'Back after it was taken by hand (rule 1)' : `So ${pocketNext().first.name} is covered`} : {to: 'card', amount: extra, note: 'Pays back what we bought on the card this week'}));
   if (s.base > .005){
     if (s.id === 'aib') await cardWkSave(s.wsI, base);
     else { S.f.amt = {...(S.f.amt || {}), [`${s.wsI}.${s.id}`]: Math.abs(base - s.base) < .005 ? '' : String(base)}; await stepSave(s.wsI, s.id, false); }

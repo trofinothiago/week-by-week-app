@@ -381,7 +381,28 @@ with sync_playwright() as p:
         big = ev("() => { const keep = S.bills; S.bills = keep.map(b => b.id === 'kitgap' ? {...b, amount: 5000} : b); const R = route(), v = R && R.steps.find(s => s.id === 'vaults'), r = woCover().rows.find(x => x.name === 'Kit gap'); const o = {extra: v ? v.extra : 0, ok: r && r.ok}; S.bills = keep; return o; }")
         check('Route: a gap this week’s money can’t fill is never ordered, and the bill still shows short', big['extra'] < 4000 and big['ok'] is False, big)
         ev("() => { S.canWrite = false; render(); }"); check('Route: Rory’s view never shows it', ev("() => route() === null && !document.querySelector('[data-act=routeDone]')")); ev("() => { S.canWrite = true; }")
+    def f_oneplan():   # the Way out's three answers, "I need money", and the rule agreed on 28 Dec 2026: Vault money counts as back when each bill has its money by its date
+        load(NOW); mon = NOW.date() - datetime.timedelta(days=NOW.weekday()); t = NOW.date().isoformat()
+        ev(f"async () => {{ await S.db.doc('config/plan').update({{wayOut: {{ref: 'kit', start: '{mon}', steps: 8, cardTo: 80, title: 'kit', agreedOn: '{mon}'}}}}); }}"); w(600)
+        ev("() => { S.tab = 'plan'; S.sub.plan = 'wayout'; render(); }"); v = view()
+        need = ev("() => vaultBills().map(b => vaultStatus(b)).filter(v => v.next).reduce((t, v) => t + Math.max(0, v.amt - v.est), 0)"); gap = ev("() => vaultBills().map(b => vaultStatus(b)).filter(v => v.next && v.weekly === 0 && v.atOut < v.amt - .005).reduce((t, v) => t + v.amt - v.atOut, 0)")
+        m = lambda x: ev(f"() => money({x})")
+        check('One plan: Way out splits what we owe from our own money for the bills, and what comes in by itself from what is missing', ev("() => money(debts().total)") in v and m(round(need, 2)) in v and (need - gap < .01 or m(round(need - gap, 2)) in v) and 'The next paydays' in v and 'The whole road' in v and not ev(PROBE), [need, gap, ev(PROBE)[:3]])
+        check('One plan: this week’s payday says the same money to live on as Today', ev("() => { const R = route(), a = R ? R.left : woNow().left; return document.getElementById('view').innerText.includes(money(a)); }"))
+        lim0 = ev("() => woNow().w.limit"); o0 = ev("() => potOwed('bills').owe"); j0 = ev("() => route() && route().left"); al = ev("() => S.moves.map(m => m.id)")
+        ev(f"() => {{ S.f.mv = {{date: '{t}', from: 'vaults', to: 'joint', amount: '4', note: 'kit raid', kind: 'extra', bill: ''}}; }}"); act('mvSave')
+        check('One plan (rule 2): money taken from the Vault stays written down, and isn’t asked for by hand a second time', ev("() => potOwed('vaults').owe") >= 4 and not ev("() => todoList().some(x => /back in the Vault/.test(x.txt))"))
+        if ev("() => !!route() && !((S.weeks[iso(weekStartOf(today()))] || {}).transfers || {}).bills && route().left > 60"):
+            ev(f"() => {{ S.f.mv = {{date: '{t}', from: 'bills', to: 'joint', amount: '10', note: 'kit raid', kind: 'extra', bill: ''}}; }}"); act('mvSave')
+            r = ev("() => ({owe: potOwed('bills').owe, step: route().steps.find(s => s.id === 'bills'), todo: todoList().some(x => /back in the Bills Pocket/.test(x.txt) && /route/.test(x.txt)), limit: woNow().w.limit})")
+            check('One plan (rule 1): money taken from the Bills Pocket goes back in this week’s route, and To do says so', abs(r['owe'] - o0 - 10) < .01 and r['step']['extra'] >= 10 - .01 and r['todo'], r)
+        for x in ev("() => S.moves.filter(m => m.note === 'kit raid').map(m => m.id)"): act('mvUndo', id=x)
+        def ask(a, k): ev(f"() => {{ S.tab = 'today'; S.todayOpen = 'need'; S.f.need = {{amount: '{a}', kind: '{k}'}}; render(); }}"); return ev("() => document.querySelector('.ios-sheet').innerText")
+        n0 = ev("() => S.changelog.length"); a1, a2, a3 = ask(9000, 'need'), ask(5, 'want'), ask(5, 'urgent'); fit = ev(PROBE)
+        check('I need money: an amount no week can pay is never “wait until payday”; a want waits; an emergency is the fund’s', 'more than one week can pay' in a1 and 'It’s a want' in a2 and 'emergency fund' in a3 and all(x in a1 for x in ('Bills Pocket', 'Vault', 'Emergency fund', 'AIB card')) and not any(b in a1 + a2 + a3 for b in BAD) and not fit, [a1[:300], fit[:3]])
+        check('I need money: asking writes nothing', ev("() => S.changelog.length") == n0 and ev("() => S.moves.length") == len(al)); ev("() => { S.todayOpen = ''; render(); }")
     step('route', f_route)
+    step('one plan', f_oneplan)
 
     # ---- 2c. every entry moves the right accounts, by the right amount, and the money check would agree (27 Dec 2026) ----
     def f_accounts():
@@ -750,7 +771,7 @@ with sync_playwright() as p:
           out.bad = []; for (const [tab, sub] of [['week'], ...['money', 'plan', 'settings'].flatMap(k => SUBS[k].map(x => [k, x[0]]))]){
             S.tab = tab; if (sub) S.sub[tab] = sub; S.eOpen = {}; render();
             const f = [...V.querySelectorAll('.fold')], root = V.querySelector('.stack'), direct = [...root.children].filter(x => x.matches('section.panel') && x.querySelector(':scope > header > h2'));
-            if (f.some(d => d.open) || direct.length > 1 || f.some(d => !d.querySelector('summary b').textContent.trim()) || (sub && !V.querySelector('.ios-back'))) out.bad.push(`${tab}/${sub || ''}`); }
+            if (f.some(d => d.open && !d.querySelector(':scope > [data-open]')) || direct.length > 1 || f.some(d => !d.querySelector('summary b').textContent.trim()) || (sub && !V.querySelector('.ios-back'))) out.bad.push(`${tab}/${sub || ''}`); }
           return out; }""")
         check('Layout: Today shows the way out’s week first while it runs (else the real money), with the real money in the Joint in its first figure, then the payday route while there is one, one solid button (none when the route is all there is), then the rest folded; no To do line is lost', r['hero'] and (r['solid'] == 1 or (r['route'] and r['solid'] == 0)) and r['todayClosed'] and r['lost'] == 0 and r['h'] < 1000, r)
         al = ev("""() => { const V = document.getElementById('view'), L = e => Math.round(e.getBoundingClientRect().left), R = e => Math.round(e.getBoundingClientRect().right), one = a => new Set(a).size === 1, q = s => [...V.querySelectorAll(s)];
@@ -816,7 +837,7 @@ with sync_playwright() as p:
           S.eOpen = {}; S.sub.settings = ''; S.tab = 'today'; render(); return out; }""")
         check('Layout: in Settings no title shows twice, the lines share one column, fields are as wide as the form and each change in History is one line', not sn['bad'], sn['bad'])
         check('Layout: Money, Plan and Settings open on an overview with every section in it, each with its number', all(r['hubs'].values()), r['hubs'])
-        check('Layout: in every section the first card is open and each other card is one line that opens, with the way back on top', not r['bad'], r['bad'])
+        check('Layout: in every section the first card is open and each other card is one line that opens (open from the start only when the screen says so: data-open), with the way back on top', not r['bad'], r['bad'])
         f = ev("""() => { S.tab = 'money'; S.sub.money = ''; S.eOpen = {}; render(); document.querySelector('#view [data-v=debts]').click(); const a = S.sub.money === 'debts';
           const d = document.querySelector('#view .fold'); d.querySelector('summary').click(); return a; }"""); w(200)
         g = ev("() => { render(); const d = document.querySelector('#view .fold'), open = d.open; document.querySelector('#view .ios-back').click(); return {open, back: S.sub.money === '' && !!document.querySelector('#view .ios-tile.hub')}; }")

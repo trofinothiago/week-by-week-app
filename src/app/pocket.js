@@ -187,9 +187,10 @@ function safeTransfer(opt = {}){   // the weekly amount the bills need: the aver
   for (let v = lo; v < tB; v += 5){ const sm = pocketSim({...run, tB: v}); if (sm && !sm.first && sm.min.v >= POCKET_FLOOR) return {v, min: sm.min}; }
   const v = Math.max(lo, tB), sm = pocketSim({...run, tB: v}); return sm ? {v, min: sm.min} : null;
 }
-function pocketTop(){   // a dip ahead: how much to put in once, by when, and the same in equal parts over the paydays before it
-  const A = dueAdvice(); if (!A || !A.base.first) return null;
-  const t = today(), by = addDays(A.base.first.d, -1), days = [], owed = Math.min(potOwed('bills').owe, A.topUp);
+const pocketNext = () => pocketTop(potOwed('bills').owe);   // the same, once what was taken by hand is back: the route brings that back on its own line
+function pocketTop(back = 0){   // a dip ahead: how much to put in once, by when, and the same in equal parts over the paydays before it
+  const A0 = dueAdvice(), base = back > .005 && A0 ? once(`pocketBack|${back}`, () => pocketSim({days: 91, s0: A0.s0, topUp: back})) : A0 && A0.base; if (!base || !base.first) return null;
+  const A = {base, topUp: Math.ceil(-base.min.v)}, t = today(), by = addDays(A.base.first.d, -1), days = [], owed = back ? 0 : Math.min(potOwed('bills').owe, A.topUp);
   for (let ws = weekStartOf(t); ws <= by; ws = addDays(ws, 7)){ const cp = cardPayday(ws), d = cp < t ? t : cp; if (d <= by && (cp > t || !((S.weeks[iso(ws)] || {}).transfers || {}).bills)) days.push(d); }   // this week's payday counts until its transfer is sent
   return {amt: A.topUp, by, first: A.base.first, owed, days, each: days.length > 1 ? Math.ceil(A.topUp / days.length) : 0};
 }

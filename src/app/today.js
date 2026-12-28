@@ -18,6 +18,7 @@ function vTodayIOS(){   // how much there is, the one thing to do, and the rest 
   return `<div class="stack">${hero}${routePanel()}${nx.html}${achTodayCard()}<div class="ios-list folds">
     ${rest.length ? foldRow('today:todo', 'check', 'c-joint', 'To do', bad ? `${bad} need${bad === 1 ? 's' : ''} attention` : 'When you have a minute', `${shown.map(todoRow).join('')}${rest.length > 4 ? `<button class="ios-more" data-act="todoAll">${S.todoAll ? 'Show less' : `Show all ${rest.length}`}</button>` : ''}`, rest.length) : ''}
     ${foldRow('today:out', 'week', 'c-bills', 'Going out this week', left[0] ? `Next: ${esc(String(itemName(left[0])))}, ${fD.format(left[0].d)} ${left[0].d.getDate()}` : 'Nothing else goes out', items.map(outRow).join('') || '<p class="mut">Nothing else goes out this week.</p>', money(still))}
+    ${S.canWrite ? `<button type="button" class="ios-row" data-act="todayOpen" data-v="need"><span class="ios-chip c-personal">${ico('wallet')}</span><span class="txt"><b>I need money</b><small>What each account would cost</small></span><span class="end">${ico('chev')}</span></button>` : ''}
     ${open ? foldRow('today:more', 'leaf', 'c-pocket', 'Wishlist', `${open} waiting`, wishPanel(AD, {compact: true})) : ''}</div></div>`;
 }
 function todayTop(main, R, N, AD, wait){   // Today's big number while the way out runs: what's left to live on, or what the Joint really holds until payday when that's less
@@ -83,11 +84,11 @@ function todoPots({t}, add){   // money taken from the emergency fund, the Bills
   { const e = efSeries();   // the emergency fund: refill what was taken, and count its interest
     const os = e.outs.filter(o => dayDiff(pd(o.day), t) <= 365 && e.amount < o.before - .5), o = os[os.length - 1];   // one line, however many times it was used
     if (o) add('warn', `Refill the emergency fund: it’s ${money(efOwed())} short of where it was${os.length > 1 ? ` (used ${os.length} times, the last on ${dshort(pd(o.day))}${o.m && o.m.note ? `: ${o.m.note}` : ''})` : `, after ${money(-o.v)} was taken out on ${dshort(pd(o.day))}${o.m && o.m.note ? ` (${o.m.note})` : ''}`}. Its weekly transfer refills it first (rule 8).`, 'transfers', 'Log a move');
-    for (const [acc, rule, nm] of [['bills', 1, 'the Bills Pocket'], ['vaults', 2, 'the Vault']]){   // money taken from a pot by hand: put it back
-      const {took, from, owe} = potOwed(acc), T = acc === 'bills' && pocketTop();
-      if (owe > 0.5 && !(T && dayDiff(t, T.first.d) <= 45)) add('warn', `Put ${money(owe)} back in ${nm}: ${(() => { const g = [...new Map(took.map(x => [x.receipt || x.id, x])).values()], buys = g.filter(x => x.what), nm = x => String(x.what).split(' · ')[0];
+    for (const [acc, rule, nm] of [['bills', 1, 'the Bills Pocket']]){   // money taken from it by hand: put it back. The Vault's comes back when each bill has its money by its date (rule 2, agreed 28 Dec 2026): what's really missing is in the route, or short above
+      const {took, from, owe} = potOwed(acc), T = pocketTop(), R = route(), onWay = R && R.steps.some(s => s.id === acc && !s.done && s.extra > .005);
+      if (owe > 0.5 && (onWay || !(T && dayDiff(t, T.first.d) <= 45))) add('warn', `Put ${money(owe)} back in ${nm}: ${(() => { const g = [...new Map(took.map(x => [x.receipt || x.id, x])).values()], buys = g.filter(x => x.what), nm = x => String(x.what).split(' · ')[0];
         return g.length === 1 ? (buys.length ? `it paid for ${nm(g[0])} on ${dshort(pd(g[0].date))}` : `it was taken out by hand on ${dshort(pd(g[0].date))}`)
-          : buys.length === g.length ? `it paid for ${g.length} purchases since ${dshort(pd(from))}: ${g.map(nm).join(' and ')}` : `it was used ${g.length} times since ${dshort(pd(from))}`; })()} (rule ${rule}). When it’s back, log the move to ${nm} (not as the planned transfer).`, 'transfers', 'Log a move');
+          : buys.length === g.length ? `it paid for ${g.length} purchases since ${dshort(pd(from))}: ${g.map(nm).join(' and ')}` : `it was used ${g.length} times since ${dshort(pd(from))}`; })()} (rule ${rule}). ${onWay ? `It’s in ${routeName(R)}.` : `When it’s back, log the move to ${nm} (not as the planned transfer).`}`, 'transfers', 'Log a move');
     }
     if (efInUse() && !(efAer() > 0)) add('idle', `If the emergency fund is in a savings account that pays interest, add its rate (AER) in Settings → Plan settings so the fund counts it. Revolut’s joint savings shows ${fact('revolutSavingsAer').v}% now.`, 'setup', 'Add it'); }
 }

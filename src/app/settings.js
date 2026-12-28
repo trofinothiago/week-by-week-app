@@ -99,7 +99,7 @@ function vRules(){
   const hrs = num(st().coolHours) || 48, reasons = (st().reasons || []).filter(r => String(r).trim()), p = PL();
   return `<div class="stack"><section class="panel"><header><h2>Our rules</h2><span class="mut fs85">Only Thiago and Rory together can change them</span></header><ol class="rules">
     <li>The Bills Pocket is never touched by hand. Only bills leave it. If it ever has to pay for something else, it’s logged as it happened and put back.</li>
-    <li>Vault money is never spare money.</li>
+    <li>Vault money is never spare money. If some is ever taken, it’s logged, and it’s put back when every bill has its money by its date.</li>
     <li>Wants never go on the AIB credit card while it owes anything.</li>
     <li>Tell Rory before buying, never after. Pre-orders and reservations count.</li>
     <li>Wants over ${money(num(st().ruleThreshold) || 20)} wait ${hrs} hours on the wishlist.</li>
@@ -119,7 +119,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.28-8';
+const APP_VERSION = '2026.12.28-9';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);
