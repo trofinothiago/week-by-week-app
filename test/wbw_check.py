@@ -409,7 +409,7 @@ with sync_playwright() as p:
         for _ in range(3):
             if ev("() => route().next.id === 'thiago'"): break
             act('routeDone', id=ev("() => route().next.id")); w(800)
-        v2 = view(); check('Benefit: on payday the pay asks which amount landed, the old one or the new one', '€254.00 is in' in v2 and '€264.00 is in' in v2 and not ev(PROBE), ev(PROBE)[:3])
+        v2 = view(); check('Benefit: on payday the pay asks which amount landed, the old one or the new one', all(ev(f"() => money({a} - num(st().keepThiago)) + ' is in'") in v2 for a in (254, 264)) and not ev(PROBE), ev(PROBE)[:3])   # less what he keeps, as every pay
         b = ev("() => ({j: accNow().joint, x: (woExtra() || {left: 0}).left, sent: Object.fromEntries(Object.entries(S.weeks).filter(([k, w]) => (w.transfers || {}).thiago).map(([k, w]) => [k, stepSent(k, transferSteps().find(y => y.id === 'thiago'))]))})")
         w(700); act('benefitDone'); w(900)
         c = ev(f"() => ({{inc: num(st().incomeThiago), j: accNow().joint, x: (woExtra() || {{left: 0}}).left, tick: !!(S.weeks['{mon}'].transfers || {{}}).thiago, note: !!benefitRise(), log: S.changelog.some(l => l.kind === 'settings' && /254.00 → €264.00/.test(l.text)), sent: Object.fromEntries(Object.entries(S.weeks).filter(([k, w]) => (w.transfers || {{}}).thiago && k !== '{mon}').map(([k, w]) => [k, stepSent(k, transferSteps().find(y => y.id === 'thiago'))]))}})")
