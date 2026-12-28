@@ -399,16 +399,17 @@ with sync_playwright() as p:
     def f_benefit():   # the benefit's yearly rise: said before it lands, changed with one tap when it lands, never counted as extra money (28 Dec 2026, asked by Thiago)
         load(NOW); mon = NOW.date() - datetime.timedelta(days=NOW.weekday()); T = datetime.datetime.fromisoformat(ev("() => iso(cardPayday(weekStartOf(today())))") + 'T19:00:00'); load(T)
         frm = (T.date() + datetime.timedelta(days=1)).isoformat()
-        ev(f"""async () => {{ await S.db.doc('config/plan').update({{wayOut: {{ref: 'kit', start: '{mon}', steps: 8, cardTo: 80, title: 'kit', agreedOn: '{mon}'}}}}); await S.db.doc('weeks/{mon}').set({{}});
+        ev(f"""async () => {{ await S.db.doc('config/plan').update({{wayOut: {{ref: 'kit', start: '{mon}', steps: 8, cardTo: 80, title: 'kit', agreedOn: '{mon}'}}}}); await S.db.doc('weeks/{mon}').set({{}}); await S.db.doc('weeks/{mon - datetime.timedelta(days=7)}').set({{transfers: {{rory: true, thiago: true, bills: true, vaults: true, ef: true}}}});
           await S.db.doc('config/settings').update({{typeThiago: 'welfare', freqThiago: 'weekly', incomeThiago: 254}}); await S.db.doc('config/facts').set({{...(S.facts || {{}}), illnessBenefit: {{...fact('illnessBenefit'), v: 254, next: {{v: 264, from: '{frm}'}}}}}}); }}"""); w(900)
         if not ev("() => !!payDate('thiago', weekStartOf(today()))"): return
         at(T.replace(hour=8) - datetime.timedelta(days=1)); ev("() => { S.tab = 'today'; render(); }"); v0 = view(); at(T); v1 = view()
-        check('Benefit: before and on payday Today says to wait for the first payment at the new amount', all('Don’t change it yet' in v for v in (v0, v1)) and '€264.00 is in' in v1 and not ev(PROBE), [v1[:200], ev(PROBE)[:3]])
+        check('Benefit: before and on payday Today says to wait for the first payment at the new amount', all('Don’t change it yet' in v for v in (v0, v1)) and not ev(PROBE), [v1[:200], ev(PROBE)[:3]])
         ev("async () => { await S.db.doc('config/facts').set({...S.facts, illnessBenefit: {...fact('illnessBenefit'), v: 264, next: null}}); }"); w(500)
         check('Benefit: the notice stays when the Sunday review has already moved the new rate in', 'Don’t change it yet' in view())
         for _ in range(3):
             if ev("() => route().next.id === 'thiago'"): break
             act('routeDone', id=ev("() => route().next.id")); w(800)
+        v2 = view(); check('Benefit: on payday the pay asks which amount landed, the old one or the new one', '€254.00 is in' in v2 and '€264.00 is in' in v2 and not ev(PROBE), ev(PROBE)[:3])
         b = ev("() => ({j: accNow().joint, x: (woExtra() || {left: 0}).left, sent: Object.fromEntries(Object.entries(S.weeks).filter(([k, w]) => (w.transfers || {}).thiago).map(([k, w]) => [k, stepSent(k, transferSteps().find(y => y.id === 'thiago'))]))})")
         w(700); act('benefitDone'); w(900)
         c = ev(f"() => ({{inc: num(st().incomeThiago), j: accNow().joint, x: (woExtra() || {{left: 0}}).left, tick: !!(S.weeks['{mon}'].transfers || {{}}).thiago, note: !!benefitRise(), log: S.changelog.some(l => l.kind === 'settings' && /254.00 → €264.00/.test(l.text)), sent: Object.fromEntries(Object.entries(S.weeks).filter(([k, w]) => (w.transfers || {{}}).thiago && k !== '{mon}').map(([k, w]) => [k, stepSent(k, transferSteps().find(y => y.id === 'thiago'))]))}})")
