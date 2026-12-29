@@ -119,7 +119,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.28-11';
+const APP_VERSION = '2026.12.29';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);
@@ -246,12 +246,12 @@ function vHealth(){
   </div>`;
 }
 /* ---------- backup: everything in the app, in one file ---------- */
-const DATA_COLLS = ['bills', 'cardlog', 'spending', 'wishlist', 'changelog', 'weeks', 'wise', 'checks', 'klarna', 'loans', 'assets', 'moves', 'compare', 'answers', 'prep', 'years'];   // every collection the page uses: loaded on open and saved in the backup. A new feature's collection goes here, and nowhere else
+const DATA_COLLS = ['bills', 'cardlog', 'spending', 'wishlist', 'changelog', 'weeks', 'wise', 'checks', 'klarna', 'loans', 'assets', 'moves', 'compare', 'answers', 'prep', 'years', 'brazil'];   // every collection the page uses: loaded on open and saved in the backup. A new feature's collection goes here, and nowhere else
 const BK_COLLS = DATA_COLLS.filter(k => k !== 'weeks');
 function backupData(){
   const strip = o => { const x = {...o}; return x; };
   return {app: 'Week by Week', kind: 'backup', format: 1, savedAt: new Date().toISOString(),
-    config: {settings: strip(S.settings), plan: strip(S.plan), facts: strip(S.facts), advice: strip(S.advice), prep: strip(S.prepCfg || {}), energy: strip(S.energy), health: strip(S.health)},
+    config: {settings: strip(S.settings), plan: strip(S.plan), facts: strip(S.facts), advice: strip(S.advice), prep: strip(S.prepCfg || {}), brazil: strip(S.brazilCfg || {}), energy: strip(S.energy), health: strip(S.health)},
     weeks: Object.fromEntries(Object.entries(S.weeks).map(([k, v]) => [k, strip(v)])),
     ...Object.fromEntries(BK_COLLS.map(k => [k, (S[k] || []).map(strip)]))};
 }

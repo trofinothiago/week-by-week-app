@@ -22,7 +22,7 @@ A = ap.parse_args()
 seed = {}
 for d in glob.glob(os.path.join(A.data, '*')):
     if os.path.isdir(d): seed[os.path.basename(d)] = {os.path.basename(f)[:-5]: json.load(open(f)) for f in glob.glob(d + '/*.json')}
-for k in ['klarna', 'assets', 'wishlist', 'moves', 'loans', 'wise', 'checks', 'weeks', 'cardlog', 'spending', 'changelog', 'bills']: seed.setdefault(k, {})
+for k in ['klarna', 'assets', 'wishlist', 'moves', 'loans', 'wise', 'checks', 'weeks', 'cardlog', 'spending', 'changelog', 'bills', 'brazil']: seed.setdefault(k, {})
 html = open(A.page, encoding='utf-8').read()
 mock = open(os.path.join(A.kit, 'mock.js'), encoding='utf-8').read()
 assert '<body>' in html, 'page has no <body>'
@@ -37,7 +37,7 @@ def check(name, ok, info=''):
     results.append({'name': name, 'ok': bool(ok), 'info': str(info)[:400]}); print(('PASS ' if ok else 'FAIL ') + name + (f'  [{str(info)[:200]}]' if info != '' else ''), flush=True)
 
 TABS = [('today', None), ('week', None)] + [('money', x) for x in ['', 'balance', 'bills', 'energy', 'debts', 'spending', 'transfers', 'year']] + \
-       [('plan', x) for x in ['', 'wayout', 'plan', 'budget', 'compare', 'ready']] + [('settings', x) for x in ['', 'setup', 'rules', 'health', 'history']]
+       [('plan', x) for x in ['', 'wayout', 'plan', 'budget', 'compare', 'brazil', 'ready']] + [('settings', x) for x in ['', 'setup', 'rules', 'health', 'history']]
 # phone fit: nothing past the edge, squeezed into a narrow column, or drawn on top of other text
 PROBE = r"""() => {
   const W = document.documentElement.clientWidth, out = [];
@@ -1599,6 +1599,49 @@ with sync_playwright() as p:
         check('Way out: stopping it is a way back: the card goes back to the agreed payment, and Rory is told', ev("() => !S.plan.wayOut && flow().tC === num(st().cardWeekly)") and Lx.get('tell') == 'decided', Lx)
         ev("() => { S.spending = S.spending.filter(x => !/^kitwo/.test(x.id)); }")
     step('way out', f_wayout)
+
+    # ---- 13b. the old debts in Brazil (29 Dec 2026): in second place, whatever happens. Played on the invented household, on a payday after the card is at €0 ----
+    def f_brazil():
+        import subprocess, tempfile
+        T = tempfile.mkdtemp(); subprocess.run([sys.executable, os.path.join(A.kit, 'household.py'), T, '--now', '2027-08-06T15:00'], check=True, capture_output=True)
+        D = {os.path.basename(d): {os.path.basename(f)[:-5]: json.load(open(f)) for f in glob.glob(d + '/*.json')} for d in glob.glob(T + '/*')}
+        def play(change=None):   # card at €0, the fund past its starter, every step of the way out done, one money check
+            s = json.loads(json.dumps(D)); k = max(s['checks'], key=lambda x: s['checks'][x]['at']); s['checks'] = {k: {**s['checks'][k], 'card': 0, 'cardApp': 0, 'ef': 1300}}
+            s['cardlog'] = {'b' + k: {'type': 'balance', 'date': s['checks'][k]['date'], 'at': s['checks'][k]['at'], 'amount': 0, 'note': ''}}
+            s['spending'] = {i: x for i, x in s['spending'].items() if x['paidFrom'] != 'card' and x['kind'] != 'impulse'}; s['bills'] = {i: x for i, x in s['bills'].items() if x.get('account') != 'card'}
+            W = {'ref': 'k', 'start': '2027-07-19', 'steps': 1, 'cardTo': s['config']['settings']['cardWeekly'], 'title': 'k'}; s['config']['plan'].update(wayAsk={**W, 'asked': '2027-07-01T10:00:00Z'}, wayOut={**W, 'agreedOn': '2027-07-18', 'at': '2027-07-18T10:00:00Z'})
+            for i in ('bra', 'brb'): s['brazil'][i]['checks'] = {c: '2027-07-20' for c in ('mine', 'court', 'owner', 'whole')}
+            if change: change(s)
+            make(TEST, s); pg.clock.set_fixed_time('2027-08-06T15:00:00'); pg.goto('file://' + TEST); w(1000); ev(OPEN)
+        G = "() => { const R = route(); return {live: weekLeft(), limit: woNow().w.limit, kept: brKept(), acc: accNow(), pots: st().transferBills, steps: R ? Object.fromEntries(R.steps.map(s => [s.id, [s.amt, s.done]])) : {}, wait: brTurn() && brTurn().wait}; }"
+        def tap(n=12):
+            for _ in range(n):
+                i = ev("() => { const R = route(); return R && R.next && !R.next.go ? R.next.id : ''; }")
+                if not i: break
+                act('routeDone', id=i); w(800)
+        try:
+            play(); a = ev(G); order = ev("() => route().steps.map(s => s.id)")
+            check('Brazil: after the last step of the way out, the payday route goes on', a['steps'] and order[-1] == 'br' and order.index('ef') < order.index('br'), order)
+            check('Brazil: the card’s old money is split between the fund and Brazil, never more', round(a['steps']['br'][0] + a['steps']['ef'][0], 2) == round(80 + 30, 2) and 0 < a['steps']['br'][0] < 80, a['steps'])
+            none = lambda s: s['brazil'].clear(); play(none); z = ev(G)
+            check('Brazil: the money to live on is the same with and without these debts', z['live'] == a['live'] and z['limit'] == a['limit'] and 'br' not in z['steps'], [z['live'], a['live']])
+            play(); tap(); b = ev(G)
+            check('Brazil: setting it aside leaves it in the Joint, and it isn’t free', b['kept'] == a['steps']['br'][0] and b['live'] == a['live'] and 'brpay' in b['steps'], b)
+            ev("() => { S.tab = 'plan'; S.sub.plan = 'brazil'; S.f.br_bra = {eur: '3.10', fee: '1', brl: '12'}; render(); }"); act('brPay', id='bra'); w(600); c = ev(G)
+            check('Brazil: paying one leaves the Joint, comes out of what was set aside, touches no pot and not the money to live on', round(b['acc']['joint'] - c['acc']['joint'], 2) == 3.1 and round(b['kept'] - c['kept'], 2) == 3.1 and all(b['acc'][k] == c['acc'][k] for k in ('bills', 'vaults', 'ef', 'card')) and c['live'] == a['live'], [b['acc'], c['acc']])
+            check('Brazil: the next one waits', c['wait'] and 'brpay' not in c['steps'] and ev("() => wiseUnlinked().length === 0 || !wiseUnlinked().some(x => x.debt)"), c['wait'])
+            act('brPay', id='brb'); check('Brazil: a second one can’t be paid the same week', ev("() => S.wise.filter(x => x.debt).length") == 1)
+            i = ev("() => S.wise.find(x => x.debt).id"); act('wiseDel', id=i); w(600); d = ev(G)
+            check('Brazil: deleting the transfer takes it all back', d['acc'] == b['acc'] and d['kept'] == b['kept'] and ev("() => !S.brazil.find(x => x.id === 'bra').paid"), d)
+            act('brBack'); w(400); check('Brazil: home can take the money back', ev("() => brKept()") == 0)
+            for nm, ch in {'the card owes': lambda s: [x.update(amount=300) for x in s['cardlog'].values()] + [x.update(card=300, cardApp=300) for x in s['checks'].values()], 'the starter fund isn’t full': lambda s: [x.update(ef=900) for x in s['checks'].values()], 'a bill is short': lambda s: [x.update(bills=0) for x in s['checks'].values()],
+                           'Rory hasn’t agreed': lambda s: s['config']['brazil'].pop('agreed'), 'a want went on the card': lambda s: s['spending'].update(kitw={'date': '2027-08-01', 'at': '2027-08-01T10:00:00.000Z', 'what': 'K', 'amount': 5, 'cat': 'Other', 'who': 'both', 'kind': 'planned', 'paidFrom': 'card', 'told': 'before', 'note': ''})}.items():
+                play(ch); x = ev(G); check(f'Brazil waits by itself when {nm}', 'br' not in x['steps'] and x['wait'] == 'Home comes first', x)
+            play(lambda s: s['brazil']['bra'].update(inCourt=True)); check('Brazil: one in court is never next', ev("() => brTurn().d.id") == 'brb')
+            play(); ev("() => { S.canWrite = false; render(); }"); v = rview(); check('Brazil: Rory’s report says it all, the big one apart too, and gives him no button', 'Old debts in Brazil' in v and 'The big one' in v and not ev("() => document.querySelector('#view [data-act^=br]')"))
+        finally:
+            make(TEST, seed); load(NOW)
+    step('brazil', f_brazil)
 
     # ---- 9e. when a bill is charged (14 Nov 2026, asked by Thiago): App Store and card charges go on their day, direct debits only on working days, some by hand; the app learns it from Pay ----
     def f_charge():

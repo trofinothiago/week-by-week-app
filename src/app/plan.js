@@ -83,13 +83,14 @@ function planSim(extra){
   const debtFree = cardOff ? (cardOff > lastEnd ? cardOff : lastEnd) : null;
   let ef = e0.amount, inv = 0, starterAt = ef >= T.starter - .005 ? t : null, fullAt = ef >= T.full - .005 ? t : null;
   const marks = [3, 6, 9].filter(m => m < T.months && T.ess * m > T.starter).map(m => ({m, v: Math.ceil(T.ess * m / 50) * 50, d: ef >= Math.ceil(T.ess * m / 50) * 50 - .005 ? t : null}));
-  const pts = [{d: t, ef, debt: cardBalAt(pr, t) + otherDebtAt(iso(t)), inv}];
+  const pts = [{d: t, ef, debt: cardBalAt(pr, t) + otherDebtAt(iso(t)), inv}], brEach = brCfg().agreed ? brShare(cw) : 0; let brazil = brEach ? brToKeep() : 0;
   for (let i = 1; i <= 260; i++){
     const d = addDays(t, 7 * i);
     ef += Math.max(0, ef) * (Math.pow(1 + efDayRate(iso(d)), 7) - 1);   // the savings account pays interest every day, after DIRT
     let add = efW;
     if (cardOff && d > cardOff) add += cw + x;           // the card money moves on once the card is clear
     for (const e of ends) if (d > e.d) add += e.w;          // and so does every payment that ends
+    if (brazil > .005 && cardOff && d > cardOff && starterAt){ const b = Math.min(brEach, brazil); add -= b; brazil -= b; }   // the old debts in Brazil: in second place, only from what the card freed
     const toEf = Math.min(Math.max(0, T.full - ef), add); ef += toEf; inv += add - toEf;
     if (!starterAt && ef >= T.starter - .005) starterAt = d;
     if (!fullAt && ef >= T.full - .005) fullAt = d;
@@ -199,6 +200,7 @@ function planMilestones(P){
   for (const k of sim.marks) if (k.d && P.ef < k.v - .005) ms.push({d: k.d, t: `Emergency fund: ${k.m} months of essentials (${money(k.v)})`});
   if (!P.done.full && sim.fullAt) ms.push({d: sim.fullAt, t: `Full emergency fund: ${T.months} months (${money(T.full)})`, big: true});
   if (sim.investFrom && !P.open) ms.push({d: sim.investFrom, t: 'Earliest date investing could open', sub: `about ${money(sim.after)} a week free for the long term`});
+  if (brHas()){ const R = brRoad(); if (R.first) ms.push({d: R.first, t: 'Old debts in Brazil: the first one', sub: 'in second place, only if home is right', beside: true}); if (R.last && R.last > R.first) ms.push({d: R.last, t: 'Old debts in Brazil: the small ones paid', beside: true}); }
   return ms.sort((a, b) => a.d - b.d);
 }
 function planSVG(sim, C){

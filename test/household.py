@@ -14,7 +14,7 @@ def month(d, n=1):
     y, m = divmod(d.year * 12 + d.month - 1 + n, 12); last = (dt.date(y + (m == 11), (m + 1) % 12 + 1, 1) - D(days=1)).day
     return dt.date(y, m + 1, min(d.day, last))
 START = mon(TODAY) - D(days=56)                       # the first Monday the system knows
-S = {k: {} for k in ('config', 'bills', 'spending', 'cardlog', 'weeks', 'checks', 'moves', 'wise', 'loans', 'klarna', 'wishlist', 'assets', 'compare', 'answers', 'prep', 'years', 'changelog')}
+S = {k: {} for k in ('config', 'bills', 'spending', 'cardlog', 'weeks', 'checks', 'moves', 'wise', 'loans', 'klarna', 'wishlist', 'assets', 'compare', 'answers', 'prep', 'years', 'brazil', 'changelog')}
 def hist(i, d, kind, text, **x): S['changelog'][i] = {'at': Z(d), 'date': d.isoformat(), 'kind': kind, 'text': text, **x}
 
 # ---- the bills (id, name, amount, day, category; every one leaves on its day, weekends too, so the history is simple) ----
@@ -112,6 +112,10 @@ for o, (i, st, cat, nm, q, cost, life) in enumerate([('p1booklet', 1, 'docs', 'F
     S['prep'][i] = {'stage': st, 'cat': cat, 'name': nm, 'qty': q, 'unit': '', 'cost': cost, 'have': 0, 'how': '', 'note': '', 'order': o, 'status': 'active', **({'life': life} if life else {}), **({'auto': 'plan'} if i == 'p1plan' else {}), **({'key': i[2:]} if st == 4 else {})}
 for k in range(6): hist(f'sys{k}', TODAY - D(days=3 * k + 1), 'system', f'System update: invented change {k + 1}.')
 hist('old', START, 'plan', 'The invented household starts.'); hist('dec', TODAY - D(days=50), 'decision', 'An invented decision, together.', rory='yes', short='Decided together', tell='decided')
+
+S['config']['brazil'] = {'agreed': {'on': START.isoformat(), 'said': 'Fine by me'}, 'rate': {'v': 6, 'on': START.isoformat(), 'fix': 1, 'pct': 1}, 'kept': {}}
+for i, nm, y, was, price, plan in [('bra', 'Corner shop', 2012, 90, 12, True), ('brb', 'Old phone', 2013, 400, 40, True), ('brc', 'Store card', 2014, 5000, 600, True), ('brd', 'The big one', 2015, 90000, 20000, False)]:
+    S['brazil'][i] = {'name': nm, 'owner': 'A fund', 'product': 'store credit', 'from': f'{y}-05-06', 'was': was, 'price': price, 'priceOn': TODAY.isoformat(), 'plan': plan, 'checks': {}, 'at': Z(START), **({} if plan else {'note': 'Invented: apart from the plan.'})}
 
 shutil.rmtree(A.out, ignore_errors=True)
 for coll, docs in S.items():

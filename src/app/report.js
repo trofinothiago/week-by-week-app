@@ -85,7 +85,7 @@ function incomeSegs(c, C){
 }
 function catRows(cats, limit){ const e = Object.entries(cats).sort((a, b) => b[1] - a[1]); const top = e.slice(0, limit), rest = e.slice(limit).reduce((a, x) => a + x[1], 0); return top.map(([k, v]) => ({label: k, v})).concat(rest > 0 ? [{label: 'Other', v: rest}] : []); }
 function backPlan(D, forPdf){
-  const P = D.plan, ms = planMilestones(P).slice(0, 6), C = forPdf ? PLAN_PAPER : PLAN_C; return `<section class="panel"><h3>Our plan: stage ${P.cur + 1} of 6 · ${esc(STAGES[P.cur].t)}</h3><p>${esc(planNextLine(P))}</p><h3 class="mt6">Our moves now</h3>${movesHTML(planMoves(P).slice(0, 4), {pdf: true})}<h3 class="mt6">Emergency fund</h3>${efBars(P)}</section>${ms.length ? `<section class="panel"><h3>Plan milestones</h3><div class="chartwrap">${planSVG(P.sim, C)}</div>${planKey(C)}<div class="ledger">${ms.map(m => `<div class="lrow"><span class="d">${esc(fMYL.format(m.d))}</span><span class="n">${esc(m.t)}${m.sub ? ` <small>${esc(m.sub)}</small>` : ''}</span><span class="a">${dshort(m.d)}</span></div>`).join('')}</div></section>` : ''}`;
+  const P = D.plan, ms = planMilestones(P).filter(m => !m.beside).slice(0, 6), C = forPdf ? PLAN_PAPER : PLAN_C; return `<section class="panel"><h3>Our plan: stage ${P.cur + 1} of 6 · ${esc(STAGES[P.cur].t)}</h3><p>${esc(planNextLine(P))}</p><h3 class="mt6">Our moves now</h3>${movesHTML(planMoves(P).slice(0, 4), {pdf: true})}<h3 class="mt6">Emergency fund</h3>${efBars(P)}</section>${ms.length ? `<section class="panel"><h3>Plan milestones</h3><div class="chartwrap">${planSVG(P.sim, C)}</div>${planKey(C)}<div class="ledger">${ms.map(m => `<div class="lrow"><span class="d">${esc(fMYL.format(m.d))}</span><span class="n">${esc(m.t)}${m.sub ? ` <small>${esc(m.sub)}</small>` : ''}</span><span class="a">${dshort(m.d)}</span></div>`).join('')}</div></section>` : ''}`;
 }
 function backCard(ws){
   const cl = sortedCardlog().filter(e => inWeek(e.date || '', ws)); const T = {balance:'Balance from AIB', payment:'Extra payment', refund:'Refund', scheduled:'Upcoming charge added'}; return cl.length ? `<section class="panel"><h3>Card activity</h3><div class="ledger">${cl.map(e => `<div class="lrow"><span class="d">${dshort(pd(e.date))}</span><span class="n">${T[e.type] || e.type}${e.note ? ` <small>${esc(e.note)}</small>` : ''}</span><span class="a">${e.type === 'payment' || e.type === 'refund' ? '−' : ''}${money(e.amount)}</span></div>`).join('')}</div></section>` : '';
@@ -363,12 +363,12 @@ function reportDetails(ws, forPdf, D){
   const avg = detAverage(A, cur, C);
   const AD = D.isCurrent ? advisor() : null, wl = AD ? wishItems().map(w => ({w, v: wishVerdict(w, AD)})) : [];
   const advCard = detAdvisor(AD, wl);
-  const parts = [advCard, woReport(ws, detIcon), decisionsCard(ws, D, detIcon), prepReport(detIcon), moves, bills, now, buys].concat(forPdf ? [] : reportMonthCards(D, false), [avg]).filter(Boolean);
+  const parts = [advCard, woReport(ws, detIcon), brReport(ws, detIcon), decisionsCard(ws, D, detIcon), prepReport(detIcon), moves, bills, now, buys].concat(forPdf ? [] : reportMonthCards(D, false), [avg]).filter(Boolean);
   if (!forPdf) return `<div class="board bdetail"><span class="bl">The details · tap a line to open it</span>${parts.map(x => bsec(x, false)).join('')}</div>`;
   const sec = x => bsec(x, true), pair2 = (a, b) => `<div class="bgrid">${sec(a)}${sec(b)}</div>`;
   return `<div class="board bdetail">
     <div class="bhead"><div><span class="bl">Week by Week · the details</span><h2>${weekLabel(ws)}</h2></div></div>
-    ${sec(advCard)}${sec(woReport(ws, detIcon))}${sec(decisionsCard(ws, D, detIcon))}${sec(prepReport(detIcon))}
+    ${sec(advCard)}${sec(woReport(ws, detIcon))}${sec(brReport(ws, detIcon))}${sec(decisionsCard(ws, D, detIcon))}${sec(prepReport(detIcon))}
     ${sec(moves)}
     ${pair2(bills, now)}
     ${pair2(buys, avg)}

@@ -24,7 +24,7 @@ function woPocketTop(ws){   // the Bills Pocket's part of it: one share a payday
   const cur = weekStartOf(today()), w = iso(ws) === iso(cur) && woPlan() ? woTrack().weeks.find(x => x.now) : null, room = w ? Math.max(0, woR(w.limit - w.real.spent)) : Infinity;   // never more than the week has: what doesn't fit stays short, and To do says so
   return Math.min(room, T.days.length > 1 ? Math.max(0, woR(T.each - woPut(ws, ['bills']))) : T.amt);
 }
-const woPut = (ws, to = ['bills', 'vaults', 'ef']) => woR(S.moves.filter(m => m.from === 'joint' && to.includes(m.to) && inWeek(m.date || '', ws)).reduce((t, m) => t + num(m.amount), 0));   // money put back in a pot by hand that week
+const woPut = (ws, to = ['bills', 'vaults', 'ef']) => woR(S.moves.filter(m => m.from === 'joint' && !String(m.step || '').endsWith(':ef') && to.includes(m.to) && inWeek(m.date || '', ws)).reduce((t, m) => t + num(m.amount), 0));   // money put back in a pot by hand that week
 function woWeek(ws){   // one week as it really went: everything bought with shared money (less what came back), what went on the card, real emergencies apart, the pots opened by hand
   const all = weekSpending(ws).filter(x => WO_FROM.includes(x.paidFrom || 'joint')), buys = all.filter(x => !x.emergency), em = all.filter(x => x.emergency), raids = S.moves.filter(m => inWeek(m.date || '', ws) && mvBreak(m));
   const sum = a => woR(a.reduce((t, x) => t + num(x.amount), 0)), wk = x => inWeek(x.date || '', ws);
@@ -55,9 +55,10 @@ function woTrack(W0){ return once(`woTrack|${W0 ? JSON.stringify(W0) : ''}`, () 
     let n = 0; for (let x = ws; cycOf(x) === c; x = addDays(x, 7)) n++;
     return Math.ceil(Math.max(0, M.due - cyc[key]) / Math.max(1, n));
   };
+  const spare = ws => live && ws <= cur ? woR(woPut(ws) - Math.min(woTaken(ws), woPut(ws, ['bills']))) : 0, jointBills = ws => woR(accOut('joint', ws, addDays(ws, 6)).reduce((a, x) => a + x.amt, 0));   // bills paid from the Joint that week come first too
   const paid = (ws, card) => { const c = cycOf(ws); if (c) cyc[iso(c.S)] = (cyc[iso(c.S)] || 0) + got(ws, card); };
   for (let ws = pd(W.start), i = 0; i < 104; ws = addDays(ws, 7), i++){
-    const step = woCard(W, k), card = Math.max(step, minUp(ws)), put = live && ws <= cur ? woR(woPut(ws) - Math.min(woTaken(ws), woPut(ws, ['bills']))) : 0, jb = woR(accOut('joint', ws, addDays(ws, 6)).reduce((a, x) => a + x.amt, 0));   // bills paid from the Joint that week come first too
+    const step = woCard(W, k), card = Math.max(step, minUp(ws)), put = spare(ws), jb = jointBills(ws);
     const w = {ws, k, card, minUp: woR(card - step), put, jb, limit: woR(cap - card - put - jb), past: live && ws < cur, now: live && iso(ws) === iso(cur)};
     paid(ws, card);
     if (live && ws <= cur){ w.real = woWeek(ws); w.slips = woSlips(w, w.real); w.clean = w.past && !w.slips.length; }
@@ -65,6 +66,10 @@ function woTrack(W0){ return once(`woTrack|${W0 ? JSON.stringify(W0) : ''}`, () 
     if (w.past && w.clean && w.k === W.steps){ done = ws; break; }   // a clean week at the last step: the way out is done, the card keeps its agreed payment
     if (!w.past && w.k >= W.steps) break;   // the weeks ahead: one per step left, each one assumed clean
     if (!w.past || w.clean) k = Math.min(W.steps, k + 1);
+  }
+  if (done && live && done < cur){   // every step is done: this week still has its limit, its card payment and its route
+    const card = Math.max(woCard(W, W.steps), minUp(cur)), put = spare(cur), jb = jointBills(cur), w = {ws: cur, k: W.steps, card, minUp: woR(card - woCard(W, W.steps)), put, jb, limit: woR(cap - card - put - jb), past: false, now: true, after: true};
+    w.real = woWeek(cur); w.slips = woSlips(w, w.real); w.clean = false; weeks.push(w);
   }
   return {W, live, cap, weeks, done};
 }); }
@@ -115,7 +120,7 @@ function woRoadPanel(P){   // the whole road, from the way out to investing: the
   const cur = P.done ? S0.cur : 0;
   return `<section class="panel" data-open="1"><header><h2>The whole road</h2><span class="mut fs85">${cur + 1} of ${STAGES.length}</span></header><div class="ladder">${STAGES.map((x, i) => { const w = S0.when[x.k], ok = i !== cur && S0.done[x.k] && x.k !== 'base' || (x.k === 'base' && cur > 0);
     return `<div class="rung ${ok ? 'done' : i === cur ? 'now' : 'later'}"><span class="rn">${ok ? '✓' : i + 1}</span><div><b>${name[x.k]}</b><p>${ok ? (x.k === 'pension' ? 'Both checks are done' : 'Done') : sub[x.k] || (w ? `Around ${fMon.format(w)}` : 'Not within 5 years at today’s pace')}</p></div><span></span></div>`; }).join('')}</div>
-    <p class="mut fs85">When a stage is done, we both say yes once, and its money moves on to the next one.</p></section>`;
+    <p class="mut fs85">When a stage is done, we both say yes once, and its money moves on to the next one.</p>${brBeside()}</section>`;
 }
 function woHeadPanel(P, Y){   // where we are: why we're stuck and Rory's yes, or this week's step
   if (P.live && P.done) return `<section class="panel"><header><h2>Our way out</h2><span class="chip ok">✓ Done</span></header><p class="pos"><b>Every step is done.</b> The card gets ${money(P.W.cardTo)} a week until it’s at €0, and nothing more goes on it.</p>${woStopBtn('Close the way out')}</section>`;

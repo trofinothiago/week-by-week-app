@@ -93,8 +93,8 @@ function iosFolds(view){   // in Week and every section: the first card with a t
 function iosScroll(){ const n = document.getElementById('iosnav'); if (!n) return; n.classList.toggle('on', window.scrollY > 56); }
 /* ---------- navigation: 5 places ---------- */
 const NAV = [['today', 'Today'], ['week', 'Week'], ['money', 'Money'], ['plan', 'Plan'], ['settings', 'Settings']];
-const SUBS = {money: [['spending', 'Spending'], ['bills', 'Bills'], ['debts', 'Debts'], ['balance', 'Balance'], ['energy', 'Electricity'], ['transfers', 'Transfers'], ['year', 'Year']], plan: [['wayout', 'Way out'], ['plan', 'Our plan'], ['budget', 'Budget'], ['compare', 'Compare'], ['ready', 'Ready']], settings: [['setup', 'Setup'], ['rules', 'Rules'], ['health', 'System'], ['history', 'History']]};
-const ROUTE = {wayout: ['plan', 'wayout'], year: ['money', 'year'], tax: ['money', 'year'], compare: ['plan', 'compare'], ready: ['plan', 'ready'], prep: ['plan', 'ready'], advisor: ['plan', 'plan'], wishlist: ['plan', 'plan'], pay: ['week'], payments: ['week'], payment: ['week'], balance: ['money', 'balance'], overview: ['today'], shield: ['today'], report: ['week'], transfers: ['money', 'transfers'], wise: ['money', 'transfers'], budget: ['plan', 'budget'], bills: ['money', 'bills'], review: ['plan', 'budget'], energy: ['money', 'energy'], electricity: ['money', 'energy'], card: ['money', 'debts'], debts: ['money', 'debts'], spending: ['money', 'spending'], history: ['settings', 'history'], setup: ['settings', 'setup'], rules: ['settings', 'rules'], system: ['settings', 'health'], health: ['settings', 'health']};
+const SUBS = {money: [['spending', 'Spending'], ['bills', 'Bills'], ['debts', 'Debts'], ['balance', 'Balance'], ['energy', 'Electricity'], ['transfers', 'Transfers'], ['year', 'Year']], plan: [['wayout', 'Way out'], ['plan', 'Our plan'], ['budget', 'Budget'], ['compare', 'Compare'], ['brazil', 'Brazil'], ['ready', 'Ready']], settings: [['setup', 'Setup'], ['rules', 'Rules'], ['health', 'System'], ['history', 'History']]};
+const ROUTE = {brazil: ['plan', 'brazil'], wayout: ['plan', 'wayout'], year: ['money', 'year'], tax: ['money', 'year'], compare: ['plan', 'compare'], ready: ['plan', 'ready'], prep: ['plan', 'ready'], advisor: ['plan', 'plan'], wishlist: ['plan', 'plan'], pay: ['week'], payments: ['week'], payment: ['week'], balance: ['money', 'balance'], overview: ['today'], shield: ['today'], report: ['week'], transfers: ['money', 'transfers'], wise: ['money', 'transfers'], budget: ['plan', 'budget'], bills: ['money', 'bills'], review: ['plan', 'budget'], energy: ['money', 'energy'], electricity: ['money', 'energy'], card: ['money', 'debts'], debts: ['money', 'debts'], spending: ['money', 'spending'], history: ['settings', 'history'], setup: ['settings', 'setup'], rules: ['settings', 'rules'], system: ['settings', 'health'], health: ['settings', 'health']};
 function normTab(){ const r = ROUTE[S.tab]; if (r){ S.tab = r[0]; if (r[1]) S.sub[r[0]] = r[1]; } if (!NAV.some(n => n[0] === S.tab)) S.tab = 'today'; }
 function go(t){ if (t === 'plan'){ S.tab = 'plan'; S.sub.plan = 'plan'; } else { S.tab = t; normTab(); } S.err = ''; render(); window.scrollTo({top: 0}); }
 const HUB = {   // each section's one number and one line, for its tile on the overview (the same numbers the section itself shows)
@@ -109,6 +109,7 @@ const HUB = {   // each section's one number and one line, for its tile on the o
   plan: () => { const P = planState(); return ['plan', 'c-joint', `${P.cur + 1} of 6`, STAGES[P.cur].t]; },
   budget: () => { const R = billRoom(); return ['wallet', 'c-bills', R && R.c ? `${Math.round(R.c.pct * 100)}%` : '—', 'of income promised']; },
   compare: () => { const n = S.compare.filter(c => c.status === 'open').length; return ['check', 'c-personal', String(n), n === 1 ? 'open comparison' : 'open comparisons']; },
+  brazil: () => { const all = brSmall(), R = brHas() ? brRoad() : null; return ['euro', 'c-muted', `${all.filter(d => d.paid).length} of ${all.length}`, !R ? 'nothing to pay' : brMoneyOk() ? 'being paid now' : R.first ? `not before ${fMYL.format(R.first)}` : 'home comes first']; },
   ready: () => ['umbrella', 'c-card', `${Math.round(prepNow().pct72)}%`, 'ready for 72 hours'],
   setup: () => ['gear', 'c-joint', 'Setup', 'Incomes, card, backup, notifications'],
   rules: () => ['shield', 'c-pocket', 'Rules', 'Our rules, and the Irish rates we use'],
@@ -128,7 +129,7 @@ function accList(){   // every account now, on top of Money: a tap opens the scr
     <p class="mut fs85">Checked against the banks on ${dshort(pd(c.date))}, plus everything logged since.</p>${S.canWrite ? '<div class="actions"><button class="btn" data-act="qcAll">Compare with the banks</button></div>' : ''}</section>`;
 }
 function vMoney(){ const k = S.sub.money; return `${!k ? `<div class="stack">${accList()}${hubView('money')}</div>` : k === 'debts' ? vCard() : k === 'spending' ? vSpending() : k === 'bills' ? vBills() : k === 'energy' ? vEnergy() : k === 'transfers' ? vTransfersPage() : k === 'year' ? vYear() : vBalance()}`; }
-function vPlanTab(){ const k = S.sub.plan; return `${!k ? hubView('plan') : k === 'wayout' ? vWayOut() : k === 'budget' ? vBudget() : k === 'compare' ? vCompare() : k === 'ready' ? vReady() : vPlan()}`; }
+function vPlanTab(){ const k = S.sub.plan; return `${!k ? hubView('plan') : k === 'wayout' ? vWayOut() : k === 'budget' ? vBudget() : k === 'compare' ? vCompare() : k === 'brazil' ? vBrazil() : k === 'ready' ? vReady() : vPlan()}`; }
 function vSettings(){ const k = S.sub.settings; return `${!k ? hubView('settings') : k === 'history' ? vHistory() : k === 'rules' ? vRules() : k === 'health' ? vHealth() : `<div class="stack">${vSetup()}${planSettingsPanel()}${S.canWrite ? backupPanel() : ''}${ntfPanel()}</div>`}`; }
 const VIEWS = {today:vTodayIOS, week:vWeek, money:vMoney, plan:vPlanTab, settings:vSettings};
 let rq = 0;
@@ -208,7 +209,7 @@ document.addEventListener('input', e => {
   const val = t.type === 'checkbox' ? t.checked : t.value;
   (S.f[form] ||= {})[k] = val;
   if (t.tagName === 'SELECT' || t.type === 'checkbox') sched();
-  else if (form === 'check' || form === 'what' || form === 'chk' || form === 'qc' || form === 'wise' || form === 'bal' || form === 'bill' || form === 'kl' || form === 'ln' || form === 'wi' || form === 'pe' || form === 'vbf' || form === 'mv' || form === 'cmp' || form === 'cmpmin' || form.startsWith('cp_') || (form === 'spend' && S.f.spend && S.f.spend.split && /^(amount|s[A-Z])/.test(k))) typed();
+  else if (form === 'check' || form === 'what' || form === 'chk' || form === 'qc' || form === 'wise' || form === 'bal' || form === 'bill' || form === 'kl' || form === 'ln' || form === 'wi' || form === 'pe' || form === 'vbf' || form === 'mv' || form === 'cmp' || form === 'cmpmin' || form.startsWith('cp_') || form.startsWith('br_') || (form === 'spend' && S.f.spend && S.f.spend.split && /^(amount|s[A-Z])/.test(k))) typed();
 });
 document.addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.fold) { (S.eOpen ||= {})[e.target.dataset.fold] = e.target.open; if (e.target.open && 'later' in e.target.dataset) render(); } if (e.target.id === 'wishForm') S.wishOpen = e.target.open; }, true);
 document.addEventListener('change', e => {   // controls whose action runs when their value changes (a tick, a choice from a list)
@@ -287,6 +288,7 @@ document.addEventListener('click', async e => {
         const bl = S.bills.find(y => (y.history || []).some(h => h.wiseId === b.dataset.id)), undone = [];   // the bill it paid goes back to unpaid, and its Vault move to not done
         if (bl){ const h = bl.history.find(z => z.wiseId === b.dataset.id); await S.db.doc('bills/' + bl.id).update({history: bl.history.filter(z => z !== h), updatedAt: new Date().toISOString()}); undone.push(`${bl.name} back to unpaid`);
           if (h && h.due){ const mv = dueMoves(addDays(pd(h.due), -10), 14).find(m => m.b.id === bl.id && iso(m.due) === h.due); if (mv && ((S.weeks[mv.w] || {}).transfers || {})[mv.id]){ await weekUpdate(mv.w, {transfers: {[mv.id]: false}}, true); undone.push('its Vault move undone'); } } }
+        if (x && x.debt){ await S.db.doc('brazil/' + x.debt).update({paid: null, letter: null, updatedAt: new Date().toISOString()}); undone.push('the debt back to unpaid'); }
         if (x) await logChange('transfer', `Deleted Wise transfer of ${money(x.eur)} on ${dshort(pd(x.date))}${undone.length ? ` (${undone.join(', ')})` : ''}`); } catch (er) { writeErr(er); } } break;
     case 'spendDel': if (!needDb()) break; { const x = S.spending.find(y => y.id === b.dataset.id);
       if (S.confirmSp !== b.dataset.id){ S.confirmSp = b.dataset.id; toast('Click Delete again to remove this purchase.'); break; } S.confirmSp = null;
@@ -395,6 +397,8 @@ document.addEventListener('click', async e => {
     case 'planCancel': S.f.plan = null; S.err = ''; render(); break;
     case 'woAsk': case 'woStart': case 'woStop': await woAction(a); break;
     case 'rwUse': case 'rwUndo': if (needDb()) await rwAction(a, b.dataset.id); break;
+    case 'brCheck': case 'brCourt': case 'brLetter': case 'brPrice': case 'brPay': await brAction(a, b.dataset.id, b.dataset.k); break;
+    case 'brBack': await brBack(); break;
     case 'cheer': await roryCheer(b.dataset.id); break;
     case 'planTog': case 'planRule': case 'planInvest': case 'planExtra': case 'planEfToCard': case 'planCardToEf': await planAction(a, b); break;
     case 'setSave': setSave(); break;
@@ -417,7 +421,7 @@ render();
   appUse('notify').then(ntfLoad);
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; sched(); if (S.ntf) S.ntf.api.state().then(st => { if (S.ntf && st !== S.ntf.state){ S.ntf.state = st; render(); } }).catch(() => {}); });   // back on the screen: drawn again (the day may have changed), and the iPhone's Settings may have too
   const onErr = e => console.warn(e);
-  for (const [id, key] of Object.entries({settings: 'settings', plan: 'plan', facts: 'facts', energy: 'energy', prep: 'prepCfg', advice: 'advice', health: 'health', weather: 'weather', watch: 'watch'})) db.doc('config/' + id).onSnapshot(s => { S[key] = s.exists ? {...s.data()} : {}; S.got[key] = true; sched(); }, onErr);
+  for (const [id, key] of Object.entries({settings: 'settings', plan: 'plan', facts: 'facts', energy: 'energy', prep: 'prepCfg', brazil: 'brazilCfg', advice: 'advice', health: 'health', weather: 'weather', watch: 'watch'})) db.doc('config/' + id).onSnapshot(s => { S[key] = s.exists ? {...s.data()} : {}; S.got[key] = true; sched(); }, onErr);
   for (const name of DATA_COLLS){
     db.collection(name).onSnapshot(q => {
       const arr = q.docs.map(d => ({id: d.id, ...d.data()}));

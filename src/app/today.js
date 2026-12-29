@@ -27,9 +27,9 @@ const lastWeekOpen = () => once('lastWeekOpen', () => {   // how many of last we
   return n ? n + (weekCardPay(iso(w0)) ? 0 : 1) : 0;
 });
 function todayTop(main, R, N, AD, wait){   // Today's big number while the way out runs: what's left to live on, or what the Joint really holds until payday when that's less
-  const v = weekLeft(), open = lastWeekOpen(), less = !R && v < N.left - .005, more = open ? '<small class="neg">Last week isn’t confirmed yet: this number will change.</small>' : `${AD ? `<small>For wants: ${money(AD.allowance)} · ${MODE[AD.mode].label.toLowerCase()} week</small>` : ''}${N.slips.length ? `<small class="neg">This week repeats its step: ${N.slips.map(x => WO_SLIP[x]).join(', ')}.</small>` : ''}`;
+  const v = weekLeft(), open = lastWeekOpen(), less = !R && v < N.left - .005, more = open ? '<small class="neg">Last week isn’t confirmed yet: this number will change.</small>' : `${AD ? `<small>For wants: ${money(AD.allowance)} · ${MODE[AD.mode].label.toLowerCase()} week</small>` : ''}${N.slips.length && !N.P.done ? `<small class="neg">This week repeats its step: ${N.slips.map(x => WO_SLIP[x]).join(', ')}.</small>` : ''}`;
   if (wait) return main('spending', 'In the Joint until payday', money(R.now), R.now < 0, `<small>Payday is ${fDay.format(R.day)} ${dshort(R.day)}. Then ${money(R.left)} to live on until Sunday.</small>${more}`);
-  return main('wayout', `Way out · step ${N.w.k} of ${N.P.W.steps}`, money(v), v < 0, `<small>${v < 0 ? 'over this week’s limit' : less ? 'all the Joint has until payday' : 'left to live on this week'} · ${money(N.w.card)} to the card</small>${more}`);
+  const owes = (cardState() || {}).bal > 0; return main('wayout', N.P.done ? 'Our week' : `Way out · step ${N.w.k} of ${N.P.W.steps}`, money(v), v < 0, `<small>${v < 0 ? 'over this week’s limit' : less ? 'all the Joint has until payday' : 'left to live on this week'}${owes ? ` · ${money(N.w.card)} to the card` : ''}</small>${more}`);
 }
 const QUICK = [['todayOpen', 'log', 'plus', 'Log'], ['todayOpen', 'check', 'shield', 'Check'], ['todayOpen', 'add', 'addin', 'Add money'], ['tab', 'week', 'euro', 'Pay'], ['tab', 'bills', 'pay', 'Bills'], ['tab', 'wayout', 'steps', 'Way out']];
 function quickRow(){   // the things done most, one tap away: the row slides sideways
@@ -47,7 +47,7 @@ function todoList(){   // Today's To do list: everything that needs us, worst fi
   for (const v of cmpTodos()) out.push(v);
   woTodos(out);
   for (const v of prepTodos()){ if (v.top) out.unshift(v); else out.push(v); }   // Ready: an official warning goes first
-  todoRecords(C, out); todoBills(C, add); todoPots(C, add); todoIncome(C, add); todoWeek(C, add, out);
+  todoRecords(C, out); todoBills(C, add); todoPots(C, add); brTodos(add); todoIncome(C, add); todoWeek(C, add, out);
   const rank = {bad: 0, warn: 1, idle: 2, ok: 3};
   return out.sort((a, b) => rank[a.st] - rank[b.st]);
 }

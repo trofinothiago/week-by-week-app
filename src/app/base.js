@@ -17,7 +17,7 @@ const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
 const pd = s => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
 /* the big sums are worked out once and kept until a document changes (every change puts a new object in S) or the day does, so going from screen to screen works nothing out again.
    A kept sum reads only SUM_DOCS and today's date: never the time of day, the forms or History. Nobody changes a kept result or a document in place. */
-const SUM_DOCS = ['settings', 'plan', 'facts', 'energy', 'prepCfg', 'advice', 'health', 'weather', 'watch', 'bills', 'cardlog', 'spending', 'wishlist', 'weeks', 'wise', 'checks', 'klarna', 'loans', 'assets', 'moves', 'compare', 'answers', 'prep', 'years'];
+const SUM_DOCS = ['settings', 'plan', 'facts', 'energy', 'prepCfg', 'brazilCfg', 'advice', 'health', 'weather', 'watch', 'bills', 'cardlog', 'spending', 'wishlist', 'weeks', 'wise', 'checks', 'klarna', 'loans', 'assets', 'moves', 'compare', 'answers', 'prep', 'years', 'brazil'];
 const kept = {on: '', docs: [], v: new Map()};
 let drawing = false;   // the data can't change in the middle of a drawing: it's looked at once, before it
 function keptFresh(){ const on = iso(today()), docs = SUM_DOCS.map(k => S[k]); if (on !== kept.on || docs.some((d, i) => d !== kept.docs[i])) Object.assign(kept, {on, docs, v: new Map()}); }
@@ -71,7 +71,7 @@ const TOLD = {before:'Before buying', after:'After buying', no:'Not yet'};
 /* ---------- state ---------- */
 const S = {
   tab:'today', sub:{money:'', plan:'', settings:''}, todayOpen:'', db:null, noDb:false, canWrite:true, canAnswer:false, ntf:null,
-  settings:{}, plan:{}, facts:{}, advice:{}, energy:{}, health:{}, assets:[], bills:[], cardlog:[], spending:[], wishlist:[], changelog:[], weeks:{}, wise:[], checks:[], klarna:[], loans:[], moves:[], compare:[], answers:[], prep:[], years:[], prepCfg:{},
+  settings:{}, plan:{}, facts:{}, advice:{}, energy:{}, health:{}, assets:[], bills:[], cardlog:[], spending:[], wishlist:[], changelog:[], weeks:{}, wise:[], checks:[], klarna:[], loans:[], moves:[], compare:[], answers:[], prep:[], years:[], brazil:[], prepCfg:{}, brazilCfg:{},
   got:{}, reportWeek:null, billOpen:false, err:'', busy:false,
   f:{
     bill:null, set:null, plan:null,

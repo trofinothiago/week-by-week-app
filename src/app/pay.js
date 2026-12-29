@@ -27,7 +27,7 @@ function jointShow(ws){   // the Joint tile: the money really in the Joint now; 
   const known = essentialsKnown(), plan = known ? freeLeft(ws) : jointLeft(ws);
   if (iso(ws) !== iso(weekStartOf(today()))) return {v: plan, after: plan, pending: false};
   const jn = jointNow(); if (!jn) return {v: plan, after: plan, pending: false};
-  const r2 = x => Math.round(x * 100) / 100, still = known ? r2(jointLeft(ws) - plan) : 0;
+  const r2 = x => Math.round(x * 100) / 100, still = r2((known ? jointLeft(ws) - plan : 0) + brKept() - brKeptNow(iso(ws)));   // what was set aside for Brazil in the weeks before isn't free either
   return {v: r2(jn.v - still), after: r2(jn.now + jn.pin - jn.pout - still), still, pending: jn.pending, when: jn.when, now: jn.now};
 }
 const jointWait = J => J.pending && J.after - J.v > .5;   // before the pays are in and the transfers have gone: show what is really in the Joint now, and what will be free after payday

@@ -320,10 +320,10 @@ function wiseFor(b, d){   // the Wise transfer that paid the bill due on d: sent
 }
 const moveDone = m => !!(((S.weeks[m.w] || {}).transfers || {})[m.id]) || (m.abroad && !!(histAt(m.b, m.due) || wiseFor(m.b, m.due)));
 const wiseKey = x => String(x || '').toLowerCase().split(/\s+/)[0];
-function wiseBill(w){ const k = wiseKey(w.purpose); return k ? S.bills.find(b => b.account === 'nubank' && b.active !== false && (wiseKey(b.name) === k || (w.id && (b.history || []).some(h => h.wiseId === w.id)))) || null : null; }
+function wiseBill(w){ const k = w.debt ? '' : wiseKey(w.purpose); return k ? S.bills.find(b => b.account === 'nubank' && b.active !== false && (wiseKey(b.name) === k || (w.id && (b.history || []).some(h => h.wiseId === w.id)))) || null : null; }
 function wiseUnlinked(){   // transfers to Brazil in the last 75 days with no bill behind them: nothing is being saved for the next one
   const from = iso(addDays(today(), -75)), seen = new Set();
-  return S.wise.filter(w => (w.date || '') >= from && !wiseBill(w)).sort((a, b) => (b.date || '').localeCompare(a.date || '')).filter(w => { const k = wiseKey(w.purpose); if (seen.has(k)) return false; seen.add(k); return true; });
+  return S.wise.filter(w => (w.date || '') >= from && !w.debt && !wiseBill(w)).sort((a, b) => (b.date || '').localeCompare(a.date || '')).filter(w => { const k = wiseKey(w.purpose); if (seen.has(k)) return false; seen.add(k); return true; });
 }
 function wiseToBill(id){   // open the bill form, filled in from a Wise transfer
   const w = S.wise.find(x => x.id === id); if (!w) return;

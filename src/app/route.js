@@ -71,20 +71,23 @@ function routeSteps(ws, day){   // this week's transfers in order: base is the w
   const cs = cardState(), pay = weekCardPay(wsI), back = cardBack(ws), step = woCardFor(ws), w = woNow().w;
   if (pay && !(back > .005)) out.push({id: 'aib', wsI, from: 'Joint', to: 'AIB card', done: true, why: '', amt: woR(num(pay.amount) + stepExtras(wsI, 'aib').reduce((t, m) => t + num(m.amount), 0))});
   else if (cs && cs.bal > 0) out.push({id: 'aib', wsI, from: 'Joint', to: 'AIB card', base: pay ? 0 : step, extra: back, done: false, amt: woR((pay ? 0 : step) + back), why: cardWhy(pay ? 0 : step, back, w)});
-  if (x.ef) add('ef', 'Joint', 'Emergency fund', num(x.ef.amount), 0, ['Every week, for real emergencies']);
+  const br = brWeek(wsI), up = x.ef && !brTight() ? Math.max(0, woR(brFreed() - br - stepExtras(wsI, 'ef').reduce((t, m) => t + num(m.amount), 0))) : 0;   // the card is at €0: its money goes on to the fund, less what's set aside for Brazil
+  if (x.ef) add('ef', 'Joint', 'Emergency fund', num(x.ef.amount), up, [tr.ef ? '' : up > .005 ? `${eur0(x.ef.amount)} every week` : 'Every week, for real emergencies', up > .005 ? `${eur0(up)} the card doesn’t need any more` : '']);
+  if (br > .005) out.push({id: 'br', wsI, from: 'Joint', to: 'Set aside for Brazil', base: br, extra: 0, amt: br, why: 'It stays in the Joint: last of all, and only because home is right', done: !!brKeptNow(wsI)});
+  { const T = brKeptNow(wsI) ? brTurn() : null; if (T && T.ready) out.push({id: 'brpay', wsI, from: 'Set aside', to: 'Brazil, by Wise', base: brCost(T.d), extra: 0, amt: brCost(T.d), why: `${T.d.name}, ${reais(T.d.price)}, in full`, done: false, go: 'brazil'}); }
   return out.filter(s => s.done || s.amt > .005);
 }
 const route = () => S.canWrite ? once('route', () => {   // null when there's nothing to move: Rory's view, no way out running, or this week's transfers are all done
   const N = woNow(); if (!N) return null;
   const t = today(), ws = weekStartOf(t), cp = cardPayday(ws), day = cp < t ? t : cp, steps = routeSteps(ws, day), todo = steps.filter(s => !s.done);
-  const s0 = jointStart(), sum = a => woR(a.reduce((x, s) => x + s.amt, 0)), room = () => woR(s0.v + sum(todo.filter(s => s.pay)) - sum(todo.filter(s => s.from === 'Joint')) - N.w.jb);   // the Joint after the whole route
+  const s0 = jointStart(), sum = a => woR(a.reduce((x, s) => x + s.amt, 0)), room = () => woR(s0.v + sum(todo.filter(s => s.pay)) - sum(todo.filter(s => s.from === 'Joint')) - N.w.jb - brKept());   // the Joint after the whole route
   const back = todo.find(s => s.id === 'aib' && s.extra > .005);
   if (back && s0.known){ const over = Math.min(back.extra, Math.max(0, Math.max(0, N.left) - room())); if (over > .005){ back.extra = woR(back.extra - over); back.amt = woR(back.amt - over); back.why = cardWhy(back.base, back.extra, N.w, true); } }   // only what isn't needed to live on, and never more than the Joint has
   const list = steps.filter(s => s.done || s.amt > .005); if (list.every(s => s.done)) return null;
   return {ws, day, ready: cp <= t, steps: list, next: list.find(s => !s.done), n: list.filter(s => !s.pay).length, nDone: list.filter(s => s.done).length, now: s0.known ? s0.v : null,
     start: s0.known ? woR(s0.v + sum(todo.filter(s => s.pay))) : null, left: s0.known ? Math.min(N.left, room()) : N.left, N};
 }) : null;
-const weekLeft = () => { const R = route(), N = woNow(), J = accNow().joint; return R ? R.left : N ? (J == null ? N.left : Math.min(N.left, J)) : null; };   // what's really left to live on: the week's limit, or the Joint's money when that's less
+const weekLeft = () => { const R = route(), N = woNow(), J = accNow().joint; return R ? R.left : N ? (J == null ? N.left : Math.min(N.left, woR(J - brKept()))) : null; };   // what's really left to live on: the week's limit, or the Joint's money when that's less
 const inRoute = it => { const R = route(); return !!R && ((it.kind === 'step' && iso(it.ws) === iso(R.ws)) || (it.kind === 'card' && iso(it.ws) === iso(R.ws)) || (it.kind === 'move' && R.steps.some(s => s.id === it.m.id))); };   // a thing Pay would show on its own that's already in the route
 const BENEFIT_STEP = 15;   // a gap this small between Setup and the official maximum is this year's rise not seen yet; a bigger one is a lower personal rate
 function benefitRise(){   // the benefit is going up and Setup still has the old amount: no official page says which payment is the first, so what lands decides. The Sunday review moves the new rate into v once January starts, so both are looked at
@@ -105,7 +108,7 @@ async function benefitDone(){   // the first payment at the new amount has lande
 }
 function routeRow(R, s, i){
   const now = R.ready && s === R.next, key = `rt:${s.wsI}:${s.id}`, open = S.payOpen === key, B = now && s.pay ? benefitRise() : null, up = B && B.who === s.id ? B : null;
-  return `<div class="rung ${s.done ? 'done' : now ? 'now' : 'later'}"><span class="rn">${s.done ? '✓' : i}</span><div><b>${esc(s.from)} → ${esc(s.to)}</b>${s.done ? '' : `<p>${esc(s.why)}</p>`}${now ? `<div class="ract"><button class="btn strong" data-act="routeDone" data-id="${esc(s.id)}">✓ ${up ? '' : 'Done, '}${money(s.amt)} ${s.pay ? 'is in' : 'sent'}</button>${up ? `<button class="btn strong" data-act="benefitDone">✓ ${money(s.amt + up.v - up.old)} is in</button>` : ''}${s.m ? '' : `<button class="linkbtn" data-act="payOpen" data-k="${esc(key)}">${open ? 'Close' : 'A different amount'}</button>`}
+  return `<div class="rung ${s.done ? 'done' : now ? 'now' : 'later'}"><span class="rn">${s.done ? '✓' : i}</span><div><b>${esc(s.from)} → ${esc(s.to)}</b>${s.done ? '' : `<p>${esc(s.why)}</p>`}${now && s.go ? `<div class="ract"><button class="btn strong" data-act="tab" data-to="${s.go}">Open it</button></div>` : now ? `<div class="ract"><button class="btn strong" data-act="routeDone" data-id="${esc(s.id)}">✓ ${up ? '' : 'Done, '}${money(s.amt)} ${s.pay ? 'is in' : 'sent'}</button>${up ? `<button class="btn strong" data-act="benefitDone">✓ ${money(s.amt + up.v - up.old)} is in</button>` : ''}${s.m ? '' : `<button class="linkbtn" data-act="payOpen" data-k="${esc(key)}">${open ? 'Close' : 'A different amount'}</button>`}
     ${open ? `<div class="payform"><div class="form">${field('amt', key, 'Amount really sent (€)', {money: true, ph: s.amt.toFixed(2)})}</div><div class="actions"><button class="btn strong" data-act="routeDone" data-id="${esc(s.id)}" data-v="typed">Save this amount</button></div></div>` : ''}</div>` : ''}</div><span class="rw">${money(s.amt)}</span></div>`;
 }
 const benefitNote = B => `${B.name}’s benefit goes up to ${eur0(B.v)} in January. Don’t change it yet: on payday, tap the amount that really landed. When it’s ${eur0(B.v)}, the app updates itself.`;
@@ -128,12 +131,13 @@ async function routeDone(id, typed){
 }
 async function routeSave(id, typed){   // one tap: the week's own transfer first, then what went with it, each logged as what it is
   const R = route(), s = R && R.steps.find(x => x.id === id && !x.done); if (!s || !needDb()) return;
-  if (s.m) return tickKey(s.wsI, s.id, true);
+  if (s.m) return tickKey(s.wsI, s.id, true); if (s.go) return go(s.go);
   const key = `rt:${s.wsI}:${s.id}`, raw = typed ? String((S.f.amt || {})[key] ?? '').trim() : '', a = raw ? Math.round(num(raw) * 100) / 100 : s.amt;
   if (typed && !(a > 0)){ toast('Type the amount really sent.'); return; }
+  if (s.id === 'br') return brKeep(s.wsI, a);
   let extra = Math.min(s.extra, Math.max(0, woR(a - s.base))); const base = woR(a - extra), docs = [], doc = more => ({date: iso(today()), from: 'joint', at: new Date().toISOString(), step: `${s.wsI}:${s.id}`, ...more});
   if (s.id === 'vaults') for (const g of s.gaps){ const x = woR(Math.min(extra, g.amt)); if (x > .005) docs.push(doc({to: 'vaults', amount: x, note: `What was missing for ${g.b.name}`, bill: g.b.id})); extra = woR(extra - x); }
-  else if (extra > .005) docs.push(doc(s.id === 'bills' ? {to: 'bills', amount: extra, note: potOwed('bills').owe > .5 ? 'Back after it was taken by hand (rule 1)' : `So ${pocketNext().first.name} is covered`} : {to: 'card', amount: extra, note: 'Pays back what we bought on the card this week'}));
+  else if (extra > .005) docs.push(doc(s.id === 'bills' ? {to: 'bills', amount: extra, note: potOwed('bills').owe > .5 ? 'Back after it was taken by hand (rule 1)' : `So ${pocketNext().first.name} is covered`} : s.id === 'ef' ? {to: 'ef', amount: extra, note: 'The card doesn’t need it any more'} : {to: 'card', amount: extra, note: 'Pays back what we bought on the card this week'}));
   if (s.base > .005){
     if (s.id === 'aib') await cardWkSave(s.wsI, base);
     else { S.f.amt = {...(S.f.amt || {}), [`${s.wsI}.${s.id}`]: Math.abs(base - s.base) < .005 ? '' : String(base)}; await stepSave(s.wsI, s.id, false); }
