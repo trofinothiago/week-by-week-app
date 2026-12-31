@@ -282,7 +282,9 @@ function cardPendItems(form){
     .concat(S.cardlog.filter(e => e.type === 'scheduled' && inR(e)).map(e => ({id: e.id, d: pd(e.date), n: e.note || 'Card charge', a: num(e.amount)})))
     .concat(billsTimeline().filter(b => b.account === 'card').flatMap(b => billDays(b, addDays(a, 1), d).map(o => ({id: `bill_${b.id}_${iso(o.due).replace(/-/g, "")}`, d: o.d, n: occName(b, o.due), a: o.amt}))))   // bills charged to the card (Claude, Nintendo Online…) can be pending too
     .sort((p, q) => q.d - p.d);
-  const pays = S.cardlog.filter(e => e.type === 'payment' && pd(e.date) && pd(e.date) > addDays(d, -6) && pd(e.date) <= d).map(e => ({id: e.id, d: pd(e.date), n: e.note || 'Card payment', a: num(e.amount)})).sort((p, q) => q.d - p.d);
+  const pays = S.cardlog.filter(e => e.type === 'payment' && pd(e.date) && pd(e.date) > addDays(d, -6) && pd(e.date) <= d).map(e => ({id: e.id, d: pd(e.date), n: e.note || 'Card payment', a: num(e.amount)}))
+    .concat(vaultDue().filter(x => x.b.account === 'card' && !x.m).map(x => ({id: x.id, d: localDay(x.at), n: `${x.b.name}, from the Vault`, a: x.amt})).filter(x => x.d && x.d > addDays(d, -6) && x.d <= d))   // the Vault money sent for a bill the card is charged is a payment too
+    .sort((p, q) => q.d - p.d);
   return {buys, pays};
 }
 function cardOwedFrom(form, key){

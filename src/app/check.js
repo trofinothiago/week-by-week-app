@@ -24,9 +24,10 @@ async function chkSave(){
   // the Vault balance from the bank becomes each bill's real "saved" amount, split by what each bill had confirmed
   const vb = vaultBills(), split = {};
   if (has(f.vaults) && vb.length){
-    const est = vb.map(b => ({b, e: Math.max(0, vaultStatus(b).est)})), tot = est.reduce((t, x) => t + x.e, 0), shareTot = vb.reduce((t, b) => t + vaultShare(b), 0);
+    const gone = new Set(vaultDue().filter(x => iso(nextDue(x.b)) === iso(x.d)).map(x => x.b.id));   // its money already left for this payment: what the Vault holds is for the others
+    const est = vb.filter(b => !gone.has(b.id)).map(b => ({b, e: Math.max(0, vaultStatus(b).est)})), tot = est.reduce((t, x) => t + x.e, 0), shareTot = vb.reduce((t, b) => t + vaultShare(b), 0);
     const rows = est.map(x => ({id: x.b.id, w: tot > 0 ? x.e : shareTot > 0 ? vaultShare(x.b) : 1, cap: vaultStatus(x.b).amt, v: 0}));
-    for (let left = doc.vaults, g = 0; left > .004 && g < 9; g++){   // by what each bill had; what doesn't fit in a full bill goes to the others
+    for (let left = doc.vaults, g = 0; rows.length && left > .004 && g < 9; g++){   // by what each bill had; what doesn't fit in a full bill goes to the others
       const open = rows.filter(r => r.cap - r.v > .004), use = open.some(r => r.w > 0) ? open.filter(r => r.w > 0) : open, W = use.reduce((a, r) => a + (r.w || 1), 0); if (!use.length){ rows[rows.length - 1].v += left; break; }
       const part = left; use.forEach((r, i) => { const a = Math.min(r.cap - r.v, i === use.length - 1 ? left : Math.round(part * (r.w || 1) / W * 100) / 100, left); r.v = Math.round((r.v + a) * 100) / 100; left = Math.round((left - a) * 100) / 100; });
     }
@@ -38,7 +39,7 @@ async function chkSave(){
     const also = [];
     if (has(f.card)){ const cs = cardState(); if (!cs || cs.last.date !== doc.date || Math.abs(num(cs.last.amount) - doc.card) > 0.009){ await S.db.collection('cardlog').add({type: 'balance', date: doc.date, amount: doc.card, note: 'From the money check', at: doc.at}); also.push(`card balance ${money(doc.card)}${has(doc.cardApp) ? ` (app ${money(doc.cardApp)}${doc.cardPend ? ` + pending ${money(doc.cardPend)}` : ''}${doc.cardUnposted ? ` − payment not in the app yet ${money(doc.cardUnposted)}` : ''})` : ''}`); } }
     for (const b of vb) if (split[b.id] != null){ await S.db.doc('bills/' + b.id).update({saved: split[b.id], savedOn: doc.date, savedAt: doc.at}); }
-    if (Object.keys(split).length) also.push(`Vault split: ${vb.map(b => `${b.name} ${money(split[b.id])}`).join(', ')}`);
+    if (Object.keys(split).length) also.push(`Vault split: ${vb.filter(b => split[b.id] != null).map(b => `${b.name} ${money(split[b.id])}`).join(', ')}`);
     if (has(f.kwh) && await enReadSave(kwhUpTo(), f.kwh)) also.push(`electricity reading ${num(f.kwh)} kWh`);
     await logChange('check', `Money check: net position ${money(checkNet(doc))}${also.length ? `. Updated automatically: ${also.join('; ')}` : ''}`);
     S.f.chk = {date: iso(today()), joint: '', bills: '', vaults: '', ef: '', aib: '', card: '', note: '', kwh: ''}; toast('Money check saved'); render();

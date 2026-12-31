@@ -462,6 +462,16 @@ with sync_playwright() as p:
         check('Money put back in excess never hides the next time a pot is used', P == 20, P)
         ev("() => { S.tab = 'money'; S.sub.money = ''; render(); }"); v = view(); n = ev("() => Object.entries(accNow()).filter(([, v]) => v != null).map(([, v]) => money(Math.abs(v)))")
         check('Money opens with every account now, each at the same number the rest of the app uses', all(x in v for x in n) and ev("() => accNow().card === Math.round(cardState().bal * 100) / 100"), n)
+        load(NOW)   # 31 Dec 2026: Vault money sent to the card for its bill was missing from the money check's list, so the check saved the card too high
+        U = ev("""async () => { const T = iso(today()), W = () => new Promise(r => setTimeout(r, 150)), b = vaultBills().find(x => x.account === 'card'); if (!b || !cardState()) return null;
+            const at = new Date(Date.now() - 6e4).toISOString(), due = addDays(today(), 2), ws = iso(weekStartOf(today())), id = `due-${b.id}-${iso(due)}`;
+            await S.db.doc('bills/' + b.id).update({anchor: iso(due), charge: 'any', saved: num(b.amount), savedOn: iso(addDays(today(), -1)), savedAt: iso(addDays(today(), -1)) + 'T12:00:00.000Z'}); await W();
+            const was = accNow(); await weekUpdate(ws, {transfers: {[id]: true}}, true); await W(); const n = accNow();
+            S.f.chk = {date: T, joint: String(n.joint), bills: String(n.bills), vaults: String(n.vaults), ef: String(n.ef || 0), aib: String(n.aib || 0), card: String(was.card), kwh: ''};
+            const listed = cardPendItems('chk').pays.some(x => x.id === id); S.f.chk['u_' + id] = true; const owed = cardOwedFrom('chk', 'card').owed; await chkSave(); await W();
+            const c = sortedChecks().pop(), kept = S.bills.find(x => x.id === b.id).saved, rest = vaultBills().filter(x => x.id !== b.id).reduce((t, x) => t + num(x.saved), 0);
+            return {listed, owed: Math.abs(owed - n.card) < .005, card: Math.abs(c.card - n.card) < .005, live: Math.abs(accNow().card - n.card) < .005, kept: kept === num(b.amount), rest: Math.abs(rest - n.vaults) < .015, S: S.err}; }""")
+        if U is not None: check('Vault money sent to the card is on the money check’s list, the card is saved right and the rest of the Vault is split among the other bills', all(U[k] for k in ('listed', 'owed', 'card', 'live', 'kept', 'rest')) and not U['S'], U)
     step('accounts', f_accounts)
 
     # ---- 2d. what's confirmed stays confirmed (28 Dec 2026): a new plan never rewrites the past, and quick taps on a slow connection all count ----
@@ -660,7 +670,7 @@ with sync_playwright() as p:
         r = ev("""async () => { const w = ms => new Promise(r => setTimeout(r, ms)), vb = vaultBills(); if (vb.length < 2) return {skip: true};
           const tot = vb.reduce((a, b) => a + occAmount(b, vaultStatus(b).next), 0), give = Math.round(tot * .6 * 100) / 100;
           S.f.chk = {date: iso(today()), vaults: String(give), joint: '', bills: '', ef: '', aib: '', card: '', kwh: '', note: ''}; await chkSave(); await w(200);
-          const b2 = vaultBills(), c = sortedChecks().pop(), out = {over: b2.filter(b => num(b.saved) > occAmount(b, vaultStatus(b).next) + .005).map(b => b.name), sum: Math.round(b2.reduce((a, b) => a + num(b.saved), 0) * 100) / 100, give};
+          const b2 = vaultBills(), c = sortedChecks().pop(), out = {over: b2.filter(b => num(b.saved) > occAmount(b, vaultStatus(b).next) + .005).map(b => b.name), sum: Math.round(b2.filter(b => !vaultDue().some(x => x.b.id === b.id && iso(x.d) === iso(nextDue(b)))).reduce((a, b) => a + num(b.saved), 0) * 100) / 100, give};   // a bill whose money already left keeps its own part
           out.id = c.id; return out; }""")
         if not r.get('skip'):
             check('the Vault’s balance in a money check is shared out whole, and no bill gets more than it costs', not r['over'] and abs(r['sum'] - r['give']) < .02, r)
