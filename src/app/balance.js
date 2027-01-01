@@ -109,7 +109,7 @@ function balNow(B, C){
       <div><h3>What we owe</h3>${B.owe.length ? ledgerList(B.owe, B.oweS, 'Total we owe') : '<p class="pos"><b>Nothing.</b></p>'}</div>
     </div>
     ${B.hasLong ? `<h3>Long-term</h3>${ledgerList(B.longOwn.map(x => ({...x, n: `${x.n} (own)`})).concat(B.longOwe.map(x => ({...x, n: `${x.n} (owe)`, v: -x.v}))), B.net - B.shared, 'Long-term, own minus owe')}<p class="mut fs90">Everything together, long-term included: <b class="mono">${money(B.net)}</b>. Pensions and the home can’t pay a bill this month, so the number at the top leaves them out.</p>` : ''}
-    <p class="tip">Of the ${money(B.ownS)} in our accounts, <b>${money(B.promised)}</b> is already promised (bills, Vaults, the card payment)${B.safety ? ` and <b>${money(B.safety)}</b> is the emergency fund` : ''}. Truly free to use: <b>${money(Math.max(0, B.ownS - B.promised - B.safety))}</b>.</p>
+    <p class="tip">Of the ${money(B.ownS)} in our accounts, <b>${money(B.promised)}</b> is already promised (bills, Vaults, the card payment)${B.safety ? ` and <b>${money(B.safety)}</b> is the emergency fund` : ''}. What’s left, the shop included: <b>${money(Math.max(0, B.ownS - B.promised - B.safety))}</b>.</p>
     ${B.age > 7 ? '<div class="actions"><button class="btn" data-act="tab" data-to="week">Update with a money check</button></div>' : ''}</section>`;
 }
 function balPast(six, C, ss, B, last){

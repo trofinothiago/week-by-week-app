@@ -7,7 +7,7 @@ const vaultGaps = () => once('vaultGaps', () => vaultBills().map(b => ({b, v: va
 const vaultGap = () => woR(vaultGaps().reduce((t, g) => t + g.amt, 0));
 const vaultFill = () => once('vaultFill', () => {   // the ones this week's money can really fill, the soonest first: what doesn't fit stays short, and To do says so
   const w = woPlan() ? woTrack().weeks.find(x => x.now) : null; if (!w) return [];
-  let room = woR(w.limit - pocketFill(w.ws) + Math.min(woTaken(w.ws), pocketFill(w.ws)) - w.real.spent);
+  let room = woR(w.limit - woPocketCost(w.ws) - w.real.spent);
   return vaultGaps().slice().sort((a, b) => a.due - b.due).filter(g => { const fits = g.amt <= room + .005; if (fits) room = woR(room - g.amt); return fits; });
 });
 const vaultHeld = m => vaultFill().some(g => g.b.id === m.b.id) && cardPayday(weekStartOf(today())) > today();   // a Vault move that has to wait for payday: its money isn't all there yet

@@ -39,8 +39,8 @@ function jointLeft(ws){   // what the Joint account has left this week: paydays 
 function freeLeft(ws){ // free money in the Joint account: what's really left after this week's transfers and purchases, minus what the shop, cigarettes and drinks still need this week
   const left = jointLeft(ws), over = addDays(ws, 6) < today();
   const daysAfter = over ? 0 : Math.max(0, dayDiff(today() > ws ? today() : ws, addDays(ws, 6))) + (today() < ws ? 1 : 0);
-  const W = woPlan(), paysCard = !!W && !over && iso(ws) >= W.start, bought = weekSpending(ws).filter(x => ESS_CATS.includes(x.cat) && ((x.paidFrom || 'joint') === 'joint' || (paysCard && x.paidFrom === 'card' && x.kind === 'need' && !x.emergency)));   // a shop that went on the card is already bought; its money goes back to the card in the week's route
-  const L = essentialsLearned(), expected = L.amount != null ? Math.max(0, L.amount - sumAmt(bought)) : 0, back = (paysCard ? cardBack(ws) : 0) + (over ? 0 : brWeek(iso(ws)));   // what they really cost each week, less what's already been bought
+  const W = woPlan(), paysCard = !!W && !over && iso(ws) >= W.start, bought = weekSpending(ws).filter(x => ESS_CATS.includes(x.cat) && (['joint', 'bills'].includes(x.paidFrom || 'joint') || (paysCard && x.paidFrom === 'card' && x.kind === 'need' && !x.emergency)));   // a shop paid with the card or the Bills Pocket is already bought; its money goes back there in the week's route
+  const L = essentialsLearned(), expected = L.amount != null ? Math.max(0, L.amount - sumAmt(bought)) : 0, back = (paysCard ? cardBack(ws) : 0) + (iso(ws) === iso(weekStartOf(today())) ? potOwed('bills').owe : 0) + (over ? 0 : brWeek(iso(ws)));   // what they really cost each week, less what's already been bought
   const still = over || !daysAfter ? 0 : expected;   // all they still need this week (the big shop and the drinks come at the weekend, so no share by days); on the last day and once the week is over, only what really happened counts
   return Math.round((left - still - back) * 100) / 100 || 0;
 }

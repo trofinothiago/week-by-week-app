@@ -2420,8 +2420,8 @@ function jointLeft(ws){   // what the Joint account has left this week: paydays 
 function freeLeft(ws){ // free money in the Joint account: what's really left after this week's transfers and purchases, minus what the shop, cigarettes and drinks still need this week
   const left = jointLeft(ws), over = addDays(ws, 6) < today();
   const daysAfter = over ? 0 : Math.max(0, dayDiff(today() > ws ? today() : ws, addDays(ws, 6))) + (today() < ws ? 1 : 0);
-  const W = woPlan(), paysCard = !!W && !over && iso(ws) >= W.start, bought = weekSpending(ws).filter(x => ESS_CATS.includes(x.cat) && ((x.paidFrom || 'joint') === 'joint' || (paysCard && x.paidFrom === 'card' && x.kind === 'need' && !x.emergency)));   // a shop that went on the card is already bought; its money goes back to the card in the week's route
-  const L = essentialsLearned(), expected = L.amount != null ? Math.max(0, L.amount - sumAmt(bought)) : 0, back = (paysCard ? cardBack(ws) : 0) + (over ? 0 : brWeek(iso(ws)));   // what they really cost each week, less what's already been bought
+  const W = woPlan(), paysCard = !!W && !over && iso(ws) >= W.start, bought = weekSpending(ws).filter(x => ESS_CATS.includes(x.cat) && (['joint', 'bills'].includes(x.paidFrom || 'joint') || (paysCard && x.paidFrom === 'card' && x.kind === 'need' && !x.emergency)));   // a shop paid with the card or the Bills Pocket is already bought; its money goes back there in the week's route
+  const L = essentialsLearned(), expected = L.amount != null ? Math.max(0, L.amount - sumAmt(bought)) : 0, back = (paysCard ? cardBack(ws) : 0) + (iso(ws) === iso(weekStartOf(today())) ? potOwed('bills').owe : 0) + (over ? 0 : brWeek(iso(ws)));   // what they really cost each week, less what's already been bought
   const still = over || !daysAfter ? 0 : expected;   // all they still need this week (the big shop and the drinks come at the weekend, so no share by days); on the last day and once the week is over, only what really happened counts
   return Math.round((left - still - back) * 100) / 100 || 0;
 }
@@ -3729,7 +3729,7 @@ function loggedThisWeek(){
   { const w = S.weeks[iso(ws)] || {}, tr = w.transfers || {}, at = w.transfersAt || {};
     for (const x of transferSteps().filter(y => tr[y.id] && y.amount != null && !(['aib', 'card'].includes(y.id) && weekCardPay(iso(ws))))) rows.push({d: (at[x.id] || iso(cardPayday(ws))).slice(0, 10), n: shortRoute(x.from, x.to.split(' · ')[0]), s: x.to.split(' · ')[1], a: stepSent(iso(ws), x), undo: ed ? `<button class="linkbtn" data-act="tickKey" data-w="${iso(ws)}" data-id="${esc(x.id)}" data-v="0">Undo</button>` : ''}); }
   for (const m of movesIn(ws, addDays(ws, 6))) rows.push({d: m.date, n: mvRoute(m), s: m.step ? m.note : `${m.note ? `${m.note} · ` : ''}by hand`, a: num(m.amount), undo: ed ? `<button class="linkbtn" data-act="mvUndo" data-id="${esc(m.id)}">Undo</button>` : ''});
-  for (const m of dueMoves(addDays(ws, -3), 12).filter(m => !m.abroad && inWeek(iso(m.sendBy), ws) && ((S.weeks[m.w] || {}).transfers || {})[m.id])) rows.push({d: iso(m.sendBy), n: shortRoute(m.from, m.to), s: m.b.name, a: m.amount, undo: ed ? `<button class="linkbtn" data-act="tickKey" data-w="${m.w}" data-id="${esc(m.id)}" data-v="0">Undo</button>` : ''});
+  for (const m of dueMoves(addDays(ws, -3), 12).filter(m => !m.abroad && inWeek(iso(m.sendBy), ws) && ((S.weeks[m.w] || {}).transfers || {})[m.id])) rows.push({d: ((S.weeks[m.w].transfersAt || {})[m.id] || iso(m.sendBy)).slice(0, 10), n: shortRoute(m.from, m.to), s: m.b.name, a: m.amount, undo: ed ? `<button class="linkbtn" data-act="tickKey" data-w="${m.w}" data-id="${esc(m.id)}" data-v="0">Undo</button>` : ''});
   if (!rows.length) return '';
   rows.sort((x, y) => x.d.localeCompare(y.d));
   return `<h3>Done this week</h3><div class="paidlist">${rows.map(r => `<div><span>✓</span><span>${esc(r.n)}<small>${esc(dshort(pd(r.d)))}${r.s ? ` · ${esc(r.s)}` : ''}</small></span><span class="mono">${money(r.a)}</span><span>${r.undo}</span></div>`).join('')}</div>`;
@@ -4484,14 +4484,15 @@ function woProposal(){   // the plan as it would start: the next week whose card
 }
 const woCap = () => flowIn().cap;   // what stays in the Joint each week after the Bills Pocket, the Vault and the emergency fund
 const woCard = (W, k) => Math.round(W.cardTo * k / W.steps);   // the card payment at step k
-const woTaken = ws => woR(S.moves.filter(m => m.from === 'bills' && m.to === 'joint' && inWeek(m.date || '', ws)).reduce((t, m) => t + num(m.amount), 0));   // what came out of the Bills Pocket into the Joint that week: putting it back the same week costs the week nothing more, what it paid for already counts
+const woTaken = ws => woR(S.moves.filter(m => m.from === 'bills' && m.to === 'joint' && inWeek(m.date || '', ws)).concat(weekSpending(ws, 'bills').filter(x => !x.emergency)).reduce((t, m) => t + num(m.amount), 0));   // what came out of the Bills Pocket that week, into the Joint or paid with its card: putting it back the same week costs the week nothing more, what it paid for already counts
+const woPocketCost = ws => woR(pocketFill(ws) - Math.min(woTaken(ws), pocketFill(ws) - woPocketTop(ws)));   // what filling the Bills Pocket takes from the week: what it paid for this week already counts as bought, a dip ahead doesn't
 function woTopUp(ws){   // what the pots are short of this week (a dip in the Bills Pocket ahead, a Vault bill with no payday left): it comes out of the week's money
-  return woR(pocketFill(ws) - Math.min(woTaken(ws), pocketFill(ws)) + (iso(ws) === iso(weekStartOf(today())) ? vaultFill().reduce((t, g) => t + g.amt, 0) : 0));
+  return woR(woPocketCost(ws) + (iso(ws) === iso(weekStartOf(today())) ? vaultFill().reduce((t, g) => t + g.amt, 0) : 0));
 }
-function woPocketTop(ws){   // the Bills Pocket's part of it: one share a payday, less what already went in by hand that week
-  const T = pocketNext(); if (!T || !(T.days.length > 1 ? T.days : [T.by]).some(d => inWeek(iso(d), ws))) return 0;
+function woPocketTop(ws){   // the Bills Pocket's part of it: one share a payday, less what already went in by hand that week beyond what had been taken
+  const T = pocketNext(); if (!T || !(T.days.length ? T.days : [T.by]).some(d => inWeek(iso(d), ws))) return 0;
   const cur = weekStartOf(today()), w = iso(ws) === iso(cur) && woPlan() ? woTrack().weeks.find(x => x.now) : null, room = w ? Math.max(0, woR(w.limit - w.real.spent)) : Infinity;   // never more than the week has: what doesn't fit stays short, and To do says so
-  return Math.min(room, T.days.length > 1 ? Math.max(0, woR(T.each - woPut(ws, ['bills']))) : T.amt);
+  return Math.min(room, T.days.length > 1 ? Math.max(0, woR(T.each - Math.max(0, woPut(ws, ['bills']) - woTaken(ws)))) : T.amt);
 }
 const woPut = (ws, to = ['bills', 'vaults', 'ef']) => woR(S.moves.filter(m => m.from === 'joint' && !String(m.step || '').endsWith(':ef') && to.includes(m.to) && inWeek(m.date || '', ws)).reduce((t, m) => t + num(m.amount), 0));   // money put back in a pot by hand that week
 function woWeek(ws){   // one week as it really went: everything bought with shared money (less what came back), what went on the card, real emergencies apart, the pots opened by hand
@@ -4513,6 +4514,13 @@ function woWhy(){ return once('woWhy', () => {   // why we're stuck: the last fu
   const onCard = woR(weeks.reduce((t, w) => t + w.card, 0)), spent = woR(weeks.reduce((t, w) => t + w.spent, 0) / n), stays = woCap() - num(st().cardWeekly);
   return {n, from, weeks, spent, stays, gap: woR(spent - stays), paid, onCard, interest, moved: woR(onCard + interest - paid), raids: woR(weeks.reduce((t, w) => t + w.raids, 0))};
 }); }
+const woPlanned = (ws, x) => { const wk = S.weeks[iso(ws)] || {}, am = (wk.amounts || {})[x.id];   // a transfer already made keeps the amount planned that week; one still to make follows today's plan
+  return !(wk.transfers || {})[x.id] ? x.amount : am && has(am.p) ? num(am.p) : x.id === 'vaults' && wk.vaultSplit ? Object.values(wk.vaultSplit).reduce((t, v) => t + num(v), 0) : x.amount; };
+function woCapOf(ws){   // what stays in the Joint in a week that has begun: a pay, a Vault share or a fund amount that changes later never changes it (31 Dec 2026)
+  const F = flowIn(), diff = a => a.reduce((t, x) => t + woPlanned(ws, x) - x.amount, 0), pays = ['rory', 'thiago'].filter(w => payFreq(w) === 'weekly').map(w => ({id: w, amount: toJointPay(w)}));
+  const out = [{id: 'bills', amount: F.tB}, {id: 'ef', amount: F.tE}, ...(vaultOne() ? [{id: 'vaults', amount: F.tV}] : F.vaults.map(v => ({id: `vault-${v.b.id}`, amount: v.weekly})))];
+  return F.cap + diff(pays) - diff(out);
+}
 function woTrack(W0){ return once(`woTrack|${W0 ? JSON.stringify(W0) : ''}`, () => {   // every week of the plan: its step, its card payment, its limit and, once it's over, whether it was clean
   const W = W0 || woPlan() || woProposal(), live = !W0 && !!woPlan(), cap = woCap(), cur = weekStartOf(today()), weeks = [];
   let k = 1, done = null;
@@ -4526,9 +4534,10 @@ function woTrack(W0){ return once(`woTrack|${W0 ? JSON.stringify(W0) : ''}`, () 
   };
   const spare = ws => live && ws <= cur ? woR(woPut(ws) - Math.min(woTaken(ws), woPut(ws, ['bills']))) : 0, jointBills = ws => woR(accOut('joint', ws, addDays(ws, 6)).reduce((a, x) => a + x.amt, 0));   // bills paid from the Joint that week come first too
   const paid = (ws, card) => { const c = cycOf(ws); if (c) cyc[iso(c.S)] = (cyc[iso(c.S)] || 0) + got(ws, card); };
+  const limit = (ws, step, card, put, jb) => { const on = live && ws <= cur, p = on && weekCardPay(iso(ws)); return woR((on ? woCapOf(ws) : cap) - (p ? Math.max(step, num(p.amount)) : card) - put - jb); };   // a payment already made is the one that counts
   for (let ws = pd(W.start), i = 0; i < 104; ws = addDays(ws, 7), i++){
     const step = woCard(W, k), card = Math.max(step, minUp(ws)), put = spare(ws), jb = jointBills(ws);
-    const w = {ws, k, card, minUp: woR(card - step), put, jb, limit: woR(cap - card - put - jb), past: live && ws < cur, now: live && iso(ws) === iso(cur)};
+    const w = {ws, k, card, minUp: woR(card - step), put, jb, limit: limit(ws, step, card, put, jb), past: live && ws < cur, now: live && iso(ws) === iso(cur)};
     paid(ws, card);
     if (live && ws <= cur){ w.real = woWeek(ws); w.slips = woSlips(w, w.real); w.clean = w.past && !w.slips.length; }
     weeks.push(w);
@@ -4537,7 +4546,7 @@ function woTrack(W0){ return once(`woTrack|${W0 ? JSON.stringify(W0) : ''}`, () 
     if (!w.past || w.clean) k = Math.min(W.steps, k + 1);
   }
   if (done && live && done < cur){   // every step is done: this week still has its limit, its card payment and its route
-    const card = Math.max(woCard(W, W.steps), minUp(cur)), put = spare(cur), jb = jointBills(cur), w = {ws: cur, k: W.steps, card, minUp: woR(card - woCard(W, W.steps)), put, jb, limit: woR(cap - card - put - jb), past: false, now: true, after: true};
+    const card = Math.max(woCard(W, W.steps), minUp(cur)), put = spare(cur), jb = jointBills(cur), w = {ws: cur, k: W.steps, card, minUp: woR(card - woCard(W, W.steps)), put, jb, limit: limit(cur, woCard(W, W.steps), card, put, jb), past: false, now: true, after: true};
     w.real = woWeek(cur); w.slips = woSlips(w, w.real); w.clean = false; weeks.push(w);
   }
   return {W, live, cap, weeks, done};
@@ -4794,7 +4803,7 @@ const vaultGaps = () => once('vaultGaps', () => vaultBills().map(b => ({b, v: va
 const vaultGap = () => woR(vaultGaps().reduce((t, g) => t + g.amt, 0));
 const vaultFill = () => once('vaultFill', () => {   // the ones this week's money can really fill, the soonest first: what doesn't fit stays short, and To do says so
   const w = woPlan() ? woTrack().weeks.find(x => x.now) : null; if (!w) return [];
-  let room = woR(w.limit - pocketFill(w.ws) + Math.min(woTaken(w.ws), pocketFill(w.ws)) - w.real.spent);
+  let room = woR(w.limit - woPocketCost(w.ws) - w.real.spent);
   return vaultGaps().slice().sort((a, b) => a.due - b.due).filter(g => { const fits = g.amt <= room + .005; if (fits) room = woR(room - g.amt); return fits; });
 });
 const vaultHeld = m => vaultFill().some(g => g.b.id === m.b.id) && cardPayday(weekStartOf(today())) > today();   // a Vault move that has to wait for payday: its money isn't all there yet
@@ -6586,7 +6595,7 @@ function balNow(B, C){
       <div><h3>What we owe</h3>${B.owe.length ? ledgerList(B.owe, B.oweS, 'Total we owe') : '<p class="pos"><b>Nothing.</b></p>'}</div>
     </div>
     ${B.hasLong ? `<h3>Long-term</h3>${ledgerList(B.longOwn.map(x => ({...x, n: `${x.n} (own)`})).concat(B.longOwe.map(x => ({...x, n: `${x.n} (owe)`, v: -x.v}))), B.net - B.shared, 'Long-term, own minus owe')}<p class="mut fs90">Everything together, long-term included: <b class="mono">${money(B.net)}</b>. Pensions and the home can’t pay a bill this month, so the number at the top leaves them out.</p>` : ''}
-    <p class="tip">Of the ${money(B.ownS)} in our accounts, <b>${money(B.promised)}</b> is already promised (bills, Vaults, the card payment)${B.safety ? ` and <b>${money(B.safety)}</b> is the emergency fund` : ''}. Truly free to use: <b>${money(Math.max(0, B.ownS - B.promised - B.safety))}</b>.</p>
+    <p class="tip">Of the ${money(B.ownS)} in our accounts, <b>${money(B.promised)}</b> is already promised (bills, Vaults, the card payment)${B.safety ? ` and <b>${money(B.safety)}</b> is the emergency fund` : ''}. What’s left, the shop included: <b>${money(Math.max(0, B.ownS - B.promised - B.safety))}</b>.</p>
     ${B.age > 7 ? '<div class="actions"><button class="btn" data-act="tab" data-to="week">Update with a money check</button></div>' : ''}</section>`;
 }
 function balPast(six, C, ss, B, last){
@@ -6840,7 +6849,7 @@ function advisor(){ return once('advisor', () => {
   const head = level === 'bad' ? 'Sinking risk: this week we tighten' : level === 'warn' ? (P.sim.debtFree ? `Climbing out: debt-free around ${fMYL.format(P.sim.debtFree)}` : 'Holding the line') : 'In the blue: keep it there';
   const hasBudgets = essentialsKnown(), learned = essentialsLearned();   // the shop, cigarettes and drinks: learned from the purchases logged (hasBudgets: their weekly cost is known)
   if (!hasBudgets){ amber.push('the shop, cigarettes and drinks are still being learned from the purchases, so the free money isn’t known yet'); if (level === 'ok') level = 'warn'; }
-  const left = hasBudgets ? Math.max(0, freeLeft(ws)) : 0, allowance = Math.round(left * WANT_SHARE[mode] * 100) / 100, sweep = fl.free > 0 ? Math.round((left - allowance) * 100) / 100 : 0;   // only what is really left after the shop; when the week's plan doesn't fit, it stays for next week's shop
+  const J = accNow().joint, left = hasBudgets ? Math.max(0, Math.min(freeLeft(ws), J == null ? Infinity : woR(J - brKept()))) : 0, allowance = Math.round(left * WANT_SHARE[mode] * 100) / 100, sweep = fl.free > 0 ? Math.round((left - allowance) * 100) / 100 : 0;   // only what is really left after the shop; when the week's plan doesn't fit, it stays for next week's shop
   const sweepTo = !P.done.starter ? 'ef' : dz.total > .005 && bal > 0 ? 'card' : !P.done.full ? 'ef' : 'joint';
   const sweepName = sweepTo === 'ef' ? 'the emergency fund' : sweepTo === 'card' ? 'the AIB card' : 'savings';
   const wantsWeek = hasBudgets ? Math.max(0, fl.free) * WANT_SHARE[mode] : 0;   // what a normal week leaves for wants, for saving towards the wishlist
@@ -7604,10 +7613,11 @@ function todoRecords({t}, out){   // the monthly backup, a transfer to Brazil wi
   if (S.canWrite && S.bills.length && pd(st().startedOn) && dayDiff(pd(st().startedOn), t) >= 7){ const a = backupAge(); if (a == null || a >= 31) out.push({st: 'idle', txt: a == null ? 'Download a backup of the system: one file with everything in it. Once a month is enough.' : `Monthly backup: the last one was ${a} days ago.`, act: 'backup', id: '', btn: 'Download'}); }
   for (const w of wiseUnlinked()) out.push({st: 'warn', txt: `${w.purpose || 'A transfer to Brazil'} (${dshort(pd(w.date))}, ${money(w.eur)}) isn’t a bill yet: nothing is being saved for the next transfer. Add it as a bill.`, act: 'wiseToBill', id: w.id, btn: 'Add it'});
 }
+const dipTodo = () => { const T = pocketTop(); return !!T && dayDiff(today(), T.first.d) <= 45 && !(woNow() && T.days.length); };   // a dip in the Bills Pocket no payday's route is left to fill: To do says it, with what was taken by hand inside
 function todoBills({t}, add){   // will every bill find its money, is there room for new ones, and next year's instalments
   { const A = dueAdvice(), R = billRoom();   // will every bill find its money, and is there room for new ones
-    const T = pocketTop(), top = !!T && dayDiff(t, T.first.d) <= 45; if (top && !(woNow() && T.days.length)) add('bad', `Put ${money(T.amt)} in the Bills Pocket: once, by ${fWD.format(T.by)} ${dshort(T.by)}, for ${T.first.name}. The weekly transfer stays at ${money(st().transferBills)}.`, 'budget', 'See why');
-    else if (A) for (const x of A.list.slice(0, 1)) add('idle', `${x.b.name} would sit better on the ${ordinal(x.day)} of the month.`, 'budget', 'See why');
+    const T = pocketTop(), top = !!T && dayDiff(t, T.first.d) <= 45; if (dipTodo()) add('bad', `Put ${money(T.amt)} in the Bills Pocket: once, by ${fWD.format(T.by)} ${dshort(T.by)}, for ${T.first.name}. The weekly transfer stays at ${money(st().transferBills)}.`, 'budget', 'See why');
+    else if (A && !woPlan()) for (const x of A.list.slice(0, 1)) add('idle', `${x.b.name} would sit better on the ${ordinal(x.day)} of the month.`, 'budget', 'See why');
     if (A && A.joint && A.joint.first && dayDiff(t, A.joint.first.d) <= 45) add('bad', `Joint account: ${money(A.joint.first.short)} short on ${fWD.format(A.joint.first.d)} ${dshort(A.joint.first.d)}, before the next pay. Keep ${money(Math.ceil(-A.joint.min.v))} more aside after payday.`, 'budget', 'See why');
     const why = R && R.st === 'bad' ? R.why.filter(w => !(top && /^the Bills Pocket would be/.test(w))) : [];   // a Bills Pocket short is already the top-up above
     if (why.length) add('warn', `Don’t take on any new bill or payment plan right now: ${why.join('; ')}.`, 'budget', 'See why'); }
@@ -7623,16 +7633,16 @@ function todoPots({t}, add){   // money taken from the emergency fund, the Bills
     const os = e.outs.filter(o => dayDiff(pd(o.day), t) <= 365 && e.amount < o.before - .5), o = os[os.length - 1];   // one line, however many times it was used
     if (o) add('warn', `Refill the emergency fund: it’s ${money(efOwed())} short of where it was${os.length > 1 ? ` (used ${os.length} times, the last on ${dshort(pd(o.day))}${o.m && o.m.note ? `: ${o.m.note}` : ''})` : `, after ${money(-o.v)} was taken out on ${dshort(pd(o.day))}${o.m && o.m.note ? ` (${o.m.note})` : ''}`}. Its weekly transfer refills it first (rule 8).`, 'transfers', 'Log a move');
     for (const [acc, rule, nm] of [['bills', 1, 'the Bills Pocket']]){   // money taken from it by hand: put it back. The Vault's comes back when each bill has its money by its date (rule 2, agreed 28 Dec 2026): what's really missing is in the route, or short above
-      const {took, from, owe} = potOwed(acc), T = pocketTop(), R = route(), onWay = R && R.steps.some(s => s.id === acc && !s.done && s.extra > .005);
-      if (owe > 0.5 && (onWay || !(T && dayDiff(t, T.first.d) <= 45))) add('warn', `Put ${money(owe)} back in ${nm}: ${(() => { const g = [...new Map(took.map(x => [x.receipt || x.id, x])).values()], buys = g.filter(x => x.what), nm = x => String(x.what).split(' · ')[0];
+      const {took, from, owe} = potOwed(acc), R = route(), onWay = R && R.steps.some(s => s.id === acc && !s.done && s.extra > .005);
+      if (owe > 0.5 && (onWay || !dipTodo())) add('warn', `Put ${money(owe)} back in ${nm}: ${(() => { const g = [...new Map(took.map(x => [x.receipt || x.id, x])).values()], buys = g.filter(x => x.what), nm = x => String(x.what).split(' · ')[0];
         return g.length === 1 ? (buys.length ? `it paid for ${nm(g[0])} on ${dshort(pd(g[0].date))}` : `it was taken out by hand on ${dshort(pd(g[0].date))}`)
-          : buys.length === g.length ? `it paid for ${g.length} purchases since ${dshort(pd(from))}: ${g.map(nm).join(' and ')}` : `it was used ${g.length} times since ${dshort(pd(from))}`; })()} (rule ${rule}). ${onWay ? `It’s in ${routeName(R)}.` : `When it’s back, log the move to ${nm} (not as the planned transfer).`}`, 'transfers', 'Log a move');
+          : buys.length === g.length ? `it paid for ${g.length} purchases since ${dshort(pd(from))}: ${g.map(nm).join(' and ')}` : `it was used ${g.length} times since ${dshort(pd(from))}`; })()} (rule ${rule}). ${onWay ? `It’s in ${routeName(R)}.` : woNow() ? 'The next payday’s route brings it back.' : `When it’s back, log the move to ${nm} (not as the planned transfer).`}`, 'transfers', 'Log a move');
     }
     if (efInUse() && !(efAer() > 0)) add('idle', `If the emergency fund is in a savings account that pays interest, add its rate (AER) in Settings → Plan settings so the fund counts it. Revolut’s joint savings shows ${fact('revolutSavingsAer').v}% now.`, 'setup', 'Add it'); }
 }
 function todoIncome({t, ws}, add){   // paydays moved by a bank holiday, social welfare changes, the Irish rules and rates
   for (const who of ['thiago', 'rory']){ const p2 = payDate(who, ws), p3 = payDate(who, addDays(ws, 7));   // bank holidays: the money comes early
-    for (const x of [p2, p3]) if (x && x.moved && x.d >= t && dayDiff(t, x.d) <= 7) add('idle', `${x.why}: ${WHO_INC[who].name}’s ${incWord(who)} comes on ${fWD.format(x.d)} ${dshort(x.d)} instead of ${fWD.format(x.base)} ${dshort(x.base)}. Pay shows the transfer that day.`, 'pay', 'Open Pay'); }
+    for (const [x, w] of [[p2, ws], [p3, addDays(ws, 7)]]) if (!((S.weeks[iso(w)] || {}).transfers || {})[who] && x && x.moved && x.d >= t && dayDiff(t, x.d) <= 7) add('idle', `${x.why.replace(/\.$/, '')}: ${WHO_INC[who].name}’s ${incWord(who)} comes on ${fWD.format(x.d)} ${dshort(x.d)} instead of ${fWD.format(x.base)} ${dshort(x.base)}. Pay shows the transfer that day.`, 'pay', 'Open Pay'); }
   for (const who of ['thiago', 'rory'].filter(w => incType(w) === 'welfare')){ const ib = fact('illnessBenefit'), nx = ib.next, inc = incWeekly(who), nm = WHO_INC[who].name;   // social welfare changes that touch our income
     const B = benefitRise(), R = route(); if (B && B.who === who){ if (lastWeekOpen() || !(R && R.steps.some(s => s.id === who))) add('idle', benefitNote(B), 'week', 'Open Week'); }
     else if (nx && pd(nx.from) && inc > 0 && inc < num(nx.v) - .005 && dayDiff(today(), pd(nx.from)) <= 21 && dayDiff(pd(nx.from), t) <= 35) add('idle', `Social welfare goes up in January (Illness Benefit maximum ${money(ib.v).replace('.00', '')} → ${money(nx.v).replace('.00', '')} a week). When ${nm}’s first new payment lands, change the income in Settings, then confirm that pay.`, 'setup', 'Open Settings');
@@ -7790,7 +7800,7 @@ function vRules(){
   <section class="panel"><header><h2>Why we’re doing this</h2></header>${reasons.length ? `<ul class="reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="mut">Write your reasons in Settings, one per line. They join the daily shield.</p>'}</section></div>`;
 }
 /* ---------- system health: the page checks itself every time it opens; the database checks every morning that the Sunday review, the weather warnings and the notifications work (config/watch) ---------- */
-const APP_VERSION = '2026.12.31';
+const APP_VERSION = '2027.01.01';
 const SUNDAY = [['the money review', () => (S.advice || {}).at || (S.advice || {}).date], ['the rules and rates', () => (S.facts || {}).checkedAt || factsCheckedOn()], ['the preparedness news', () => PC().checkedAt]];   // what Claude's Sunday review saves, and when it last did
 function watchItems(){   // what the morning check found, less what was put right since; when that check itself stops, the page looks at the review's dates on its own
   const W = S.watch || {}, on = W.at && localDay(W.at), since = at => at && new Date(at) > new Date(W.at);
@@ -7810,7 +7820,7 @@ function checkBills(add, dOK){
     if (f !== 'instal' && b.id !== 'electricity' && !(num(b.amount) > 0)) add('warn', 'Bills', `${nm}: the amount is €0.`);
     const days = (b.history || []).map(h => h.date).filter(Boolean), dup = days.filter((d, i) => days.indexOf(d) !== i);
     if (dup.length) add('warn', 'Bills', `${nm}: paid twice on ${dshort(pd(dup[0]))} in its history.`);
-    if (b.vault && has(b.saved) && num(b.amount) > 0 && num(b.saved) > num(b.amount) * 1.05 + 1) add('warn', 'Vault', `${nm}: the Vault holds ${money(b.saved)} for a ${money(b.amount)} bill.`);
+    { const amt = b.vault ? vaultAmt(b, nextDue(b)) : 0; if (amt > 0 && num(b.saved) > amt * 1.05 + 1) add('warn', 'Vault', `${nm}: the Vault holds ${money(b.saved)} for a ${money(amt)} bill.`); }
   }
 }
 function checkPurchases(dOK, add, okNum){

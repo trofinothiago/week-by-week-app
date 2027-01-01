@@ -200,7 +200,7 @@ function advisor(){ return once('advisor', () => {
   const head = level === 'bad' ? 'Sinking risk: this week we tighten' : level === 'warn' ? (P.sim.debtFree ? `Climbing out: debt-free around ${fMYL.format(P.sim.debtFree)}` : 'Holding the line') : 'In the blue: keep it there';
   const hasBudgets = essentialsKnown(), learned = essentialsLearned();   // the shop, cigarettes and drinks: learned from the purchases logged (hasBudgets: their weekly cost is known)
   if (!hasBudgets){ amber.push('the shop, cigarettes and drinks are still being learned from the purchases, so the free money isn’t known yet'); if (level === 'ok') level = 'warn'; }
-  const left = hasBudgets ? Math.max(0, freeLeft(ws)) : 0, allowance = Math.round(left * WANT_SHARE[mode] * 100) / 100, sweep = fl.free > 0 ? Math.round((left - allowance) * 100) / 100 : 0;   // only what is really left after the shop; when the week's plan doesn't fit, it stays for next week's shop
+  const J = accNow().joint, left = hasBudgets ? Math.max(0, Math.min(freeLeft(ws), J == null ? Infinity : woR(J - brKept()))) : 0, allowance = Math.round(left * WANT_SHARE[mode] * 100) / 100, sweep = fl.free > 0 ? Math.round((left - allowance) * 100) / 100 : 0;   // only what is really left after the shop; when the week's plan doesn't fit, it stays for next week's shop
   const sweepTo = !P.done.starter ? 'ef' : dz.total > .005 && bal > 0 ? 'card' : !P.done.full ? 'ef' : 'joint';
   const sweepName = sweepTo === 'ef' ? 'the emergency fund' : sweepTo === 'card' ? 'the AIB card' : 'savings';
   const wantsWeek = hasBudgets ? Math.max(0, fl.free) * WANT_SHARE[mode] : 0;   // what a normal week leaves for wants, for saving towards the wishlist

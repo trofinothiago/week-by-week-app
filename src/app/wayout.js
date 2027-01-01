@@ -15,14 +15,15 @@ function woProposal(){   // the plan as it would start: the next week whose card
 }
 const woCap = () => flowIn().cap;   // what stays in the Joint each week after the Bills Pocket, the Vault and the emergency fund
 const woCard = (W, k) => Math.round(W.cardTo * k / W.steps);   // the card payment at step k
-const woTaken = ws => woR(S.moves.filter(m => m.from === 'bills' && m.to === 'joint' && inWeek(m.date || '', ws)).reduce((t, m) => t + num(m.amount), 0));   // what came out of the Bills Pocket into the Joint that week: putting it back the same week costs the week nothing more, what it paid for already counts
+const woTaken = ws => woR(S.moves.filter(m => m.from === 'bills' && m.to === 'joint' && inWeek(m.date || '', ws)).concat(weekSpending(ws, 'bills').filter(x => !x.emergency)).reduce((t, m) => t + num(m.amount), 0));   // what came out of the Bills Pocket that week, into the Joint or paid with its card: putting it back the same week costs the week nothing more, what it paid for already counts
+const woPocketCost = ws => woR(pocketFill(ws) - Math.min(woTaken(ws), pocketFill(ws) - woPocketTop(ws)));   // what filling the Bills Pocket takes from the week: what it paid for this week already counts as bought, a dip ahead doesn't
 function woTopUp(ws){   // what the pots are short of this week (a dip in the Bills Pocket ahead, a Vault bill with no payday left): it comes out of the week's money
-  return woR(pocketFill(ws) - Math.min(woTaken(ws), pocketFill(ws)) + (iso(ws) === iso(weekStartOf(today())) ? vaultFill().reduce((t, g) => t + g.amt, 0) : 0));
+  return woR(woPocketCost(ws) + (iso(ws) === iso(weekStartOf(today())) ? vaultFill().reduce((t, g) => t + g.amt, 0) : 0));
 }
-function woPocketTop(ws){   // the Bills Pocket's part of it: one share a payday, less what already went in by hand that week
-  const T = pocketNext(); if (!T || !(T.days.length > 1 ? T.days : [T.by]).some(d => inWeek(iso(d), ws))) return 0;
+function woPocketTop(ws){   // the Bills Pocket's part of it: one share a payday, less what already went in by hand that week beyond what had been taken
+  const T = pocketNext(); if (!T || !(T.days.length ? T.days : [T.by]).some(d => inWeek(iso(d), ws))) return 0;
   const cur = weekStartOf(today()), w = iso(ws) === iso(cur) && woPlan() ? woTrack().weeks.find(x => x.now) : null, room = w ? Math.max(0, woR(w.limit - w.real.spent)) : Infinity;   // never more than the week has: what doesn't fit stays short, and To do says so
-  return Math.min(room, T.days.length > 1 ? Math.max(0, woR(T.each - woPut(ws, ['bills']))) : T.amt);
+  return Math.min(room, T.days.length > 1 ? Math.max(0, woR(T.each - Math.max(0, woPut(ws, ['bills']) - woTaken(ws)))) : T.amt);
 }
 const woPut = (ws, to = ['bills', 'vaults', 'ef']) => woR(S.moves.filter(m => m.from === 'joint' && !String(m.step || '').endsWith(':ef') && to.includes(m.to) && inWeek(m.date || '', ws)).reduce((t, m) => t + num(m.amount), 0));   // money put back in a pot by hand that week
 function woWeek(ws){   // one week as it really went: everything bought with shared money (less what came back), what went on the card, real emergencies apart, the pots opened by hand
@@ -44,6 +45,13 @@ function woWhy(){ return once('woWhy', () => {   // why we're stuck: the last fu
   const onCard = woR(weeks.reduce((t, w) => t + w.card, 0)), spent = woR(weeks.reduce((t, w) => t + w.spent, 0) / n), stays = woCap() - num(st().cardWeekly);
   return {n, from, weeks, spent, stays, gap: woR(spent - stays), paid, onCard, interest, moved: woR(onCard + interest - paid), raids: woR(weeks.reduce((t, w) => t + w.raids, 0))};
 }); }
+const woPlanned = (ws, x) => { const wk = S.weeks[iso(ws)] || {}, am = (wk.amounts || {})[x.id];   // a transfer already made keeps the amount planned that week; one still to make follows today's plan
+  return !(wk.transfers || {})[x.id] ? x.amount : am && has(am.p) ? num(am.p) : x.id === 'vaults' && wk.vaultSplit ? Object.values(wk.vaultSplit).reduce((t, v) => t + num(v), 0) : x.amount; };
+function woCapOf(ws){   // what stays in the Joint in a week that has begun: a pay, a Vault share or a fund amount that changes later never changes it (31 Dec 2026)
+  const F = flowIn(), diff = a => a.reduce((t, x) => t + woPlanned(ws, x) - x.amount, 0), pays = ['rory', 'thiago'].filter(w => payFreq(w) === 'weekly').map(w => ({id: w, amount: toJointPay(w)}));
+  const out = [{id: 'bills', amount: F.tB}, {id: 'ef', amount: F.tE}, ...(vaultOne() ? [{id: 'vaults', amount: F.tV}] : F.vaults.map(v => ({id: `vault-${v.b.id}`, amount: v.weekly})))];
+  return F.cap + diff(pays) - diff(out);
+}
 function woTrack(W0){ return once(`woTrack|${W0 ? JSON.stringify(W0) : ''}`, () => {   // every week of the plan: its step, its card payment, its limit and, once it's over, whether it was clean
   const W = W0 || woPlan() || woProposal(), live = !W0 && !!woPlan(), cap = woCap(), cur = weekStartOf(today()), weeks = [];
   let k = 1, done = null;
@@ -57,9 +65,10 @@ function woTrack(W0){ return once(`woTrack|${W0 ? JSON.stringify(W0) : ''}`, () 
   };
   const spare = ws => live && ws <= cur ? woR(woPut(ws) - Math.min(woTaken(ws), woPut(ws, ['bills']))) : 0, jointBills = ws => woR(accOut('joint', ws, addDays(ws, 6)).reduce((a, x) => a + x.amt, 0));   // bills paid from the Joint that week come first too
   const paid = (ws, card) => { const c = cycOf(ws); if (c) cyc[iso(c.S)] = (cyc[iso(c.S)] || 0) + got(ws, card); };
+  const limit = (ws, step, card, put, jb) => { const on = live && ws <= cur, p = on && weekCardPay(iso(ws)); return woR((on ? woCapOf(ws) : cap) - (p ? Math.max(step, num(p.amount)) : card) - put - jb); };   // a payment already made is the one that counts
   for (let ws = pd(W.start), i = 0; i < 104; ws = addDays(ws, 7), i++){
     const step = woCard(W, k), card = Math.max(step, minUp(ws)), put = spare(ws), jb = jointBills(ws);
-    const w = {ws, k, card, minUp: woR(card - step), put, jb, limit: woR(cap - card - put - jb), past: live && ws < cur, now: live && iso(ws) === iso(cur)};
+    const w = {ws, k, card, minUp: woR(card - step), put, jb, limit: limit(ws, step, card, put, jb), past: live && ws < cur, now: live && iso(ws) === iso(cur)};
     paid(ws, card);
     if (live && ws <= cur){ w.real = woWeek(ws); w.slips = woSlips(w, w.real); w.clean = w.past && !w.slips.length; }
     weeks.push(w);
@@ -68,7 +77,7 @@ function woTrack(W0){ return once(`woTrack|${W0 ? JSON.stringify(W0) : ''}`, () 
     if (!w.past || w.clean) k = Math.min(W.steps, k + 1);
   }
   if (done && live && done < cur){   // every step is done: this week still has its limit, its card payment and its route
-    const card = Math.max(woCard(W, W.steps), minUp(cur)), put = spare(cur), jb = jointBills(cur), w = {ws: cur, k: W.steps, card, minUp: woR(card - woCard(W, W.steps)), put, jb, limit: woR(cap - card - put - jb), past: false, now: true, after: true};
+    const card = Math.max(woCard(W, W.steps), minUp(cur)), put = spare(cur), jb = jointBills(cur), w = {ws: cur, k: W.steps, card, minUp: woR(card - woCard(W, W.steps)), put, jb, limit: limit(cur, woCard(W, W.steps), card, put, jb), past: false, now: true, after: true};
     w.real = woWeek(cur); w.slips = woSlips(w, w.real); w.clean = false; weeks.push(w);
   }
   return {W, live, cap, weeks, done};
